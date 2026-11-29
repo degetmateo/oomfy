@@ -98,7 +98,11 @@ export const HomeView: React.FC = () => {
           canonicalPath="/"
           jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'oomfy', url: SITE_URL }}
         />
-        <Header title="Inicio" onRefresh={handleRefresh} />
+        <Header
+          title="Inicio"
+          onRefresh={handleRefresh}
+          isRefreshing={activeTab === 'following' ? followingFeed.isRefetching : globalFeed.isRefetching}
+        />
         <HomeTimelineTabs activeTab={activeTab} onTabChange={handleTabChange} />
         {isAuthenticated ? (
           <div className="hidden md:block"><PublicationCreator /></div>

@@ -42,6 +42,11 @@
   font-display: swap;
 }
 
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 body {
   margin: 0;
   font-family: 'JetBrainsMono', monospace, -apple-system, sans-serif;
@@ -430,5 +435,17 @@ dialog::backdrop {
     height: 0;
     overflow: hidden;
     pointer-events: none;
+  }
+}
+
+/* Pull-to-refresh floating indicator GPU transition */
+.ptr-pill-transition {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ptr-pill-transition {
+    transition: opacity 120ms ease-out;
   }
 }

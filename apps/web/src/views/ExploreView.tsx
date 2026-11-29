@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigationType } from 'react-router-dom';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { Header } from '../components/layout/Header.js';
+import { PullToRefresh } from '../components/common/PullToRefresh.js';
 import { PublicationCard } from '../components/publication/PublicationCard.js';
 import { CachedTabPanel } from '../components/common/CachedTabPanel.js';
 import { ExploreFilterPanel } from '../components/explore/ExploreFilterPanel.js';
@@ -35,7 +37,16 @@ export const ExploreView: React.FC = () => {
     }
   }, [initialQ, isViewActive, navigationType]);
 
-  const { posts: allPosts, isLoading: loadingPosts, isFetchingNextPage, loadMoreRef } = useCursorFeed({
+  const queryClient = useQueryClient();
+  const isFetchingUsers = useIsFetching({ queryKey: ['explore-users', searchTerm] }) > 0;
+  const {
+    posts: allPosts,
+    isLoading: loadingPosts,
+    isFetchingNextPage,
+    isRefetching: isRefetchingPosts,
+    refetch: refetchPosts,
+    loadMoreRef,
+  } = useCursorFeed({
     queryKey: ['explore-posts', searchTerm, filters],
     buildUrl: (olderId) => {
       const p = new URLSearchParams({ limit: '20' });
@@ -50,9 +61,22 @@ export const ExploreView: React.FC = () => {
     enabled: activeTab === 'posts',
   });
 
+  const handleRefresh = useCallback(async () => {
+    if (activeTab === 'posts') {
+      await refetchPosts();
+    } else {
+      await queryClient.refetchQueries({ queryKey: ['explore-users', searchTerm] });
+    }
+  }, [activeTab, refetchPosts, queryClient, searchTerm]);
+
   return (
-    <div {...touchHandlers} className="flex flex-col min-h-screen font-mono">
-      <Header title="Explorar" />
+    <PullToRefresh onRefresh={handleRefresh}>
+      <div {...touchHandlers} className="flex flex-col min-h-screen font-mono">
+        <Header
+          title="Explorar"
+          onRefresh={handleRefresh}
+          isRefreshing={activeTab === 'posts' ? isRefetchingPosts : isFetchingUsers}
+        />
       <div className="p-3 sm:p-4 border-b border-dark-border bg-dark-bg">
         <form role="search" onSubmit={(e) => e.preventDefault()} className="flex gap-2">
           <div className="relative flex-1">
@@ -102,6 +126,7 @@ export const ExploreView: React.FC = () => {
           <ExploreUsersTab searchTerm={searchTerm} />
         </CachedTabPanel>
       </div>
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };

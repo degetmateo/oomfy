@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { PublicUser } from '@oomfy/shared';
 import { Header } from '../components/layout/Header.js';
+import { PullToRefresh } from '../components/common/PullToRefresh.js';
 import { UserSearchCard } from '../components/profile/UserSearchCard.js';
 import { ApiClient } from '../services/api.js';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll.js';
@@ -25,7 +26,7 @@ export const FollowListView: React.FC = () => {
     onTabChange: (tab) => navigate(`/${username}/${tab}`, { replace: true }),
   });
 
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery<{ success: boolean; data: PublicUser[] }>({
+  const { data, isLoading, isFetchingNextPage, isRefetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery<{ success: boolean; data: PublicUser[] }>({
     queryKey: ['user-follows', username, activeTab],
     queryFn: async ({ pageParam = 0 }) => {
       const res = await ApiClient.get<{ success: boolean; data: PublicUser[] }>(`/follows/${username}/${activeTab}?limit=20&offset=${String(pageParam)}`);
@@ -44,8 +45,14 @@ export const FollowListView: React.FC = () => {
   const allUsers = (data?.pages.flatMap((p) => p.data) || []).filter((u, idx, arr) => idx === arr.findIndex((x) => x.id === u.id));
 
   return (
-    <div {...touchHandlers} className="flex flex-col min-h-screen font-mono">
-      <Header title={activeTab === 'followers' ? 'Seguidores' : 'Siguiendo'} subtitle={`@${username}`} />
+    <PullToRefresh onRefresh={() => refetch()}>
+      <div {...touchHandlers} className="flex flex-col min-h-screen font-mono">
+        <Header
+          title={activeTab === 'followers' ? 'Seguidores' : 'Siguiendo'}
+          subtitle={`@${username}`}
+          onRefresh={() => refetch()}
+          isRefreshing={isRefetching}
+        />
       <div className="flex border-b border-dark-border text-center select-none bg-dark-bg/60">
         {(['followers', 'following'] as const).map((tab) => (
           <button
@@ -69,6 +76,7 @@ export const FollowListView: React.FC = () => {
           <div className="p-8 text-center text-xs text-dark-muted">{activeTab === 'followers' ? 'No tiene seguidores todavía.' : 'No sigue a nadie todavía.'}</div>
         )}
       </div>
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };

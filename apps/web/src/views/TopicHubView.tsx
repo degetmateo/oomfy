@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { Hash } from 'lucide-react';
 import { DEFAULT_TOPICS as POPULAR_TOPICS } from '@oomfy/shared';
 import { Header } from '../components/layout/Header.js';
+import { PullToRefresh } from '../components/common/PullToRefresh.js';
 import { PublicationCard } from '../components/publication/PublicationCard.js';
 import { SeoHead } from '../components/common/SeoHead.js';
 import { useCursorFeed } from '../hooks/useCursorFeed.js';
@@ -12,7 +13,7 @@ export const TopicHubView: React.FC = () => {
   const { tag = 'comunidad' } = useParams<{ tag: string }>();
   const cleanTag = UrlHelper.decodeParamSafe(tag).replace(/^#/, '').toLowerCase();
 
-  const { posts, isLoading, isFetchingNextPage, hasNextPage, refetch, loadMoreRef } = useCursorFeed({
+  const { posts, isLoading, isFetchingNextPage, isRefetching, hasNextPage, refetch, loadMoreRef } = useCursorFeed({
     queryKey: ['topic-hub', cleanTag],
     buildUrl: (olderId) => {
       const p = new URLSearchParams({ query: cleanTag, limit: '20' });
@@ -22,13 +23,14 @@ export const TopicHubView: React.FC = () => {
   });
 
   return (
-    <div className="flex flex-col min-h-screen font-mono">
-      <SeoHead
-        title={`#${cleanTag} — Publicaciones y Comunidad sobre ${cleanTag} | Oomfy`}
-        description={`Explora las últimas publicaciones, debates, imágenes y creadores hablando sobre #${cleanTag} en Oomfy.`}
-        canonicalPath={`/t/${encodeURIComponent(cleanTag)}`}
-      />
-      <Header title={`#${cleanTag}`} subtitle="Comunidad temática" onRefresh={() => refetch()} />
+    <PullToRefresh onRefresh={() => refetch()}>
+      <div className="flex flex-col min-h-screen font-mono">
+        <SeoHead
+          title={`#${cleanTag} — Publicaciones y Comunidad sobre ${cleanTag} | Oomfy`}
+          description={`Explora las últimas publicaciones, debates, imágenes y creadores hablando sobre #${cleanTag} en Oomfy.`}
+          canonicalPath={`/t/${encodeURIComponent(cleanTag)}`}
+        />
+        <Header title={`#${cleanTag}`} subtitle="Comunidad temática" onRefresh={() => refetch()} isRefreshing={isRefetching} />
 
       <section className="p-4 border-b border-dark-border bg-dark-card/30">
         <div className="flex items-center gap-2 text-brand-400 mb-1">
@@ -60,6 +62,7 @@ export const TopicHubView: React.FC = () => {
       ) : (
         <div className="p-8 text-center text-xs text-dark-muted">No hay publicaciones recientes con #{cleanTag}. ¡Sé el primero en publicar sobre este tema!</div>
       )}
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };

@@ -47,7 +47,13 @@ export const AdminEditUserModal: React.FC<Props> = ({ user, onClose, onSuccess }
   };
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 font-mono text-xs">
+    <div
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Editar @${user.username}`}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 font-mono text-xs"
+    >
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-dark-bg border-2 border-dark-border shadow-pixel overflow-hidden">
         <div className="flex items-center justify-between p-3 border-b border-dark-border bg-dark-card/60">
           <div className="flex items-center gap-2 text-brand-400 font-bold uppercase tracking-wider">

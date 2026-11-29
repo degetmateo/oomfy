@@ -131,6 +131,7 @@ export const BookmarkSortableList: React.FC<Props> = ({
                     <>
                       <button
                         type="button"
+                        data-no-pull-refresh="true"
                         onPointerDown={(e) => handlePointerDown(e, entry.publication_id, idx)}
                         onPointerMove={handlePointerMove}
                         onPointerUp={(e) => void handlePointerUp(e)}
