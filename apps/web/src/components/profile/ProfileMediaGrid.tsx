@@ -94,7 +94,7 @@ export const ProfileMediaGrid: React.FC<Props> = ({
               }`}
             />
             {tile.warning ? (
-              <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center gap-1 p-1 text-center">
+              <div data-on-dark="true" className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center gap-1 p-1 text-center">
                 <EyeOff className="w-4 h-4 text-amber-400" aria-hidden="true" />
                 <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide leading-tight">
                   {tile.warning === 'spoiler' ? 'Spoiler' : 'Sensible'}

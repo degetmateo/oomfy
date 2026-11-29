@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" class="dark" style="background-color:#141414;color:#eaeaea">
+<html lang="es" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover, interactive-widget=overlays-content" />
@@ -15,15 +15,38 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="oomfy" />
+    <script>
+      try {
+        var raw = localStorage.getItem('oomfy_device_theme_v1');
+        var parsed = raw ? JSON.parse(raw) : null;
+        var mode = parsed && parsed.mode === 'light' ? 'light' : 'dark';
+        var accent = parsed && typeof parsed.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.accent) ? parsed.accent : '#00dc65';
+        var root = document.documentElement;
+        root.dataset.theme = mode;
+        root.classList.toggle('dark', mode === 'dark');
+        root.classList.toggle('light', mode === 'light');
+        root.style.setProperty('--oomfy-boot-accent', accent);
+        var mScheme = document.querySelector('meta[name="color-scheme"]');
+        if (mScheme) mScheme.setAttribute('content', mode);
+        var mTheme = document.querySelector('meta[name="theme-color"]');
+        if (mTheme) mTheme.setAttribute('content', mode === 'light' ? '#f5f5f3' : '#141414');
+        var mStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (mStatus) mStatus.setAttribute('content', mode === 'light' ? 'default' : 'black');
+      } catch (e) {}
+    </script>
     <style>
-      html, body { margin: 0; padding: 0; background-color: #141414; color: #eaeaea; }
+      html, body { margin: 0; padding: 0; background-color:#141414; color: #eaeaea; }
       #oomfy-boot-loader { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #141414; font-family: monospace, sans-serif; }
       .oomfy-boot-brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: #ffffff; letter-spacing: 0.05em; }
-      .oomfy-boot-spin { width: 28px; height: 28px; border: 2px solid #2a2a2a; border-top-color: #00dc65; border-radius: 9999px; animation: oomfy-spin .8s linear infinite; }
+      .oomfy-boot-spin { width: 28px; height: 28px; border: 2px solid #2a2a2a; border-top-color: var(--oomfy-boot-accent, #00dc65); border-radius: 9999px; animation: oomfy-spin .8s linear infinite; }
+      html[data-theme="light"], html[data-theme="light"] body { background-color: #f5f5f3; color: #1f1f1f; }
+      html[data-theme="light"] #oomfy-boot-loader { background: #f5f5f3; }
+      html[data-theme="light"] .oomfy-boot-brand { color: #0d0d0d; }
+      html[data-theme="light"] .oomfy-boot-spin { border-color: #d4d4d0; border-top-color: var(--oomfy-boot-accent, #00dc65); }
       @keyframes oomfy-spin { to { transform: rotate(360deg); } }
     </style>
   </head>
-  <body style="background-color:#141414;color:#eaeaea;margin:0" class="bg-dark-bg text-dark-text antialiased selection:bg-brand-500 selection:text-white">
+  <body class="bg-dark-bg text-dark-text antialiased">
     <div id="root">
       <div id="oomfy-boot-loader" role="status" aria-label="Cargando oomfy">
         <div class="oomfy-boot-brand">
@@ -37,4 +60,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

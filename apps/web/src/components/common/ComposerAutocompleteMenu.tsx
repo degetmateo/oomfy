@@ -47,7 +47,7 @@ export const ComposerAutocompleteMenu: React.FC<Props> = ({
       role="listbox"
       aria-label={mode === 'emote' ? 'Sugerencias de emotes' : 'Sugerencias de usuarios'}
       style={coords ?? { position: 'fixed', left: 16, bottom: 72, width: 280, zIndex: 110 }}
-      className="bg-[#161616] border-2 border-dark-border shadow-pixel font-mono max-h-60 overflow-y-auto divide-y divide-dark-border/60"
+      className="bg-dark-card border-2 border-dark-border shadow-pixel font-mono max-h-60 overflow-y-auto divide-y divide-dark-border/60"
     >
       {items.length === 0 && isSearching && (
         <div className="px-3 py-2 text-xs text-dark-muted">Buscando...</div>

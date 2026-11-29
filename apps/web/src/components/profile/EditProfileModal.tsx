@@ -89,8 +89,8 @@ export const EditProfileModal: React.FC<Props> = ({ user, isOpen, onClose, onUpd
       data-no-swipe="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 font-mono"
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg bg-[#1a1a1a] border-2 border-dark-border shadow-pixel flex flex-col max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-3 border-b-2 border-dark-border bg-[#141414]">
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg bg-dark-card border-2 border-dark-border shadow-pixel flex flex-col max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-3 border-b-2 border-dark-border bg-dark-bg">
           <button type="button" onClick={onClose} aria-label="Cerrar" className="p-1 hover:bg-dark-border border border-transparent hover:border-dark-muted"><X className="w-5 h-5 text-white" aria-hidden="true" /></button>
           <h2 id="edit-profile-modal-title" className="font-bold text-white tracking-wider text-sm">Editar perfil</h2>
           <button type="button" onClick={handleSave} disabled={isSaving} className="px-4 py-1 text-xs font-bold text-brand-400 hover:text-white bg-dark-bg border border-brand-500 hover:bg-brand-600 transition-colors pixel-button disabled:opacity-50">

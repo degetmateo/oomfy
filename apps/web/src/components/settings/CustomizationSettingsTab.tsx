@@ -6,6 +6,7 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useEmoteStore } from '../../stores/emoteStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { EmoteListSection } from './EmoteListSection.js';
+import { ThemeSettingsSection } from './ThemeSettingsSection.js';
 
 export const CustomizationSettingsTab: React.FC = () => {
   const { user } = useAuthStore();
@@ -58,39 +59,42 @@ export const CustomizationSettingsTab: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-5 font-mono">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-white">Emotes personalizados</h3>
-          <span className={`text-xs font-bold ${limitReached ? 'text-red-400' : 'text-brand-400'}`}>Mis emotes: {myCount}/{LIMITS.EMOTE_MAX_PER_USER}</span>
-        </div>
-        <p className="text-xs text-dark-muted font-sans leading-relaxed -mt-2">
-          Tu colección personal admite hasta {LIMITS.EMOTE_MAX_PER_USER} emotes pequeños (máx. 256 KB). Puedes subir los tuyos o importar de otros usuarios para usarlos con <code className="text-brand-400">:nombre:</code>.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="flex-1 flex items-center bg-dark-card border border-dark-border px-3 py-2 text-xs">
-            <span className="text-brand-400 font-bold mr-1">:</span>
-            <input type="text" aria-label="Nombre del emote" value={name} disabled={limitReached} onChange={(e) => setName(e.target.value)} placeholder="nombre_del_emote" maxLength={LIMITS.EMOTE_NAME_MAX} className="bg-transparent text-white outline-none flex-1 font-mono disabled:opacity-50" />
-            <span className="text-brand-400 font-bold ml-1">:</span>
+    <div className="flex flex-col gap-6 font-mono">
+      <ThemeSettingsSection />
+      <div className="pt-5 border-t border-dark-border flex flex-col gap-5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-white">Emotes personalizados</h3>
+            <span className={`text-xs font-bold ${limitReached ? 'text-red-400' : 'text-brand-400'}`}>Mis emotes: {myCount}/{LIMITS.EMOTE_MAX_PER_USER}</span>
           </div>
-          <label className={`px-3 py-2 bg-dark-card border border-dark-border text-xs text-white flex items-center justify-center gap-1.5 ${limitReached ? 'opacity-50 cursor-not-allowed' : 'hover:border-brand-500 cursor-pointer'}`}>
-            <Upload className="w-3.5 h-3.5 text-brand-400" />
-            <span>{file ? 'Cambiar imagen' : 'Elegir imagen'}</span>
-            <input ref={fileRef} type="file" disabled={limitReached} accept="image/png,image/gif,image/webp,image/jpeg" aria-label="Imagen del emote" className="hidden" onChange={(e) => selectFile(e.target.files?.[0])} />
-          </label>
-        </div>
-        {previewUrl && (
-          <div className="flex items-center gap-2 text-xs text-dark-muted">
-            <span>Vista previa:</span>
-            <img src={previewUrl} alt="Vista previa emote" className="w-6 h-6 object-contain border border-dark-border bg-dark-card p-0.5" />
-            <span className="text-white font-bold">:{name.trim() || 'emote'}:</span>
+          <p className="text-xs text-dark-muted font-sans leading-relaxed -mt-2">
+            Tu colección personal admite hasta {LIMITS.EMOTE_MAX_PER_USER} emotes pequeños (máx. 256 KB). Puedes subir los tuyos o importar de otros usuarios para usarlos con <code className="text-brand-400">:nombre:</code>.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="flex-1 flex items-center bg-dark-card border border-dark-border px-3 py-2 text-xs">
+              <span className="text-brand-400 font-bold mr-1">:</span>
+              <input type="text" aria-label="Nombre del emote" value={name} disabled={limitReached} onChange={(e) => setName(e.target.value)} placeholder="nombre_del_emote" maxLength={LIMITS.EMOTE_NAME_MAX} className="bg-transparent text-white outline-none flex-1 font-mono disabled:opacity-50" />
+              <span className="text-brand-400 font-bold ml-1">:</span>
+            </div>
+            <label className={`px-3 py-2 bg-dark-card border border-dark-border text-xs text-white flex items-center justify-center gap-1.5 ${limitReached ? 'opacity-50 cursor-not-allowed' : 'hover:border-brand-500 cursor-pointer'}`}>
+              <Upload className="w-3.5 h-3.5 text-brand-400" />
+              <span>{file ? 'Cambiar imagen' : 'Elegir imagen'}</span>
+              <input ref={fileRef} type="file" disabled={limitReached} accept="image/png,image/gif,image/webp,image/jpeg" aria-label="Imagen del emote" className="hidden" onChange={(e) => selectFile(e.target.files?.[0])} />
+            </label>
           </div>
-        )}
-        <button type="submit" disabled={submitting || limitReached || !name.trim() || !file} className="py-2 px-4 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors self-start">
-          {submitting ? 'Subiendo...' : limitReached ? `Límite alcanzado (${LIMITS.EMOTE_MAX_PER_USER}/${LIMITS.EMOTE_MAX_PER_USER})` : 'Subir emote'}
-        </button>
-      </form>
-      <EmoteListSection emotes={emotes} isLoading={isLoading} />
+          {previewUrl && (
+            <div className="flex items-center gap-2 text-xs text-dark-muted">
+              <span>Vista previa:</span>
+              <img src={previewUrl} alt="Vista previa emote" className="w-6 h-6 object-contain border border-dark-border bg-dark-card p-0.5" />
+              <span className="text-white font-bold">:{name.trim() || 'emote'}:</span>
+            </div>
+          )}
+          <button type="submit" disabled={submitting || limitReached || !name.trim() || !file} className="py-2 px-4 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors self-start">
+            {submitting ? 'Subiendo...' : limitReached ? `Límite alcanzado (${LIMITS.EMOTE_MAX_PER_USER}/${LIMITS.EMOTE_MAX_PER_USER})` : 'Subir emote'}
+          </button>
+        </form>
+        <EmoteListSection emotes={emotes} isLoading={isLoading} />
+      </div>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App.js';
+import { useThemeStore } from './stores/themeStore.js';
 import { usePwaStore } from './stores/pwaStore.js';
 import { safeSessionGet, safeSessionRemove, safeSessionSet } from './utils/safeStorage.js';
 import './index.css';
@@ -16,6 +17,7 @@ window.addEventListener('vite:preloadError', (event) => {
 });
 window.addEventListener('load', () => safeSessionRemove('oomfy_preload_retried'));
 
+useThemeStore.getState().initTheme();
 usePwaStore.getState().initPwa();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

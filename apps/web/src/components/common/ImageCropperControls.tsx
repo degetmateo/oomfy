@@ -17,7 +17,7 @@ export const ImageCropperControls: React.FC<Props> = ({
   allowAspectChange = true,
 }) => {
   return (
-    <div className="flex flex-col gap-2 p-3 bg-[#141414] border-t border-dark-border text-xs select-none">
+    <div className="flex flex-col gap-2 p-3 bg-dark-bg border-t border-dark-border text-xs select-none">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         {allowAspectChange && (
           <div className="flex items-center gap-1.5">
@@ -32,11 +32,10 @@ export const ImageCropperControls: React.FC<Props> = ({
                 key={item.label}
                 type="button"
                 onClick={() => onAspectChange(item.val)}
-                className={`px-2 py-0.5 text-[10px] border pixel-button ${
-                  aspectRatio === item.val
+                className={`px-2 py-0.5 text-[10px] border pixel-button ${aspectRatio === item.val
                     ? 'border-brand-500 text-brand-400 bg-brand-950/40'
                     : 'border-dark-border text-dark-muted hover:text-white'
-                }`}
+                  }`}
               >
                 {item.label}
               </button>

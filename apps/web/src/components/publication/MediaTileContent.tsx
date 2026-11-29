@@ -131,6 +131,7 @@ export const MediaTileContent: React.FC<MediaTileContentProps> = ({
       {isObscured && (
         <div
           data-no-card-nav="true"
+          data-on-dark="true"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -158,6 +159,7 @@ export const MediaTileContent: React.FC<MediaTileContentProps> = ({
         <button
           type="button"
           data-no-card-nav="true"
+          data-on-dark="true"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

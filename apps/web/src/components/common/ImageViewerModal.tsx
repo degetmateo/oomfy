@@ -87,7 +87,7 @@ export const ImageViewerModal: React.FC<Props> = ({ imageUrl, onClose }) => {
         />
       </div>
 
-      <div onClick={(e) => e.stopPropagation()} className="p-3 text-[11px] text-dark-muted z-20 text-center">
+      <div onClick={(e) => e.stopPropagation()} className="p-3 text-[11px] text-neutral-300 z-20 text-center">
         Usa la rueda o pellizca con dos dedos para hacer zoom · Arrastra para mover
       </div>
     </div>

@@ -56,7 +56,7 @@ export const EmojiPickerMenu: React.FC<Props> = ({ isOpen, onClose, onSelectEmoj
   const fallbackPos = position === 'top' ? 'bottom-full mb-2' : 'top-full mt-2';
 
   const menu = (
-    <div ref={containerRef} style={coords ?? undefined} className={`${coords ? '' : `absolute ${fallbackPos} left-0 z-[90] w-72 sm:w-80`} bg-[#161616] border-2 border-dark-border shadow-pixel p-2 font-mono select-none`}>
+    <div ref={containerRef} style={coords ?? undefined} className={`${coords ? '' : `absolute ${fallbackPos} left-0 z-[90] w-72 sm:w-80`} bg-dark-card border-2 border-dark-border shadow-pixel p-2 font-mono select-none`}>
       <div className="relative mb-2">
         <label htmlFor={searchInputId} className="sr-only">Buscar emoji</label>
         <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-dark-muted" aria-hidden="true" />

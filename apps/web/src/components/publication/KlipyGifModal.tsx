@@ -36,8 +36,8 @@ export const KlipyGifModal: React.FC<Props> = ({ isOpen, onClose, onSelect }) =>
       role="dialog" aria-modal="true" aria-labelledby="klipy-gif-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 font-mono"
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg bg-[#1a1a1a] border-2 border-dark-border shadow-pixel flex flex-col h-[34rem] max-h-[85vh] overflow-hidden">
-        <div className="flex items-center justify-between p-3 border-b-2 border-dark-border bg-[#141414]">
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg bg-dark-card border-2 border-dark-border shadow-pixel flex flex-col h-[34rem] max-h-[85vh] overflow-hidden">
+        <div className="flex items-center justify-between p-3 border-b-2 border-dark-border bg-dark-bg">
           <h2 id="klipy-gif-modal-title" className="font-bold text-white text-xs tracking-wider uppercase">Seleccionar GIF (Klipy)</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="p-1 hover:bg-dark-border text-white">
             <X className="w-5 h-5" aria-hidden="true" />

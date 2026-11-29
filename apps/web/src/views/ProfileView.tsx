@@ -181,7 +181,7 @@ const ProfileViewContent: React.FC<ContentProps> = ({ username, displayUsername 
         />
         <div
           onClick={() => user?.banner_url && setZoomedImage(user.banner_url)}
-          className={`h-32 sm:h-40 bg-[#242424] relative overflow-hidden ${user?.banner_url ? 'cursor-pointer hover:opacity-95' : ''}`}
+          className={`h-32 sm:h-40 bg-dark-border relative overflow-hidden ${user?.banner_url ? 'cursor-pointer hover:opacity-95' : ''}`}
           title={user?.banner_url ? 'Ampliar portada' : undefined}
         >
           {user?.banner_url && (

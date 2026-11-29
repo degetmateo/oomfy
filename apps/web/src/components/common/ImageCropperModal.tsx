@@ -88,8 +88,8 @@ export const ImageCropperModal: React.FC<Props> = ({
       onTouchMove={(e) => onDragMove(e.touches[0].clientX, e.touches[0].clientY)}
       onTouchEnd={onDragEnd}
     >
-      <div className="w-full max-w-lg bg-[#1a1a1a] border-2 border-dark-border shadow-pixel flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between p-3 border-b-2 border-dark-border bg-[#141414]">
+      <div className="w-full max-w-lg bg-dark-card border-2 border-dark-border shadow-pixel flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between p-3 border-b-2 border-dark-border bg-dark-bg">
           <span className="font-bold text-white text-xs tracking-wider uppercase">{title}</span>
           <button type="button" onClick={onClose} className="p-1 hover:bg-dark-border text-dark-muted hover:text-white"><X className="w-4 h-4" /></button>
         </div>
@@ -100,7 +100,7 @@ export const ImageCropperModal: React.FC<Props> = ({
           </div>
         </div>
         <ImageCropperControls aspectRatio={aspect} onAspectChange={(a) => { setAspect(a); selectAll(); }} onSelectAll={selectAll} onReset={handleImageLoad} allowAspectChange={allowAspectChange} />
-        <div className="flex items-center justify-end gap-2 p-3 border-t border-dark-border bg-[#141414]">
+        <div className="flex items-center justify-end gap-2 p-3 border-t border-dark-border bg-dark-bg">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs border border-dark-border text-dark-muted hover:text-white pixel-button">Cancelar</button>
           <button type="button" onClick={handleConfirmCrop} disabled={isProcessing} className="px-4 py-1.5 text-xs font-bold text-black bg-brand-500 hover:bg-brand-400 pixel-button disabled:opacity-50">
             {isProcessing ? 'Procesando...' : 'Confirmar recorte'}
