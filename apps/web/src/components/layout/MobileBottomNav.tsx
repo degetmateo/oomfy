@@ -19,7 +19,7 @@ const MobileBottomNavBase: React.FC = () => {
   const links = buildMobileBottomNavItems(badges);
 
   return (
-    <nav aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg/98 border-t border-dark-border flex justify-around items-stretch gap-1 font-mono select-none touch-manipulation">
+    <nav aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg border-t border-dark-border flex justify-around items-stretch gap-1 font-mono select-none touch-manipulation">
       {links.map(({ to, label, icon, badge, end }) => (
         <NavLink
           key={to}
