@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { ClientPresencePayload } from '@oomfy/shared';
 import { getSocketBaseUrl } from '../utils/apiBase.js';
 import { getAccessToken } from './sessionTokenMemory.js';
 
@@ -8,6 +9,8 @@ export class SocketClient {
   private static socket: Socket | null = null;
   private static joinedChatIds = new Set<string>();
   private static activeChatId: string | null = null;
+  private static viewingNotifications = false;
+  private static lastEmittedPresenceKey: string | null = null;
 
   public static getSocket(token?: string): Socket {
     const resolvedToken = token || getAccessToken();
@@ -39,15 +42,43 @@ export class SocketClient {
   public static setActiveChat(chatId: string | null): void {
     this.activeChatId = chatId?.trim() || null;
     if (this.activeChatId) this.trackChatRoom(this.activeChatId);
+    this.emitPresence();
+  }
+
+  public static setViewingNotifications(viewing: boolean): void {
+    const next = Boolean(viewing);
+    if (this.viewingNotifications === next) return;
+    this.viewingNotifications = next;
+    this.emitPresence();
+  }
+
+  public static emitPresence(force = false, visibleOverride?: boolean): void {
+    if (!this.socket?.connected) return;
+    const visible =
+      visibleOverride !== undefined
+        ? Boolean(visibleOverride)
+        : typeof document === 'undefined' || document.visibilityState === 'visible';
+    const payload: ClientPresencePayload = {
+      activeChatId: this.activeChatId,
+      viewingNotifications: this.viewingNotifications,
+      visible,
+    };
+    const key = `${payload.activeChatId ?? ''}|${payload.viewingNotifications ? 1 : 0}|${payload.visible ? 1 : 0}`;
+    if (!force && this.lastEmittedPresenceKey === key) return;
+    this.lastEmittedPresenceKey = key;
+    this.socket.emit('client:presence', payload);
   }
 
   public static getActiveChatId(): string | null { return this.activeChatId; }
+  public static isViewingNotifications(): boolean { return this.viewingNotifications; }
   public static getTrackedChatIds(): string[] { return Array.from(this.joinedChatIds); }
   public static isConnected(): boolean { return Boolean(this.socket?.connected); }
 
   public static disconnect(): void {
     this.joinedChatIds.clear();
     this.activeChatId = null;
+    this.viewingNotifications = false;
+    this.lastEmittedPresenceKey = null;
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;

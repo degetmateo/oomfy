@@ -90,5 +90,118 @@ describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
     expect(document.documentElement.style.getPropertyValue('--keyboard-inset-bottom')).toBe('0px');
     unmount();
   });
+
+  it('ignores intermediate keyboard-closing resize events after focusout and resets locked chat scroll', () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true } as any);
+    window.innerHeight = 800;
+
+    let resizeCallback: (() => void) | null = null;
+    const mockViewport: any = {
+      height: 800,
+      offsetTop: 0,
+      addEventListener: vi.fn((event, cb) => {
+        if (event === 'resize') resizeCallback = cb;
+      }),
+      removeEventListener: vi.fn(),
+    };
+    (window as any).visualViewport = mockViewport;
+
+    const chatPane = document.createElement('div');
+    chatPane.className = 'mobile-chat-container';
+    const textarea = document.createElement('textarea');
+    chatPane.appendChild(textarea);
+    document.body.appendChild(chatPane);
+
+    let currentScrollY = 180;
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => currentScrollY);
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((arg: any, yArg?: number) => {
+      currentScrollY = typeof arg === 'object' ? (arg.top ?? 0) : (yArg ?? 0);
+    });
+
+    vi.useFakeTimers();
+    const { unmount } = renderHook(() => useVirtualKeyboard());
+
+    act(() => {
+      textarea.focus();
+      textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      mockViewport.height = 480;
+      mockViewport.offsetTop = 24;
+      resizeCallback?.();
+    });
+
+    expect(document.documentElement.style.getPropertyValue('--keyboard-inset-bottom')).toBe('296px');
+    expect(document.documentElement.style.getPropertyValue('--keyboard-offset-top')).toBe('24px');
+    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+
+    act(() => {
+      textarea.blur();
+      textarea.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      vi.advanceTimersByTime(110);
+      // Intermediate animation frame while keyboard is still sliding down
+      mockViewport.height = 600;
+      mockViewport.offsetTop = 0;
+      resizeCallback?.();
+    });
+
+    expect(document.documentElement.style.getPropertyValue('--keyboard-inset-bottom')).toBe('0px');
+    expect(document.documentElement.style.getPropertyValue('--keyboard-offset-top')).toBe('0px');
+    expect(document.body.classList.contains('keyboard-open')).toBe(false);
+    expect(scrollToSpy).toHaveBeenCalled();
+    expect(currentScrollY).toBe(0);
+
+    act(() => {
+      mockViewport.height = 800;
+      resizeCallback?.();
+      vi.advanceTimersByTime(700);
+    });
+
+    expect(document.documentElement.style.getPropertyValue('--keyboard-inset-bottom')).toBe('0px');
+    expect(document.body.classList.contains('keyboard-open')).toBe(false);
+
+    vi.useRealTimers();
+    unmount();
+    chatPane.remove();
+  });
+
+  it('removes keyboard-open when virtual keyboard is dismissed via back button while textarea keeps focus', () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true } as any);
+    window.innerHeight = 800;
+
+    let resizeCallback: (() => void) | null = null;
+    const mockViewport: any = {
+      height: 800,
+      offsetTop: 0,
+      addEventListener: vi.fn((event, cb) => {
+        if (event === 'resize') resizeCallback = cb;
+      }),
+      removeEventListener: vi.fn(),
+    };
+    (window as any).visualViewport = mockViewport;
+
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+
+    const { unmount } = renderHook(() => useVirtualKeyboard());
+
+    act(() => {
+      textarea.focus();
+      textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      mockViewport.height = 480;
+      resizeCallback?.();
+    });
+    expect(document.body.classList.contains('keyboard-open')).toBe(true);
+
+    act(() => {
+      // Android hardware/gesture back dismisses keyboard without blurring textarea
+      mockViewport.height = 800;
+      resizeCallback?.();
+    });
+
+    expect(document.documentElement.style.getPropertyValue('--keyboard-inset-bottom')).toBe('0px');
+    expect(document.body.classList.contains('keyboard-open')).toBe(false);
+
+    unmount();
+    textarea.remove();
+  });
 });
 

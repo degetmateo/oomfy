@@ -1,5 +1,4 @@
 import React, { useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Publication } from '@oomfy/shared';
 import { PublicationHeader } from './PublicationHeader.js';
@@ -14,6 +13,7 @@ import { useDialogStore } from '../../stores/dialogStore.js';
 import { PublicationCacheService } from '../../services/PublicationCacheService.js';
 import { useCardClickGuard } from '../../hooks/useCardClickGuard.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 import { PublicationController } from '../../controllers/PublicationController.js';
 
 interface Props {
@@ -30,13 +30,14 @@ const PublicationCardBase: React.FC<Props> = ({
   post: rawPost, index, hideBottomBorder = false, hideThreadPreview = false, onDelete,
 }) => {
   const post = usePublicationModel(rawPost) || rawPost;
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const queryClient = useContext(QueryClientContext);
-  const { user } = useAuthStore();
-  const dialog = useDialogStore();
-  const canDelete = Boolean(user && (user.id === post.author.id || ['admin', 'mod'].includes(user.role)));
+  const userId = useAuthStore((s) => s.user?.id);
+  const userRole = useAuthStore((s) => s.user?.role);
+  const canDelete = Boolean(userId && (userId === post.author.id || (userRole && ['admin', 'mod'].includes(userRole))));
 
   const handleDelete = async () => {
+    const dialog = useDialogStore.getState();
     if (!(await dialog.confirm({ title: 'Eliminar publicación', message: '¿Estás seguro de que deseas eliminar esta publicación? Esta acción no se puede deshacer.', isDanger: true }))) return;
     try { await PublicationController.deletePublication(post.id, queryClient); onDelete?.(post.id); } catch (err: any) { dialog.alert(err.message, 'Error al eliminar'); }
   };

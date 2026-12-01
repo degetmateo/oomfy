@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { PublicUser } from '@oomfy/shared';
 import { useAuthStore } from '../stores/authStore.js';
@@ -7,10 +6,11 @@ import { useDialogStore } from '../stores/dialogStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { useUserModel } from './useUserModel.js';
+import { useStableNavigate } from './useStableNavigate.js';
 import { ProfileController } from '../controllers/ProfileController.js';
 
 export function useFollowMutation(user: PublicUser) {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuthStore();
   const dialog = useDialogStore();

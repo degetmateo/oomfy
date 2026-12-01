@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { PublicUser } from '@oomfy/shared';
 import { useAuthStore } from '../stores/authStore.js';
@@ -8,10 +7,11 @@ import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { ApiClient } from '../services/api.js';
 import { useFollowMutation } from './useFollowMutation.js';
+import { useStableNavigate } from './useStableNavigate.js';
 import { useCloseOnViewInactive } from '../contexts/ViewActivityContext.js';
 
 export function useProfileActions(user: PublicUser) {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const queryClient = useQueryClient();
   const { isAuthenticated, user: authUser, setUser: setAuthUser } = useAuthStore();
   const dialog = useDialogStore();

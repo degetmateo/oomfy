@@ -1,5 +1,5 @@
 import { Socket } from 'socket.io';
-import { ClientLeavePayload, ClientReturnPayload, ClientSyncPayload, ChatMessage } from '@oomfy/shared';
+import { ClientLeavePayload, ClientPresencePayload, ClientReturnPayload, ClientSyncPayload, ChatMessage } from '@oomfy/shared';
 import { MongoChatRepository } from '../infrastructure/repositories/mongo/MongoChatRepository.js';
 import { MongoNotificationRepository } from '../infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { MongoMessageRepository } from '../infrastructure/repositories/mongo/MongoMessageRepository.js';
@@ -16,12 +16,27 @@ export function registerSocketLifecycleHandlers(
   isWithinSocketQuota: (s: Socket) => boolean,
   hasChatAccess: (s: Socket, chatId: string, userId: string) => Promise<boolean>
 ): void {
+  socket.on('client:presence', async (payload?: ClientPresencePayload) => {
+    if (!isWithinSocketQuota(socket)) return;
+    const rawChatId = typeof payload?.activeChatId === 'string' ? payload.activeChatId.trim() : '';
+    const activeChatId =
+      rawChatId && CHAT_ID_RE.test(rawChatId) && (await hasChatAccess(socket, rawChatId, user.id))
+        ? rawChatId
+        : null;
+    SocketGateway.setSocketPresence(socket.id, user.id, {
+      activeChatId,
+      viewingNotifications: Boolean(payload?.viewingNotifications),
+      visible: payload?.visible !== false,
+    });
+  });
+
   socket.on('client:leave', async (payload?: ClientLeavePayload) => {
     if (!isWithinSocketQuota(socket)) return;
     const now = Date.now();
     socket.data = socket.data || {};
     socket.data.awaySince = now;
     SocketGateway.recordUserLeave(user.id, now);
+    SocketGateway.markSocketAway(socket.id);
     const activeChatId = typeof payload?.activeChatId === 'string' ? payload.activeChatId.trim() : '';
     if (activeChatId && CHAT_ID_RE.test(activeChatId) && await hasChatAccess(socket, activeChatId, user.id)) {
       const stopPayload = { chatId: activeChatId, userId: user.id, username: user.username };
@@ -58,6 +73,12 @@ export function registerSocketLifecycleHandlers(
     const activeChatId = typeof payload?.activeChatId === 'string' && rejoined_chats.includes(payload.activeChatId.trim())
       ? payload.activeChatId.trim()
       : null;
+
+    SocketGateway.setSocketPresence(socket.id, user.id, {
+      activeChatId,
+      viewingNotifications: Boolean(payload?.viewingNotifications),
+      visible: true,
+    });
 
     const now = Date.now();
     const serverAway = typeof socket.data?.awaySince === 'number'

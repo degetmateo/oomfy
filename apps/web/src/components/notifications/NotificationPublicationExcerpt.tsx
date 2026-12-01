@@ -58,14 +58,23 @@ function renderTextWithEmotes(
   return nodes;
 }
 
-export const NotificationPublicationExcerpt: React.FC<Props> = ({
+const EMPTY_EMOTE_MAP: Record<string, CustomEmote> = {};
+const EMPTY_USER_EMOTE_MAP: Record<string, Record<string, CustomEmote>> = {};
+const EMPTY_EMOTES: CustomEmote[] = [];
+
+const NotificationPublicationExcerptBase: React.FC<Props> = ({
   publication,
   isExplicitlyMissing = false,
   isUnread = false,
 }) => {
-  const { emoteMap, userEmoteMap, emotes, isLoaded, isLoading, fetchEmotes } = useEmoteStore();
   const rawContent = publication?.content?.trim() || '';
   const hasEmoteSyntax = useMemo(() => Boolean(rawContent && EMOTE_SYNTAX_RE.test(rawContent)), [rawContent]);
+  const emoteMap = useEmoteStore((s) => (hasEmoteSyntax ? s.emoteMap : EMPTY_EMOTE_MAP));
+  const userEmoteMap = useEmoteStore((s) => (hasEmoteSyntax ? s.userEmoteMap : EMPTY_USER_EMOTE_MAP));
+  const emotes = useEmoteStore((s) => (hasEmoteSyntax ? s.emotes : EMPTY_EMOTES));
+  const isLoaded = useEmoteStore((s) => (hasEmoteSyntax ? s.isLoaded : true));
+  const isLoading = useEmoteStore((s) => (hasEmoteSyntax ? s.isLoading : false));
+  const fetchEmotes = useEmoteStore((s) => s.fetchEmotes);
 
   useEffect(() => {
     if (hasEmoteSyntax && !isLoaded && !isLoading) void fetchEmotes();
@@ -151,3 +160,5 @@ export const NotificationPublicationExcerpt: React.FC<Props> = ({
 
   return null;
 };
+
+export const NotificationPublicationExcerpt = React.memo(NotificationPublicationExcerptBase);

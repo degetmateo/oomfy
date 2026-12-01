@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { QueryClientContext } from '@tanstack/react-query';
 import { usePublicationModel } from './usePublicationModel.js';
+import { useStableNavigate } from './useStableNavigate.js';
 import { PublicationController } from '../controllers/PublicationController.js';
 
 export interface InteractionFallback {
@@ -16,7 +16,7 @@ export interface InteractionFallback {
 }
 
 export function usePublicationActions(postId: string, fallback: InteractionFallback) {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const queryClient = useContext(QueryClientContext);
   const live = usePublicationModel(postId);
   const [optimisticBookmarked, setOptimisticBookmarked] = useState<boolean | null>(null);

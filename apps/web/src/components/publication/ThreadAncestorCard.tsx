@@ -1,11 +1,11 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Publication } from '@oomfy/shared';
 import { PublicationHeader } from './PublicationHeader.js';
 import { PublicationRowShell } from './PublicationRowShell.js';
 import { PublicationContentBlocks } from './PublicationContentBlocks.js';
 import { useCardClickGuard } from '../../hooks/useCardClickGuard.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   post: Publication;
@@ -15,7 +15,7 @@ interface Props {
 
 export const ThreadAncestorCard: React.FC<Props> = ({ post: rawPost, showTopLine = false, showBottomLine = true }) => {
   const post = usePublicationModel(rawPost) || rawPost;
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const cardHandlers = useCardClickGuard(() => navigate(`/publication/${post.id}`));
 
   return (

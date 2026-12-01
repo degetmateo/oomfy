@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { PublicationEmbed } from '@oomfy/shared';
 import { ExternalLink, Film, MessageCircle, Play, X } from 'lucide-react';
 import { SpotifyPlayer } from './SpotifyPlayer.js';
 import { AnimeEmbedCard } from './AnimeEmbedCard.js';
 import { WikipediaEmbedCard } from './WikipediaEmbedCard.js';
+import { VideoEmbedCard } from './VideoEmbedCard.js';
 import { EmbedCardShell } from './EmbedCardShell.js';
 import { UrlHelper } from '../../utils/UrlHelper.js';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
 import { useCloseOnViewInactive } from '../../contexts/ViewActivityContext.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   embed: PublicationEmbed;
@@ -20,7 +21,7 @@ function getSiteHost(url: string, fallback = 'Enlace'): string {
 }
 
 export const PublicationEmbedItem: React.FC<Props> = ({ embed, isHiddenSlide = false }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const [playingYt, setPlayingYt] = useState(false);
   useCloseOnViewInactive(playingYt, () => setPlayingYt(false));
 
@@ -45,6 +46,10 @@ export const PublicationEmbedItem: React.FC<Props> = ({ embed, isHiddenSlide = f
 
   if (embed.type === 'wikipedia') {
     return <WikipediaEmbedCard embed={embed} href={href} onOpen={openLink} isHiddenSlide={isHiddenSlide} />;
+  }
+
+  if (embed.type === 'video') {
+    return <VideoEmbedCard embed={embed} href={href} onOpen={openLink} isHiddenSlide={isHiddenSlide} />;
   }
 
   const thumb = resolveMediaUrl(embed.thumbnail_url || embed.image);

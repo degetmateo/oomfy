@@ -70,6 +70,7 @@ export function registerSocketHandlers(socket: Socket, userSockets: Map<string, 
   registerInteractionSocketHandlers(socket, user, isWithinSocketQuota);
   registerSocketLifecycleHandlers(socket, user, isWithinSocketQuota, hasChatAccess);
   socket.on('disconnect', () => {
+    SocketGateway.clearSocketPresence(socket.id);
     userSockets.get(user.id)?.delete(socket.id);
     if (userSockets.get(user.id)?.size === 0) {
       userSockets.delete(user.id);

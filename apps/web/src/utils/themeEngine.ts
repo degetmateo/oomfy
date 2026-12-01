@@ -1,12 +1,14 @@
 import { safeLocalGet, safeLocalSet } from './safeStorage.js';
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'dark' | 'light' | 'custom';
+export type EffectiveColorScheme = 'dark' | 'light';
 
 export type BrandShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
 
 export interface DeviceThemeConfig {
   mode: ThemeMode;
   accent: string;
+  customBg?: string;
 }
 
 export interface BrandPalette {
@@ -16,14 +18,33 @@ export interface BrandPalette {
   textAdjusted: boolean;
 }
 
+export interface CustomSurfacePalette {
+  bgHex: string;
+  effectiveScheme: EffectiveColorScheme;
+  bg: string;
+  card: string;
+  border: string;
+  input: string;
+  text: string;
+  ink: string;
+  muted: string;
+  bgRgb: RgbTuple;
+  cardRgb: RgbTuple;
+  shadowPixel: string;
+  scrollbarTrack: string;
+  scrollbarThumb: string;
+  statusBarStyle: 'black' | 'default';
+}
+
 export type RgbTuple = [number, number, number];
 
 export const THEME_STORAGE_KEY = 'oomfy_device_theme_v1';
 export const DEFAULT_THEME_MODE: ThemeMode = 'dark';
 export const DEFAULT_ACCENT_HEX = '#00dc65';
+export const DEFAULT_CUSTOM_BG_HEX = '#181c24';
 
 export const THEME_META_COLORS: Record<
-  ThemeMode,
+  EffectiveColorScheme,
   { themeColor: string; statusBarStyle: 'black' | 'default' }
 > = {
   dark: { themeColor: '#141414', statusBarStyle: 'black' },
@@ -31,6 +52,20 @@ export const THEME_META_COLORS: Record<
 };
 
 const BRAND_SHADES: readonly BrandShade[] = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+const SURFACE_STYLE_VARS = [
+  '--oomfy-bg',
+  '--oomfy-card',
+  '--oomfy-border',
+  '--oomfy-input',
+  '--oomfy-text',
+  '--oomfy-ink',
+  '--oomfy-muted',
+  '--oomfy-shadow-pixel',
+  '--scrollbar-track',
+  '--scrollbar-thumb',
+  '--oomfy-boot-bg',
+] as const;
 
 const DEFAULT_DARK_GREEN_SHADES: Record<BrandShade, string> = {
   50: '232 253 242',
@@ -78,12 +113,19 @@ export function parseStoredTheme(raw: string | null): DeviceThemeConfig {
   try {
     const parsed = JSON.parse(raw) as Partial<Record<string, unknown>> | null;
     if (!parsed || typeof parsed !== 'object') return fallback;
-    const mode: ThemeMode = parsed.mode === 'light' ? 'light' : 'dark';
+    const mode: ThemeMode =
+      parsed.mode === 'light' ? 'light' : parsed.mode === 'custom' ? 'custom' : 'dark';
     const accent =
       typeof parsed.accent === 'string'
         ? (normalizeHexColor(parsed.accent) ?? DEFAULT_ACCENT_HEX)
         : DEFAULT_ACCENT_HEX;
-    return { mode, accent };
+    const normalizedCustomBg =
+      typeof parsed.customBg === 'string' ? normalizeHexColor(parsed.customBg) : null;
+
+    if (mode === 'custom') {
+      return { mode, accent, customBg: normalizedCustomBg ?? DEFAULT_CUSTOM_BG_HEX };
+    }
+    return normalizedCustomBg ? { mode, accent, customBg: normalizedCustomBg } : { mode, accent };
   } catch {
     return fallback;
   }
@@ -97,6 +139,11 @@ export function hexToRgb(hex: string): RgbTuple {
     parseInt(clean.slice(2, 4), 16),
     parseInt(clean.slice(4, 6), 16),
   ];
+}
+
+export function rgbToHex(rgb: RgbTuple): string {
+  const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${toHex(rgb[0])}${toHex(rgb[1])}${toHex(rgb[2])}`;
 }
 
 export function rgbToChannels(rgb: RgbTuple): string {
@@ -196,7 +243,7 @@ export function ensureContrastOnSurface(
   rgb: RgbTuple,
   surfaceRgb: RgbTuple,
   targetRatio: number,
-  mode: ThemeMode
+  mode: EffectiveColorScheme
 ): { rgb: RgbTuple; adjusted: boolean } {
   if (contrastRatio(rgb, surfaceRgb) >= targetRatio) {
     return { rgb, adjusted: false };
@@ -222,16 +269,95 @@ export function ensureContrastOnSurface(
 
   if (contrastRatio(best, surfaceRgb) < targetRatio) {
     const pole: RgbTuple = mode === 'light' ? [0, 0, 0] : [255, 255, 255];
-    best = mixRgb(best, pole, 0.35);
+    best = mixRgb(best, pole, 0.5);
+    if (contrastRatio(best, surfaceRgb) < targetRatio) {
+      best = pole;
+    }
   }
 
   return { rgb: best, adjusted: true };
 }
 
+function ensureContrastOnBoth(
+  rgb: RgbTuple,
+  bgRgb: RgbTuple,
+  cardRgb: RgbTuple,
+  targetRatio: number,
+  scheme: EffectiveColorScheme
+): { rgb: RgbTuple; adjusted: boolean } {
+  const first = ensureContrastOnSurface(rgb, bgRgb, targetRatio, scheme);
+  const second = ensureContrastOnSurface(first.rgb, cardRgb, targetRatio, scheme);
+  if (contrastRatio(second.rgb, bgRgb) >= targetRatio) {
+    return { rgb: second.rgb, adjusted: first.adjusted || second.adjusted };
+  }
+  const pole: RgbTuple = scheme === 'light' ? [0, 0, 0] : [255, 255, 255];
+  return { rgb: pole, adjusted: true };
+}
+
+/**
+ * Derives accessible surface, card, border, input, text, and muted tokens from any custom background hex.
+ */
+export function buildCustomSurfacePalette(rawBgHex: string): CustomSurfacePalette {
+  const bgHex = normalizeHexColor(rawBgHex) ?? DEFAULT_CUSTOM_BG_HEX;
+  const bgRgb = hexToRgb(bgHex);
+  const white: RgbTuple = [255, 255, 255];
+  const black: RgbTuple = [0, 0, 0];
+  const lum = relativeLuminance(bgRgb);
+  const effectiveScheme: EffectiveColorScheme = lum > 0.17913 ? 'light' : 'dark';
+
+  let cardRgb: RgbTuple;
+  if (effectiveScheme === 'dark') {
+    // Near the dark/light luminance boundary, darken the card slightly so white text stays >= 4.5:1 on both
+    cardRgb = lum > 0.10 ? mixRgb(bgRgb, black, 0.14) : mixRgb(bgRgb, white, lum < 0.02 ? 0.07 : 0.06);
+  } else {
+    cardRgb = lum > 0.88 ? mixRgb(bgRgb, black, 0.045) : mixRgb(bgRgb, white, 0.55);
+  }
+
+  const inputRgb =
+    effectiveScheme === 'dark' ? mixRgb(bgRgb, black, 0.26) : mixRgb(bgRgb, black, 0.08);
+  const borderRgb =
+    effectiveScheme === 'dark'
+      ? mixRgb(bgRgb, white, lum > 0.10 ? 0.22 : 0.17)
+      : mixRgb(bgRgb, black, 0.2);
+
+  const inkRgb: RgbTuple = effectiveScheme === 'dark' ? [255, 255, 255] : [13, 13, 13];
+  const baseTextRgb: RgbTuple = effectiveScheme === 'dark' ? [234, 234, 234] : [31, 31, 31];
+  const textRgb = ensureContrastOnBoth(baseTextRgb, bgRgb, cardRgb, 7.0, effectiveScheme).rgb;
+
+  const baseMutedRgb = mixRgb(inkRgb, bgRgb, 0.36);
+  const mutedRgb = ensureContrastOnBoth(baseMutedRgb, bgRgb, cardRgb, 4.5, effectiveScheme).rgb;
+  const thumbRgb = ensureContrastOnSurface(mixRgb(inkRgb, bgRgb, 0.52), bgRgb, 2.2, effectiveScheme).rgb;
+
+  return {
+    bgHex,
+    effectiveScheme,
+    bg: rgbToChannels(bgRgb),
+    card: rgbToChannels(cardRgb),
+    border: rgbToChannels(borderRgb),
+    input: rgbToChannels(inputRgb),
+    text: rgbToChannels(textRgb),
+    ink: rgbToChannels(inkRgb),
+    muted: rgbToChannels(mutedRgb),
+    bgRgb,
+    cardRgb,
+    shadowPixel:
+      effectiveScheme === 'dark'
+        ? '2px 2px 0px 0px rgba(0, 0, 0, 0.6)'
+        : '2px 2px 0px 0px rgba(0, 0, 0, 0.16)',
+    scrollbarTrack: bgHex,
+    scrollbarThumb: rgbToHex(thumbRgb),
+    statusBarStyle: effectiveScheme === 'light' ? 'default' : 'black',
+  };
+}
+
 /**
  * Generates the full 50..950 Tailwind brand scale and accessible contrast metadata.
  */
-export function buildBrandPalette(accentHex: string, mode: ThemeMode): BrandPalette {
+export function buildBrandPalette(
+  accentHex: string,
+  mode: ThemeMode,
+  customBgHex?: string
+): BrandPalette {
   const normalized = normalizeHexColor(accentHex) ?? DEFAULT_ACCENT_HEX;
 
   if (mode === 'dark' && normalized === DEFAULT_ACCENT_HEX) {
@@ -246,28 +372,46 @@ export function buildBrandPalette(accentHex: string, mode: ThemeMode): BrandPale
   const baseRgb = hexToRgb(normalized);
   const white: RgbTuple = [255, 255, 255];
   const black: RgbTuple = [0, 0, 0];
-  const surfaceRgb: RgbTuple = mode === 'light' ? [245, 245, 243] : [27, 27, 27];
+
+  const customSurface = mode === 'custom' ? buildCustomSurfacePalette(customBgHex ?? DEFAULT_CUSTOM_BG_HEX) : null;
+  const effectiveScheme: EffectiveColorScheme = customSurface ? customSurface.effectiveScheme : (mode === 'light' ? 'light' : 'dark');
+  const primarySurfaceRgb: RgbTuple = customSurface
+    ? customSurface.bgRgb
+    : (effectiveScheme === 'light' ? [245, 245, 243] : [27, 27, 27]);
+  const secondarySurfaceRgb: RgbTuple = customSurface
+    ? customSurface.cardRgb
+    : (effectiveScheme === 'light' ? [255, 255, 255] : [20, 20, 20]);
 
   const shade600 =
     relativeLuminance(baseRgb) < 0.06 ? mixRgb(baseRgb, white, 0.16) : mixRgb(baseRgb, black, 0.14);
-  const shade400Res = ensureContrastOnSurface(
-    mode === 'dark' ? mixRgb(baseRgb, white, 0.1) : baseRgb,
-    surfaceRgb,
+
+  const shade400Res = ensureContrastOnBoth(
+    effectiveScheme === 'dark' ? mixRgb(baseRgb, white, 0.1) : baseRgb,
+    primarySurfaceRgb,
+    secondarySurfaceRgb,
     4.5,
-    mode
+    effectiveScheme
   );
-  const shade300Res = ensureContrastOnSurface(
-    mode === 'dark' ? mixRgb(baseRgb, white, 0.28) : mixRgb(baseRgb, black, 0.18),
-    surfaceRgb,
+  const shade300Res = ensureContrastOnBoth(
+    effectiveScheme === 'dark' ? mixRgb(baseRgb, white, 0.28) : mixRgb(baseRgb, black, 0.18),
+    primarySurfaceRgb,
+    secondarySurfaceRgb,
     5.2,
-    mode
+    effectiveScheme
   );
   const shade100 =
-    mode === 'dark'
+    effectiveScheme === 'dark'
       ? mixRgb(baseRgb, white, 0.78)
-      : ensureContrastOnSurface(mixRgb(baseRgb, black, 0.42), [245, 245, 243], 6.0, 'light').rgb;
+      : ensureContrastOnBoth(
+          mixRgb(baseRgb, black, 0.42),
+          primarySurfaceRgb,
+          secondarySurfaceRgb,
+          6.0,
+          'light'
+        ).rgb;
+  const shade950Base: RgbTuple = customSurface ? customSurface.bgRgb : [20, 20, 20];
   const shade950 =
-    mode === 'dark' ? mixRgb(baseRgb, [20, 20, 20], 0.84) : mixRgb(baseRgb, white, 0.88);
+    effectiveScheme === 'dark' ? mixRgb(baseRgb, shade950Base, 0.84) : mixRgb(baseRgb, white, 0.88);
 
   return {
     shades: {
@@ -294,9 +438,17 @@ export function loadDeviceTheme(): DeviceThemeConfig {
 }
 
 export function saveDeviceTheme(config: DeviceThemeConfig): void {
-  const safeMode: ThemeMode = config.mode === 'light' ? 'light' : 'dark';
+  const safeMode: ThemeMode =
+    config.mode === 'light' ? 'light' : config.mode === 'custom' ? 'custom' : 'dark';
   const safeAccent = normalizeHexColor(config.accent) ?? DEFAULT_ACCENT_HEX;
-  safeLocalSet(THEME_STORAGE_KEY, JSON.stringify({ mode: safeMode, accent: safeAccent }));
+  const safeCustomBg = config.customBg ? normalizeHexColor(config.customBg) : null;
+  const payload: DeviceThemeConfig =
+    safeMode === 'custom'
+      ? { mode: 'custom', accent: safeAccent, customBg: safeCustomBg ?? DEFAULT_CUSTOM_BG_HEX }
+      : safeCustomBg
+        ? { mode: safeMode, accent: safeAccent, customBg: safeCustomBg }
+        : { mode: safeMode, accent: safeAccent };
+  safeLocalSet(THEME_STORAGE_KEY, JSON.stringify(payload));
 }
 
 function setMetaContent(name: string, content: string): void {
@@ -305,17 +457,51 @@ function setMetaContent(name: string, content: string): void {
 }
 
 /**
- * Applies theme mode, brand palette CSS variables, and document meta tags onto the DOM.
+ * Applies theme mode, custom background surface tokens, brand palette CSS variables, and document meta tags onto the DOM.
  */
 export function applyThemeToDocument(config: DeviceThemeConfig): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const mode: ThemeMode = config.mode === 'light' ? 'light' : 'dark';
-  const palette = buildBrandPalette(config.accent, mode);
+  const mode: ThemeMode =
+    config.mode === 'light' ? 'light' : config.mode === 'custom' ? 'custom' : 'dark';
+  const palette = buildBrandPalette(config.accent, mode, config.customBg);
 
-  root.dataset.theme = mode;
-  root.classList.toggle('dark', mode === 'dark');
-  root.classList.toggle('light', mode === 'light');
+  if (mode === 'custom') {
+    const surface = buildCustomSurfacePalette(config.customBg ?? DEFAULT_CUSTOM_BG_HEX);
+    root.dataset.theme = surface.effectiveScheme;
+    root.dataset.themeMode = 'custom';
+    root.classList.toggle('dark', surface.effectiveScheme === 'dark');
+    root.classList.toggle('light', surface.effectiveScheme === 'light');
+
+    root.style.setProperty('--oomfy-bg', surface.bg);
+    root.style.setProperty('--oomfy-card', surface.card);
+    root.style.setProperty('--oomfy-border', surface.border);
+    root.style.setProperty('--oomfy-input', surface.input);
+    root.style.setProperty('--oomfy-text', surface.text);
+    root.style.setProperty('--oomfy-ink', surface.ink);
+    root.style.setProperty('--oomfy-muted', surface.muted);
+    root.style.setProperty('--oomfy-shadow-pixel', surface.shadowPixel);
+    root.style.setProperty('--scrollbar-track', surface.scrollbarTrack);
+    root.style.setProperty('--scrollbar-thumb', surface.scrollbarThumb);
+    root.style.setProperty('--oomfy-boot-bg', surface.bgHex);
+
+    setMetaContent('color-scheme', surface.effectiveScheme);
+    setMetaContent('theme-color', surface.bgHex);
+    setMetaContent('apple-mobile-web-app-status-bar-style', surface.statusBarStyle);
+  } else {
+    for (const cssVar of SURFACE_STYLE_VARS) {
+      root.style.removeProperty(cssVar);
+    }
+    root.dataset.theme = mode;
+    root.dataset.themeMode = mode;
+    root.classList.toggle('dark', mode === 'dark');
+    root.classList.toggle('light', mode === 'light');
+
+    const meta = THEME_META_COLORS[mode];
+    setMetaContent('color-scheme', mode);
+    setMetaContent('theme-color', meta.themeColor);
+    setMetaContent('apple-mobile-web-app-status-bar-style', meta.statusBarStyle);
+  }
 
   for (const shade of BRAND_SHADES) {
     root.style.setProperty(`--oomfy-brand-${shade}`, palette.shades[shade]);
@@ -323,9 +509,4 @@ export function applyThemeToDocument(config: DeviceThemeConfig): void {
   root.style.setProperty('--oomfy-brand-500-hex', palette.hex500);
   root.style.setProperty('--oomfy-brand-contrast', palette.contrastText);
   root.style.setProperty('--oomfy-boot-accent', palette.hex500);
-
-  const meta = THEME_META_COLORS[mode];
-  setMetaContent('color-scheme', mode);
-  setMetaContent('theme-color', meta.themeColor);
-  setMetaContent('apple-mobile-web-app-status-bar-style', meta.statusBarStyle);
 }

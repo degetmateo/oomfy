@@ -1,7 +1,7 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Publication } from '@oomfy/shared';
 import { PixelAvatar } from '../common/PixelAvatar.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   as?: 'article' | 'div';
@@ -33,7 +33,7 @@ export const PublicationRowShell: React.FC<Props> = ({
   replyBanner,
   children,
 }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const RootTag = as;
 
   return (

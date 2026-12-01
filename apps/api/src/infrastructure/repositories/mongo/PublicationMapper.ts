@@ -1,6 +1,11 @@
 import { Publication, MediaItem } from '@oomfy/shared';
 import { MongoIdHelper } from './MongoIdHelper.js';
-import { isHttpUrl, toSafeHttpsAssetUrl } from '../../../utils/UrlSecurityHelper.js';
+import {
+  isHttpUrl,
+  normalizeSafeVideoMimeType,
+  sanitizeDirectVideoHttpsUrl,
+  toSafeHttpsAssetUrl,
+} from '../../../utils/UrlSecurityHelper.js';
 
 function normalizeAssetUrl(raw?: string | null): string | null {
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
@@ -70,13 +75,29 @@ export class PublicationMapper {
   public static sanitizeEmbeds(rawEmbeds?: any[]): any[] {
     return (rawEmbeds || [])
       .filter((emb) => emb && typeof emb.url === 'string' && isHttpUrl(emb.url))
-      .map((emb) => ({
-        ...emb,
-        ...(emb.thumbnail_url ? { thumbnail_url: normalizeAssetUrl(emb.thumbnail_url) || undefined } : {}),
-        ...(emb.image ? { image: normalizeAssetUrl(emb.image) } : {}),
-        ...(emb.avatar_url ? { avatar_url: normalizeAssetUrl(emb.avatar_url) } : {}),
-        ...(emb.iframe_url ? { iframe_url: sanitizeIframeUrl(emb.iframe_url) } : {}),
-      }));
+      .map((emb) => {
+        if (emb.type === 'video') {
+          const mediaUrl = sanitizeDirectVideoHttpsUrl(emb.media_url || emb.url);
+          if (!mediaUrl) return null;
+          const safeMime = normalizeSafeVideoMimeType(emb.mime_type);
+          return {
+            type: 'video',
+            url: emb.url,
+            media_url: mediaUrl,
+            ...(safeMime ? { mime_type: safeMime } : {}),
+            ...(typeof emb.title === 'string' && emb.title.trim() ? { title: emb.title.trim().slice(0, 120) } : {}),
+            ...(typeof emb.site_name === 'string' && emb.site_name.trim() ? { site_name: emb.site_name.trim().slice(0, 80) } : {}),
+          };
+        }
+        return {
+          ...emb,
+          ...(emb.thumbnail_url ? { thumbnail_url: normalizeAssetUrl(emb.thumbnail_url) || undefined } : {}),
+          ...(emb.image ? { image: normalizeAssetUrl(emb.image) } : {}),
+          ...(emb.avatar_url ? { avatar_url: normalizeAssetUrl(emb.avatar_url) } : {}),
+          ...(emb.iframe_url ? { iframe_url: sanitizeIframeUrl(emb.iframe_url) } : {}),
+        };
+      })
+      .filter(Boolean);
   }
 
   public static sanitizeImages(images?: any[]): MediaItem[] {

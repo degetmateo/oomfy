@@ -1,17 +1,18 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Calendar, MapPin, Link as LinkIcon } from 'lucide-react';
 import { PublicUser } from '@oomfy/shared';
 
 import { useAuthStore } from '../../stores/authStore.js';
 import { UrlHelper } from '../../utils/UrlHelper.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   user: PublicUser;
 }
 
 export const ProfileMeta: React.FC<Props> = ({ user }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const { isAuthenticated } = useAuthStore();
 
   const normalizedLink = UrlHelper.normalizeProfileLink(user.link);

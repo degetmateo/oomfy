@@ -45,7 +45,7 @@ interface Props {
   isUnread: boolean;
 }
 
-export const NotificationPublicationCard: React.FC<Props> = ({ notif, isUnread }) => {
+const NotificationPublicationCardBase: React.FC<Props> = ({ notif, isUnread }) => {
   const queryClient = useContext(QueryClientContext);
   const currentUser = useAuthStore((s) => s.user);
   const targetId = notif.target_publication_id;
@@ -72,9 +72,14 @@ export const NotificationPublicationCard: React.FC<Props> = ({ notif, isUnread }
       : basePost;
 
   return (
-    <div className={isUnread ? 'bg-brand-500/15 border-l-4 border-l-brand-400 relative' : 'relative'}>
+    <div
+      data-scroll-anchor={`notif-${notif.id}`}
+      className={isUnread ? 'bg-brand-500/15 border-l-4 border-l-brand-400 relative' : 'relative'}
+    >
       {!livePub && queryClient && targetId && <NotificationPublicationFetcher targetId={targetId} />}
       <PublicationCard post={postToRender} hideBottomBorder hideThreadPreview />
     </div>
   );
 };
+
+export const NotificationPublicationCard = React.memo(NotificationPublicationCardBase);

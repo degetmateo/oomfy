@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Publication } from '@oomfy/shared';
 import { PublicationHeader } from './PublicationHeader.js';
 import { PublicationRowShell } from './PublicationRowShell.js';
@@ -7,6 +6,7 @@ import { PublicationContentBlocks } from './PublicationContentBlocks.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
 import { useCardClickGuard } from '../../hooks/useCardClickGuard.js';
 import { PublicationCacheService } from '../../services/PublicationCacheService.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   item: Publication;
@@ -20,7 +20,7 @@ export const SubthreadPreviewItem: React.FC<Props> = ({
   item: rawItem, connectTop = true, connectBottom = false, isRootAuthor = false, avatarSizeClass = 'w-9 h-9',
 }) => {
   const item = usePublicationModel(rawItem) || rawItem;
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const cardHandlers = useCardClickGuard(() => {
     PublicationCacheService.primePublication(item);
     navigate(`/publication/${item.id}`);

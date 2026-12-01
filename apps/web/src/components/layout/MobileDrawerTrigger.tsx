@@ -4,8 +4,10 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useUIStore } from '../../stores/uiStore.js';
 
 export const MobileDrawerTrigger: React.FC = () => {
-  const { user, isAuthenticated } = useAuthStore();
-  const { isMobileDrawerOpen, openMobileDrawer } = useUIStore();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isMobileDrawerOpen = useUIStore((s) => s.isMobileDrawerOpen);
+  const openMobileDrawer = useUIStore((s) => s.openMobileDrawer);
 
   if (!isAuthenticated || !user) return null;
 

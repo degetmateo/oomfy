@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { PublicationEmbed } from '@oomfy/shared';
 import { MediaGrid } from './MediaGrid.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
@@ -8,6 +7,7 @@ import { UrlHelper } from '../../utils/UrlHelper.js';
 import { formatRelativeTime, formatExactDateTime } from '../../utils/formatTime.js';
 import { useCardClickGuard } from '../../hooks/useCardClickGuard.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 import { PublicationEmbedItem } from './PublicationEmbedItem.js';
 import { EmbedCarousel } from './EmbedCarousel.js';
 
@@ -17,7 +17,7 @@ interface Props {
 }
 
 export const LinkPreviewCard: React.FC<Props> = ({ embeds = [], targetPublication: rawTarget }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const targetPublication = usePublicationModel(rawTarget) || rawTarget;
   const quoteHandlers = useCardClickGuard(() => {
     if (targetPublication?.id) navigate(`/publication/${targetPublication.id}`);

@@ -19,28 +19,42 @@
       try {
         var raw = localStorage.getItem('oomfy_device_theme_v1');
         var parsed = raw ? JSON.parse(raw) : null;
-        var mode = parsed && parsed.mode === 'light' ? 'light' : 'dark';
+        var rawMode = parsed && (parsed.mode === 'light' || parsed.mode === 'custom') ? parsed.mode : 'dark';
         var accent = parsed && typeof parsed.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.accent) ? parsed.accent : '#00dc65';
+        var customBg = parsed && typeof parsed.customBg === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.customBg) ? parsed.customBg : '#181c24';
+        var scheme = rawMode === 'light' ? 'light' : 'dark';
+        var themeColor = rawMode === 'light' ? '#f5f5f3' : '#141414';
+        if (rawMode === 'custom') {
+          var r = parseInt(customBg.slice(1, 3), 16) / 255;
+          var g = parseInt(customBg.slice(3, 5), 16) / 255;
+          var b = parseInt(customBg.slice(5, 7), 16) / 255;
+          var lin = function (c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+          var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+          scheme = lum > 0.17913 ? 'light' : 'dark';
+          themeColor = customBg;
+        }
         var root = document.documentElement;
-        root.dataset.theme = mode;
-        root.classList.toggle('dark', mode === 'dark');
-        root.classList.toggle('light', mode === 'light');
+        root.dataset.theme = scheme;
+        root.dataset.themeMode = rawMode;
+        root.classList.toggle('dark', scheme === 'dark');
+        root.classList.toggle('light', scheme === 'light');
         root.style.setProperty('--oomfy-boot-accent', accent);
+        if (rawMode === 'custom') root.style.setProperty('--oomfy-boot-bg', customBg);
         var mScheme = document.querySelector('meta[name="color-scheme"]');
-        if (mScheme) mScheme.setAttribute('content', mode);
+        if (mScheme) mScheme.setAttribute('content', scheme);
         var mTheme = document.querySelector('meta[name="theme-color"]');
-        if (mTheme) mTheme.setAttribute('content', mode === 'light' ? '#f5f5f3' : '#141414');
+        if (mTheme) mTheme.setAttribute('content', themeColor);
         var mStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-        if (mStatus) mStatus.setAttribute('content', mode === 'light' ? 'default' : 'black');
+        if (mStatus) mStatus.setAttribute('content', scheme === 'light' ? 'default' : 'black');
       } catch (e) {}
     </script>
     <style>
-      html, body { margin: 0; padding: 0; background-color:#141414; color: #eaeaea; }
-      #oomfy-boot-loader { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #141414; font-family: monospace, sans-serif; }
+      html, body { margin: 0; padding: 0; background-color:#141414; background-color: var(--oomfy-boot-bg, #141414); color: #eaeaea; }
+      #oomfy-boot-loader { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: var(--oomfy-boot-bg, #141414); font-family: monospace, sans-serif; }
       .oomfy-boot-brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: #ffffff; letter-spacing: 0.05em; }
       .oomfy-boot-spin { width: 28px; height: 28px; border: 2px solid #2a2a2a; border-top-color: var(--oomfy-boot-accent, #00dc65); border-radius: 9999px; animation: oomfy-spin .8s linear infinite; }
-      html[data-theme="light"], html[data-theme="light"] body { background-color: #f5f5f3; color: #1f1f1f; }
-      html[data-theme="light"] #oomfy-boot-loader { background: #f5f5f3; }
+      html[data-theme="light"], html[data-theme="light"] body { background-color: var(--oomfy-boot-bg, #f5f5f3); color: #1f1f1f; }
+      html[data-theme="light"] #oomfy-boot-loader { background: var(--oomfy-boot-bg, #f5f5f3); }
       html[data-theme="light"] .oomfy-boot-brand { color: #0d0d0d; }
       html[data-theme="light"] .oomfy-boot-spin { border-color: #d4d4d0; border-top-color: var(--oomfy-boot-accent, #00dc65); }
       @keyframes oomfy-spin { to { transform: rotate(360deg); } }

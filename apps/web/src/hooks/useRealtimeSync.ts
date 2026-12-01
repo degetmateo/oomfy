@@ -54,6 +54,7 @@ export function useRealtimeSync(): void {
       if (wasAwayRef.current) return;
       wasAwayRef.current = true;
       leftAtRef.current = Date.now();
+      SocketClient.emitPresence(true, false);
       socket.emit('client:leave', {
         activeChatId: SocketClient.getActiveChatId?.() ?? null,
         timestamp: leftAtRef.current,
@@ -67,6 +68,7 @@ export function useRealtimeSync(): void {
       const payload = {
         since: leftAtRef.current || null,
         activeChatId: SocketClient.getActiveChatId?.() ?? null,
+        viewingNotifications: SocketClient.isViewingNotifications?.() ?? false,
         chatIds: SocketClient.getTrackedChatIds?.() ?? [],
       };
       const emitNow = () => socket.emit('client:return', payload);
@@ -147,6 +149,7 @@ export function useRealtimeSync(): void {
       else if (document.visibilityState === 'visible') {
         const wasAway = wasAwayRef.current;
         wasAwayRef.current = false;
+        SocketClient.emitPresence(true, true);
         syncBadgesAndLists();
         if (wasAway) void sendReturn(false);
       }
@@ -155,14 +158,20 @@ export function useRealtimeSync(): void {
     const onPageShow = (e: PageTransitionEvent) => {
       if (e.persisted || wasAwayRef.current) {
         wasAwayRef.current = false;
+        SocketClient.emitPresence(true, true);
         syncBadgesAndLists();
         void sendReturn(false);
       }
     };
     const onOnline = () => {
       wasAwayRef.current = false;
+      SocketClient.emitPresence(true, true);
       syncBadgesAndLists();
       void sendReturn(true);
+    };
+    const onConnect = () => {
+      SocketClient.emitPresence(true);
+      syncBadgesAndLists();
     };
 
     socket.on('notification', onNotification);
@@ -173,7 +182,7 @@ export function useRealtimeSync(): void {
     socket.on('user-stop-typing', onUserStopTyping);
     socket.on('delete-message', onDeleteMessage);
     socket.on('client:sync', onClientSync);
-    socket.on('connect', syncBadgesAndLists);
+    socket.on('connect', onConnect);
     window.addEventListener('focus', syncBadgesAndLists);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', onPageHide);
@@ -188,7 +197,7 @@ export function useRealtimeSync(): void {
       socket.off('user-stop-typing', onUserStopTyping);
       socket.off('delete-message', onDeleteMessage);
       socket.off('client:sync', onClientSync);
-      socket.off('connect', syncBadgesAndLists);
+      socket.off('connect', onConnect);
       window.removeEventListener('focus', syncBadgesAndLists);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);

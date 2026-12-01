@@ -85,6 +85,7 @@ export class MentionNotificationHelper {
         sender,
         type: 'mention',
         targetPublicationId: null,
+        sourceChatId: message.chat_id,
         push: {
           title: `${sender.name} te mencionó en un mensaje`,
           body,

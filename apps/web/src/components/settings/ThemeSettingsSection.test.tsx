@@ -6,7 +6,7 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useEmoteStore } from '../../stores/emoteStore.js';
 import { useThemeStore } from '../../stores/themeStore.js';
 import { ApiClient } from '../../services/api.js';
-import { DEFAULT_ACCENT_HEX, THEME_STORAGE_KEY } from '../../utils/themeEngine.js';
+import { DEFAULT_ACCENT_HEX, DEFAULT_CUSTOM_BG_HEX, THEME_STORAGE_KEY } from '../../utils/themeEngine.js';
 
 describe('ThemeSettingsSection in Configuración -> Personalización', () => {
   beforeEach(() => {
@@ -21,7 +21,13 @@ describe('ThemeSettingsSection in Configuración -> Personalización', () => {
     document.documentElement.className = '';
     document.documentElement.removeAttribute('style');
 
-    useThemeStore.setState({ mode: 'dark', accent: DEFAULT_ACCENT_HEX, initialized: false });
+    useThemeStore.setState({
+      mode: 'dark',
+      accent: DEFAULT_ACCENT_HEX,
+      customBg: DEFAULT_CUSTOM_BG_HEX,
+      hasCustomBg: false,
+      initialized: false,
+    });
     useThemeStore.getState().initTheme();
 
     useAuthStore.setState({
@@ -142,5 +148,56 @@ describe('ThemeSettingsSection in Configuración -> Personalización', () => {
     } finally {
       if (origStorage) Object.defineProperty(window, 'localStorage', origStorage);
     }
+  });
+
+  it('supports Personalizado background color picker, hex input, validation, reset, and storage sync', () => {
+    renderPersonalizationTab();
+
+    const customRadio = screen.getByRole('radio', { name: /Personalizado/i });
+    fireEvent.click(customRadio);
+    expect(customRadio).toBeChecked();
+    expect(document.documentElement.dataset.themeMode).toBe('custom');
+
+    const bgPicker = screen.getByLabelText(/Selector de color de fondo/i) as HTMLInputElement;
+    const bgHexInput = screen.getByLabelText(/Código hexadecimal del color de fondo/i) as HTMLInputElement;
+    const bgResetBtn = screen.getByRole('button', { name: /Fondo por defecto/i });
+
+    expect(bgResetBtn).toBeDisabled();
+
+    fireEvent.change(bgPicker, { target: { value: '#1e1b2e' } });
+    expect(bgHexInput.value).toBe('#1e1b2e');
+    expect(document.documentElement.style.getPropertyValue('--oomfy-bg')).toBe('30 27 46');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(bgResetBtn).not.toBeDisabled();
+
+    fireEvent.change(bgHexInput, { target: { value: '#f0f7ff' } });
+    fireEvent.blur(bgHexInput);
+    expect(bgHexInput.value).toBe('#f0f7ff');
+    expect(document.documentElement.style.getPropertyValue('--oomfy-bg')).toBe('240 247 255');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!)).toEqual({
+      mode: 'custom',
+      accent: DEFAULT_ACCENT_HEX,
+      customBg: '#f0f7ff',
+    });
+
+    fireEvent.change(bgHexInput, { target: { value: '#badhex' } });
+    fireEvent.keyDown(bgHexInput, { key: 'Enter' });
+    expect(screen.getByRole('alert')).toHaveTextContent(/código hex válido/i);
+    expect(bgHexInput).toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.click(bgResetBtn);
+    expect(bgHexInput.value).toBe(DEFAULT_CUSTOM_BG_HEX);
+    expect(bgResetBtn).toBeDisabled();
+
+    localStorage.setItem(
+      THEME_STORAGE_KEY,
+      JSON.stringify({ mode: 'custom', accent: '#7c3aed', customBg: '#102030' })
+    );
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: THEME_STORAGE_KEY }));
+    });
+    expect(document.documentElement.style.getPropertyValue('--oomfy-bg')).toBe('16 32 48');
+    expect((screen.getByLabelText(/Código hexadecimal del color de fondo/i) as HTMLInputElement).value).toBe('#102030');
   });
 });

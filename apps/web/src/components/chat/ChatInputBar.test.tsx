@@ -80,4 +80,22 @@ describe('ChatInputBar Component', () => {
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
   });
+
+  it('does not call scrollIntoView on textarea focus so fixed mobile chat layout never shifts', () => {
+    vi.useFakeTimers();
+    const onFocus = vi.fn();
+    renderComponent({
+      replyingTo: null, onCancelReply: vi.fn(), onSendMessage: vi.fn(), onTyping: vi.fn(), onFocus,
+    });
+    const textarea = screen.getByPlaceholderText('Escribe un mensaje...') as HTMLTextAreaElement;
+    const scrollIntoViewMock = vi.fn();
+    textarea.scrollIntoView = scrollIntoViewMock;
+
+    fireEvent.focus(textarea);
+    vi.advanceTimersByTime(300);
+
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
 });

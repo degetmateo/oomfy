@@ -16,10 +16,12 @@ import { useAuthStore } from '../stores/authStore.js';
 import { useCursorFeed } from '../hooks/useCursorFeed.js';
 import { useTabSwipe } from '../hooks/useTabSwipe.js';
 import { useTimelineAutoRefresh } from '../hooks/useTimelineAutoRefresh.js';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { safeLocalGet, safeLocalSet } from '../utils/safeStorage.js';
 
 export const HomeView: React.FC = () => {
-  const { isAuthenticated } = useAuthStore();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isDesktopComposer = useMediaQuery('(min-width: 768px)', true);
   const isViewActive = useViewActive();
   const [activeTab, setActiveTab] = useState<HomeTimelineTab>(() => readSavedTimelineTab(safeLocalGet(HOME_TIMELINE_STORAGE_KEY)));
   const tabScrollRef = useRef<Record<HomeTimelineTab, number>>({ global: 0, following: 0, foryou: 0 });
@@ -105,7 +107,7 @@ export const HomeView: React.FC = () => {
         />
         <HomeTimelineTabs activeTab={activeTab} onTabChange={handleTabChange} />
         {isAuthenticated ? (
-          <div className="hidden md:block"><PublicationCreator /></div>
+          isDesktopComposer ? <div className="hidden md:block"><PublicationCreator /></div> : null
         ) : (
           <section className="p-4 border-b border-dark-border bg-dark-card/30">
             <h1 className="text-base sm:text-lg font-bold text-white">Oomfy — Para la oomfiada</h1>

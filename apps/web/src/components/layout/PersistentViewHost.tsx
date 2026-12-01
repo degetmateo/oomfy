@@ -53,7 +53,7 @@ class ScrollSnapshotBoundary extends React.Component<BoundaryProps> {
         if (activeEl && prevPane.contains(activeEl) && typeof activeEl.blur === 'function') {
           activeEl.blur();
         }
-        const anchor = pickVisibleScrollAnchor(prevPane);
+        const anchor = y > 0 ? pickVisibleScrollAnchor(prevPane) : null;
         RouteScrollStore.setSnapshot(prevProps.activeViewKey, {
           y,
           ...(anchor || {}),
@@ -77,7 +77,7 @@ class ScrollSnapshotBoundary extends React.Component<BoundaryProps> {
   }
 }
 
-const CachedViewPane: React.FC<{
+const CachedViewPaneBase: React.FC<{
   entry: CachedViewEntry;
   isActive: boolean;
   isChats: boolean;
@@ -115,6 +115,8 @@ const CachedViewPane: React.FC<{
     </div>
   );
 };
+
+const CachedViewPane = React.memo(CachedViewPaneBase);
 
 export const PersistentViewHost: React.FC<{ isChatsRoute: boolean }> = ({ isChatsRoute }) => {
   const outlet = useOutlet();

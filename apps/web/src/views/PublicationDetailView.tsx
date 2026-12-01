@@ -31,9 +31,9 @@ const PublicationDetailContent: React.FC<{ id: string }> = ({ id }) => {
   const location = useLocation();
   const queryClient = useQueryClient();
   const isViewActive = useViewActive();
-  const { user, isAuthenticated } = useAuthStore();
-  const { openPostModal } = useUIStore();
-  const dialog = useDialogStore();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const openPostModal = useUIStore((s) => s.openPostModal);
   const targetArticleRef = useRef<HTMLElement>(null);
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
@@ -76,6 +76,7 @@ const PublicationDetailContent: React.FC<{ id: string }> = ({ id }) => {
 
   const canDelete = Boolean(user && (user.id === publication.author.id || ['admin', 'mod'].includes(user.role)));
   const handleDelete = async () => {
+    const dialog = useDialogStore.getState();
     if (!(await dialog.confirm({ title: 'Eliminar publicación', message: '¿Estás seguro de que deseas eliminar esta publicación? Esta acción no se puede deshacer.', isDanger: true }))) return;
     try { await PublicationController.deletePublication(publication.id, queryClient); navigate(-1); }
     catch (err: any) { dialog.alert(err.message, 'Error al eliminar'); }

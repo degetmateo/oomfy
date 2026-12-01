@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { MessageSquare, Share2, ExternalLink, Check } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore.js';
 import { usePopoverMenu } from '../../hooks/usePopoverMenu.js';
 import { useCloseOnViewInactive } from '../../contexts/ViewActivityContext.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 import { SendPublicationModal } from '../modals/SendPublicationModal.js';
 
 interface Props {
@@ -30,7 +30,7 @@ function legacyCopyText(text: string): boolean {
 }
 
 export const PublicationSendMenu: React.FC<Props> = ({ postId, authorUsername, contentPreview }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const { isAuthenticated } = useAuthStore();
   const { menuId, triggerRef, menuRef, isOpen, supportsPopover, useJsPos, coords, closeMenu, toggleFallback } =
     usePopoverMenu({ width: 216 });

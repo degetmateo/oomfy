@@ -6,9 +6,16 @@ export interface ClientLeavePayload {
   timestamp: number;
 }
 
+export interface ClientPresencePayload {
+  activeChatId?: string | null;
+  viewingNotifications?: boolean;
+  visible?: boolean;
+}
+
 export interface ClientReturnPayload {
   since?: number | null;
   activeChatId?: string | null;
+  viewingNotifications?: boolean;
   chatIds?: string[];
 }
 

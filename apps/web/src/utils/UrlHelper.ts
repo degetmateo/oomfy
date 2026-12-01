@@ -50,6 +50,24 @@ export class UrlHelper {
     }
   }
 
+  public static isSafeDirectVideoUrl(urlStr: string | null | undefined): boolean {
+    if (!urlStr) return false;
+    try {
+      const u = new URL(urlStr.trim());
+      if (u.protocol !== 'https:' || u.origin === 'null' || u.username || u.password) return false;
+      const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+      if (!host || host === 'localhost' || host === '::1' || host.endsWith('.local') || host.endsWith('.internal')) {
+        return false;
+      }
+      if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public static decodeParamSafe(raw: string): string {
     try {
       return decodeURIComponent(raw);

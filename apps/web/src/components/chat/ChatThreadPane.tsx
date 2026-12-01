@@ -1,11 +1,11 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { PixelAvatar } from '../common/PixelAvatar.js';
 import { ChatThread } from './ChatThread.js';
 import { ViewActivityProvider } from '../../contexts/ViewActivityContext.js';
 import { useChatModel } from '../../hooks/useChatModel.js';
 import { useUserModel } from '../../hooks/useUserModel.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   chatId: string;
@@ -24,7 +24,7 @@ const ChatThreadPaneBase: React.FC<Props> = ({
   getOtherParticipant,
   onBackToInbox,
 }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const paneRef = useRef<HTMLDivElement | null>(null);
   const chat = useChatModel(chatId) || fallbackChat;
   const rawOther = getOtherParticipant(chat);

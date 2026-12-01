@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { isMainMobileRoute } from '../../config/navigation.js';
 import { MobileDrawerTrigger } from './MobileDrawerTrigger.js';
 import { useViewActivity } from '../../contexts/ViewActivityContext.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface HeaderProps {
   title: string;
@@ -14,19 +15,17 @@ interface HeaderProps {
   children?: React.ReactNode;
 }
 
-export const Header: React.FC<HeaderProps> = ({
+const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
   title,
   subtitle,
   showBack,
   onRefresh,
   isRefreshing: externalIsRefreshing,
+  effectivePathname,
   children,
 }) => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { viewKey, isPersistent } = useViewActivity();
+  const navigate = useStableNavigate();
   const [internalRefreshing, setInternalRefreshing] = useState(false);
-  const effectivePathname = isPersistent && viewKey ? viewKey : location.pathname;
   const isMainRoute = isMainMobileRoute(effectivePathname);
   const shouldShowBack = showBack !== undefined ? showBack : !isMainRoute;
   const shouldShowDrawerTrigger = showBack !== true && isMainRoute;
@@ -90,3 +89,18 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
+
+const NonPersistentHeader: React.FC<HeaderProps> = (props) => {
+  const location = useLocation();
+  return <HeaderChrome {...props} effectivePathname={location.pathname} />;
+};
+
+const HeaderBase: React.FC<HeaderProps> = (props) => {
+  const { viewKey, isPersistent } = useViewActivity();
+  if (isPersistent && viewKey) {
+    return <HeaderChrome {...props} effectivePathname={viewKey} />;
+  }
+  return <NonPersistentHeader {...props} />;
+};
+
+export const Header = React.memo(HeaderBase);

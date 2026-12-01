@@ -17,8 +17,9 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useVirtualKeyboard } from '../../hooks/useVirtualKeyboard.js';
 
 export const AppLayout: React.FC = () => {
-  const { isPostModalOpen, closePostModal } = useUIStore();
-  const { isAuthenticated } = useAuthStore();
+  const isPostModalOpen = useUIStore((s) => s.isPostModalOpen);
+  const closePostModal = useUIStore((s) => s.closePostModal);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const location = useLocation();
   const isChatsRoute = location.pathname.startsWith('/chats');
   useVirtualKeyboard();
@@ -48,7 +49,7 @@ export const AppLayout: React.FC = () => {
       <MobileSideDrawer />
       {isAuthenticated && <MobileFloatingButton />}
       <GuestBottomBanner />
-      <CreatePostModal isOpen={isPostModalOpen} onClose={closePostModal} />
+      {isPostModalOpen && <CreatePostModal isOpen={isPostModalOpen} onClose={closePostModal} />}
       <TermsAcceptanceModal />
       <PixelDialogModal />
       <PublicationToastBanner />

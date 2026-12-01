@@ -65,6 +65,15 @@ export interface WikipediaEmbed {
   language?: string;
 }
 
+export interface VideoEmbed {
+  type: 'video';
+  url: string;
+  media_url: string;
+  mime_type?: string;
+  title?: string;
+  site_name?: string;
+}
+
 export interface GenericEmbed {
   type: 'twitter' | 'tiktok' | 'youtube' | 'link';
   url: string;
@@ -80,7 +89,7 @@ export interface GenericEmbed {
   video_id?: string;
 }
 
-export type PublicationEmbed = SpotifyEmbed | AnimeEmbed | WikipediaEmbed | GenericEmbed;
+export type PublicationEmbed = SpotifyEmbed | AnimeEmbed | WikipediaEmbed | VideoEmbed | GenericEmbed;
 
 export interface Publication {
   id: string; // UUID v7

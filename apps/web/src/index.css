@@ -321,6 +321,7 @@ dialog::backdrop {
   }
 
   .mobile-chat-container {
+    top: var(--keyboard-offset-top, 0px) !important;
     height: auto !important;
     bottom: var(--keyboard-inset-bottom, 0px) !important;
   }
@@ -389,7 +390,8 @@ dialog::backdrop {
 }
 
 /* Chat scroll container & bottom-start target */
-.chat-scroll-container {
+.chat-scroll-container,
+.notifications-list-container {
   overflow-anchor: none;
 }
 

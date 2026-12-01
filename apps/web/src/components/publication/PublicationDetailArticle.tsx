@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Publication } from '@oomfy/shared';
 import { PublicationMenu } from './PublicationMenu.js';
 import { PublicationReplyBanner } from './PublicationReplyBanner.js';
@@ -8,6 +7,7 @@ import { PixelShare } from '../icons/PixelShare.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
 import { formatExactDateTime } from '../../utils/formatTime.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   publication: Publication;
@@ -23,7 +23,7 @@ export const PublicationDetailArticle: React.FC<Props> = ({
   publication: rawPublication, repliesCount, canDelete, articleRef, onDelete, onQuote,
 }) => {
   const publication = usePublicationModel(rawPublication) || rawPublication;
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
 
   return (
     <article ref={articleRef} data-scroll-anchor={`detail-${publication.id}`} className="p-4 sm:p-5 border-b border-dark-border bg-dark-card/20 relative flex flex-col gap-3.5">

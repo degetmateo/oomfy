@@ -6,17 +6,18 @@ import { useChatsList } from '../hooks/useChatsList.js';
 import { useResizableChatSidebar } from '../hooks/useResizableChatSidebar.js';
 import { useViewActive, useCloseOnViewInactive } from '../contexts/ViewActivityContext.js';
 import { useViewSearchParams } from '../hooks/useViewSearchParams.js';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { StartChatModal } from '../components/chat/StartChatModal.js';
 import { ChatListSidebar } from '../components/chat/ChatListSidebar.js';
 import { ChatThreadPane } from '../components/chat/ChatThreadPane.js';
 
-const MAX_MOUNTED_THREADS = 12;
-const PRELOAD_TOP_THREADS = 5;
-
 export const ChatsView: React.FC = () => {
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const isMobile = useMediaQuery('(max-width: 767px)', false);
+  const maxMountedThreads = isMobile ? 4 : 10;
+  const preloadTopThreads = isMobile ? 0 : 3;
   const isViewActive = useViewActive();
   const navigationType = useNavigationType();
   const [searchParams, setSearchParams] = useViewSearchParams();
@@ -77,18 +78,18 @@ export const ChatsView: React.FC = () => {
       lruKeysRef.current = [...lruKeysRef.current.filter((k) => k !== key), key];
     }
     const activeKey = selectedChatId?.toLowerCase() ?? null;
-    while (mountedThreadsRef.current.length > MAX_MOUNTED_THREADS) {
+    while (mountedThreadsRef.current.length > maxMountedThreads) {
       const evictKey = lruKeysRef.current.find((k) => k !== activeKey);
       if (!evictKey) break;
       lruKeysRef.current = lruKeysRef.current.filter((k) => k !== evictKey);
       mountedThreadsRef.current = mountedThreadsRef.current.filter((item) => item.key !== evictKey);
     }
-  }, [selectedChatId]);
+  }, [selectedChatId, maxMountedThreads]);
 
-  // Pre-mount recent threads in memory so opening any conversation renders & switches instantaneously
-  if (user && chats.length > 0) {
-    for (const topChat of chats.slice(0, PRELOAD_TOP_THREADS)) {
-      if (mountedThreadsRef.current.length < MAX_MOUNTED_THREADS || mountedThreadsRef.current.some((m) => m.key === topChat.id?.toLowerCase())) {
+  // Pre-mount recent threads on desktop; avoid blocking mobile main thread on initial open
+  if (user && chats.length > 0 && preloadTopThreads > 0) {
+    for (const topChat of chats.slice(0, preloadTopThreads)) {
+      if (mountedThreadsRef.current.length < maxMountedThreads || mountedThreadsRef.current.some((m) => m.key === topChat.id?.toLowerCase())) {
         ensureMountedThread(topChat, false);
       }
     }

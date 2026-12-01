@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { MoreHorizontal, Trash2, Copy, Check, Flag, BarChart2, Pin } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore.js';
 import { usePinPublication } from '../../hooks/usePinPublication.js';
 import { usePopoverMenu } from '../../hooks/usePopoverMenu.js';
 import { useCloseOnViewInactive } from '../../contexts/ViewActivityContext.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 import { ReportModal } from '../modals/ReportModal.js';
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
 }
 
 export const PublicationMenu: React.FC<Props> = ({ postId, authorId, authorUsername, content, canDelete, onDelete }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const { user, isAuthenticated } = useAuthStore();
   const { isPinned, togglePin, canPin } = usePinPublication(postId);
   const { menuId, triggerRef, menuRef, isOpen, supportsPopover, useJsPos, coords, closeMenu, toggleFallback } = usePopoverMenu();

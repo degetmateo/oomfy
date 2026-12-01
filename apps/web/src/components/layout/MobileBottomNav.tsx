@@ -7,8 +7,9 @@ import { buildMobileBottomNavItems } from '../../config/navigation.js';
 import { useNavBadges } from '../../hooks/useNavBadges.js';
 import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
 
-export const MobileBottomNav: React.FC = () => {
-  const { user, isAuthenticated } = useAuthStore();
+const MobileBottomNavBase: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const location = useLocation();
   const queryClient = useQueryClient();
   const badges = useNavBadges();
@@ -18,7 +19,7 @@ export const MobileBottomNav: React.FC = () => {
   const links = buildMobileBottomNavItems(badges);
 
   return (
-    <nav aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg/95 backdrop-blur border-t border-dark-border flex justify-around items-stretch gap-1 font-mono select-none touch-manipulation">
+    <nav aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg/98 border-t border-dark-border flex justify-around items-stretch gap-1 font-mono select-none touch-manipulation">
       {links.map(({ to, label, icon, badge, end }) => (
         <NavLink
           key={to}
@@ -26,11 +27,9 @@ export const MobileBottomNav: React.FC = () => {
           end={end}
           aria-label={badge && badge > 0 ? `${label} (${badge > 9 ? '9+' : badge})` : label}
           onPointerDown={() => RoutePrefetchService.prefetchRouteData(queryClient, to)}
-          onMouseEnter={() => RoutePrefetchService.prefetchRouteData(queryClient, to)}
-          onTouchStart={() => RoutePrefetchService.prefetchRouteData(queryClient, to)}
           onClick={() => { if (location.pathname === to) window.scrollTo?.({ top: 0, behavior: 'smooth' }); }}
           className={({ isActive }) =>
-            `flex-1 min-h-[52px] py-2 flex items-center justify-center relative rounded-lg touch-manipulation active:scale-95 active:opacity-80 transition-all duration-75 ${
+            `flex-1 min-h-[52px] py-2 flex items-center justify-center relative rounded-lg touch-manipulation active:scale-95 active:opacity-80 transition-[color,background-color,transform,opacity] duration-75 ${
               isActive ? 'text-brand-400 bg-brand-400/10' : 'text-dark-muted hover:text-dark-text'
             }`
           }
@@ -53,3 +52,5 @@ export const MobileBottomNav: React.FC = () => {
     </nav>
   );
 };
+
+export const MobileBottomNav = React.memo(MobileBottomNavBase);

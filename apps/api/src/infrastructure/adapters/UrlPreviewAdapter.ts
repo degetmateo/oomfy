@@ -6,9 +6,10 @@ import { TikTokEmbedAdapter } from './TikTokEmbedAdapter.js';
 import { AnimeEmbedAdapter } from './AnimeEmbedAdapter.js';
 import { WikipediaEmbedAdapter } from './WikipediaEmbedAdapter.js';
 import { OpenGraphParser } from './OpenGraphParser.js';
+import { DirectVideoEmbedAdapter } from './DirectVideoEmbedAdapter.js';
 import { UrlExtractor } from './UrlExtractor.js';
 import { MongoPublicationRepository } from '../repositories/mongo/MongoPublicationRepository.js';
-import { safeFetchPublicHtml } from '../../utils/UrlSecurityHelper.js';
+import { safeFetchPublicPreviewResource } from '../../utils/UrlSecurityHelper.js';
 
 export type LinkPreview = PublicationEmbed | {
   type: 'quote';
@@ -85,9 +86,17 @@ export class UrlPreviewAdapter {
         }
       }
 
-      const html = await safeFetchPublicHtml(url);
-      if (!html) return null;
-      const og = OpenGraphParser.parse(html, url);
+      if (DirectVideoEmbedAdapter.hasDirectVideoExtension(parsed)) {
+        const video = await DirectVideoEmbedAdapter.fetchVideo(url);
+        if (video) return video;
+      }
+
+      const resource = await safeFetchPublicPreviewResource(url);
+      if (!resource) return null;
+      if (resource.kind === 'video') {
+        return DirectVideoEmbedAdapter.buildVideoEmbed(url, resource.finalUrl, resource.mimeType);
+      }
+      const og = OpenGraphParser.parse(resource.html, resource.finalUrl);
       return {
         type: 'link', url, title: og.title || host, description: og.description,
         image: og.image, thumbnail_url: og.image || undefined, site_name: og.site_name || host,

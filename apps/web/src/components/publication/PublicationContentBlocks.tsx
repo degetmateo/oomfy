@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Publication } from '@oomfy/shared';
 import { FormattedText } from '../common/FormattedText.js';
 import { MediaGrid } from './MediaGrid.js';
@@ -7,6 +6,7 @@ import { LinkPreviewCard } from './LinkPreviewCard.js';
 import { PublicationActions } from './PublicationActions.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useUIStore } from '../../stores/uiStore.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   post: Publication;
@@ -18,7 +18,7 @@ interface Props {
   onQuoteClick?: () => void;
 }
 
-export const PublicationContentBlocks: React.FC<Props> = ({
+const PublicationContentBlocksBase: React.FC<Props> = ({
   post,
   variant = 'feed',
   priority = false,
@@ -27,9 +27,9 @@ export const PublicationContentBlocks: React.FC<Props> = ({
   extraBeforeActions,
   onQuoteClick,
 }) => {
-  const navigate = useNavigate();
-  const { isAuthenticated } = useAuthStore();
-  const { openPostModal } = useUIStore();
+  const navigate = useStableNavigate();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const openPostModal = useUIStore((s) => s.openPostModal);
 
   const textClass =
     variant === 'detail'
@@ -74,3 +74,5 @@ export const PublicationContentBlocks: React.FC<Props> = ({
     </div>
   );
 };
+
+export const PublicationContentBlocks = React.memo(PublicationContentBlocksBase);

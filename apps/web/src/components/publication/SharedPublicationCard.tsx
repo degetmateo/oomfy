@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Publication } from '@oomfy/shared';
 import { PublicationHeader } from './PublicationHeader.js';
 import { PublicationContentBlocks } from './PublicationContentBlocks.js';
@@ -9,6 +8,7 @@ import { PublicationMenu } from './PublicationMenu.js';
 import { PublicationCacheService } from '../../services/PublicationCacheService.js';
 import { useCardClickGuard } from '../../hooks/useCardClickGuard.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   post: Publication;
@@ -18,7 +18,7 @@ interface Props {
 
 export const SharedPublicationCard: React.FC<Props> = ({ post: rawPost, canDelete, onDelete }) => {
   const post = usePublicationModel(rawPost) || rawPost;
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const original = usePublicationModel(post.target_publication) || post.target_publication;
   const targetUrl = original ? `/publication/${original.id}` : post.parent_publication_id ? `/publication/${post.parent_publication_id}` : '#';
 

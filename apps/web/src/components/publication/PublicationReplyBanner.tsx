@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   parentAuthorUsername?: string | null;
@@ -7,7 +7,7 @@ interface Props {
 }
 
 export const PublicationReplyBanner: React.FC<Props> = ({ parentAuthorUsername, parentPublicationId }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
 
   return (
     <div className="text-[0.8125rem] leading-[1.4] text-dark-muted font-mono flex items-center gap-1.5 flex-wrap">

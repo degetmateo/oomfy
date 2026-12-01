@@ -91,7 +91,7 @@ export class MessageService {
     const chatIcon = await NotificationIconHelper.resolveSenderIcon(senderObj);
     for (const p of participants) {
       SocketGateway.sendToUser(p, 'new_chat_message', message);
-      if (p !== sender.id) {
+      if (p !== sender.id && !SocketGateway.isUserViewingChat(p, chatId)) {
         WebPushService.sendPushToUser(p, { title: `${sender.name} te envió un mensaje`, body: snippet, url: '/chats', icon: chatIcon }, 'messages').catch(() => {});
       }
     }

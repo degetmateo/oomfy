@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Bell, UserPlus, AtSign } from 'lucide-react';
 import { AuthorSnapshot, Notification } from '@oomfy/shared';
 import { PixelAvatar } from '../common/PixelAvatar.js';
@@ -9,6 +9,7 @@ import { formatNotificationTime, formatExactDateTime } from '../../utils/formatT
 import { useUserModel } from '../../hooks/useUserModel.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
 import { useCardClickGuard } from '../../hooks/useCardClickGuard.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 import { PublicationCacheService } from '../../services/PublicationCacheService.js';
 import { NotificationPublicationCard } from './NotificationPublicationCard.js';
 import { NotificationPublicationExcerpt } from './NotificationPublicationExcerpt.js';
@@ -46,8 +47,8 @@ function getActionLabel(notif: Notification, actorsCount: number): string {
   }
 }
 
-export const NotificationItem: React.FC<Props> = ({ notif, isUnread }) => {
-  const navigate = useNavigate();
+const NotificationItemBase: React.FC<Props> = ({ notif, isUnread }) => {
+  const navigate = useStableNavigate();
   const liveSender = useUserModel(notif.sender?.username);
   const sender = {
     ...notif.sender,
@@ -203,3 +204,5 @@ export const NotificationItem: React.FC<Props> = ({ notif, isUnread }) => {
     </article>
   );
 };
+
+export const NotificationItem = React.memo(NotificationItemBase);

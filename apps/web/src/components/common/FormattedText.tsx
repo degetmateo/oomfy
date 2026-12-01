@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { CustomEmote } from '@oomfy/shared';
 import { UrlHelper } from '../../utils/UrlHelper.js';
 import { InlineToken, parseMarkdownBlocks } from '../../utils/markdownParser.js';
@@ -7,6 +7,7 @@ import { analyzeEmoteOnlyBlocks } from '../../utils/emoteOnlyHelper.js';
 import { useEmoteStore } from '../../stores/emoteStore.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
+import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
 interface Props {
   text: string | null | undefined;
@@ -15,23 +16,33 @@ interface Props {
   enlargeEmoteOnly?: boolean;
 }
 
-export const FormattedText: React.FC<Props> = ({
+const EMPTY_EMOTE_MAP: Record<string, CustomEmote> = {};
+const EMPTY_USER_EMOTE_MAP: Record<string, Record<string, CustomEmote>> = {};
+const EMPTY_EMOTES: CustomEmote[] = [];
+
+const FormattedTextBase: React.FC<Props> = ({
   text,
   className = '',
   authorId,
   enlargeEmoteOnly = false,
 }) => {
-  const navigate = useNavigate();
+  const navigate = useStableNavigate();
   const viewerId = useAuthStore((s) => s.user?.id);
-  const { emoteMap, userEmoteMap, emotes, isLoaded, isLoading, fetchEmotes, importEmote } = useEmoteStore();
   const hasEmoteSyntax = useMemo(() => Boolean(text && /:([a-zA-Z0-9_]{2,32}):/.test(text)), [text]);
+  const emoteMap = useEmoteStore((s) => (hasEmoteSyntax ? s.emoteMap : EMPTY_EMOTE_MAP));
+  const userEmoteMap = useEmoteStore((s) => (hasEmoteSyntax ? s.userEmoteMap : EMPTY_USER_EMOTE_MAP));
+  const emotes = useEmoteStore((s) => (hasEmoteSyntax ? s.emotes : EMPTY_EMOTES));
+  const isLoaded = useEmoteStore((s) => (hasEmoteSyntax ? s.isLoaded : true));
+  const isLoading = useEmoteStore((s) => (hasEmoteSyntax ? s.isLoading : false));
+  const fetchEmotes = useEmoteStore((s) => s.fetchEmotes);
+  const importEmote = useEmoteStore((s) => s.importEmote);
 
   useEffect(() => {
     if (hasEmoteSyntax && !isLoaded && !isLoading) void fetchEmotes();
   }, [hasEmoteSyntax, isLoaded, isLoading, fetchEmotes]);
 
+  const blocks = useMemo(() => (text ? parseMarkdownBlocks(text) : []), [text]);
   if (!text) return null;
-  const blocks = parseMarkdownBlocks(text);
   const hasBlockElements = blocks.some((b) => b.type !== 'line');
 
   const resolveEmote = (name: string): CustomEmote | undefined => {
@@ -208,3 +219,5 @@ export const FormattedText: React.FC<Props> = ({
     </div>
   );
 };
+
+export const FormattedText = React.memo(FormattedTextBase);

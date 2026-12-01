@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_ACCENT_HEX,
+  DEFAULT_CUSTOM_BG_HEX,
   DEFAULT_THEME_MODE,
   THEME_META_COLORS,
   applyThemeToDocument,
   buildBrandPalette,
+  buildCustomSurfacePalette,
   contrastRatio,
   hexToRgb,
   normalizeHexColor,
@@ -98,5 +100,47 @@ describe('themeEngine', () => {
     expect(
       document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content')
     ).toBe(THEME_META_COLORS.light.statusBarStyle);
+  });
+
+  it('derives WCAG AA (>= 4.5:1) surface, text, muted, and brand-400 colors across extreme custom backgrounds', () => {
+    for (const bg of ['#000000', '#ffffff', '#00dc65', '#ff0088', '#808080', '#747474', '#181c24']) {
+      const surface = buildCustomSurfacePalette(bg);
+      const brand = buildBrandPalette('#00dc65', 'custom', bg);
+
+      expect(contrastRatio(channelsToRgb(surface.text), surface.bgRgb)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(channelsToRgb(surface.text), surface.cardRgb)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(channelsToRgb(surface.muted), surface.bgRgb)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(channelsToRgb(surface.muted), surface.cardRgb)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(channelsToRgb(brand.shades[400]), surface.bgRgb)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(channelsToRgb(brand.shades[400]), surface.cardRgb)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('parses custom background mode safely and cleans inline surface vars when switching back to preset modes', () => {
+    expect(parseStoredTheme(JSON.stringify({ mode: 'custom', accent: '#ff3366', customBg: '#123' }))).toEqual({
+      mode: 'custom',
+      accent: '#ff3366',
+      customBg: '#112233',
+    });
+    expect(parseStoredTheme(JSON.stringify({ mode: 'custom', accent: '#00dc65', customBg: 'invalid' }))).toEqual({
+      mode: 'custom',
+      accent: '#00dc65',
+      customBg: DEFAULT_CUSTOM_BG_HEX,
+    });
+
+    applyThemeToDocument({ mode: 'custom', accent: '#00dc65', customBg: '#e8eef5' });
+    const root = document.documentElement;
+    expect(root.dataset.theme).toBe('light');
+    expect(root.dataset.themeMode).toBe('custom');
+    expect(root.style.getPropertyValue('--oomfy-bg')).toBe('232 238 245');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#e8eef5');
+
+    applyThemeToDocument({ mode: 'dark', accent: '#00dc65' });
+    expect(root.dataset.theme).toBe('dark');
+    expect(root.dataset.themeMode).toBe('dark');
+    expect(root.style.getPropertyValue('--oomfy-bg')).toBe('');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      THEME_META_COLORS.dark.themeColor
+    );
   });
 });

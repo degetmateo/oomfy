@@ -119,8 +119,8 @@ const ChatThreadBase: React.FC<Props> = ({ chat, currentUserId }) => {
       </div>
       <ChatTypingIndicator typingUser={typingUser} />
       <ChatInputBar replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSendMessage={(p) => sendOptimisticMessage(p)} onTyping={handleInputTyping} onFocus={() => setTimeout(() => scrollToBottom('smooth', true), 120)} />
-      <ReportModal isOpen={Boolean(reportingMessage)} onClose={() => setReportingMessage(null)} targetType="message" targetId={reportingMessage?.id || ''} targetUsername={reportingMessage?.sender?.username} targetContent={reportingMessage?.content} />
-      <ImageViewerModal imageUrl={activeImage} onClose={() => setActiveImage(null)} />
+      {Boolean(reportingMessage) && <ReportModal isOpen={Boolean(reportingMessage)} onClose={() => setReportingMessage(null)} targetType="message" targetId={reportingMessage?.id || ''} targetUsername={reportingMessage?.sender?.username} targetContent={reportingMessage?.content} />}
+      {Boolean(activeImage) && <ImageViewerModal imageUrl={activeImage} onClose={() => setActiveImage(null)} />}
     </div>
   );
 };

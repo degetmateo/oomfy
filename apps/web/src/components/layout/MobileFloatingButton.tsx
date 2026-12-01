@@ -4,9 +4,9 @@ import { Plus } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useUIStore } from '../../stores/uiStore.js';
 
-export const MobileFloatingButton: React.FC = () => {
-  const { isAuthenticated } = useAuthStore();
-  const { openPostModal } = useUIStore();
+const MobileFloatingButtonBase: React.FC = () => {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const openPostModal = useUIStore((s) => s.openPostModal);
   const location = useLocation();
 
   if (!isAuthenticated) return null;
@@ -32,3 +32,5 @@ export const MobileFloatingButton: React.FC = () => {
     </button>
   );
 };
+
+export const MobileFloatingButton = React.memo(MobileFloatingButtonBase);

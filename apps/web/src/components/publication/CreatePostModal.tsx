@@ -10,7 +10,8 @@ interface Props {
 }
 
 export const CreatePostModal: React.FC<Props> = ({ isOpen, onClose, onCreated }) => {
-  const { quotedPublication, closePostModal } = useUIStore();
+  const quotedPublication = useUIStore((s) => s.quotedPublication);
+  const closePostModal = useUIStore((s) => s.closePostModal);
 
   const handleClose = () => {
     closePostModal();

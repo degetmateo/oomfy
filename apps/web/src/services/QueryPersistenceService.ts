@@ -39,6 +39,7 @@ function getQueryTier(prefix: string): number {
 
 export class QueryPersistenceService {
   private static writeTimer: ReturnType<typeof setTimeout> | null = null;
+  private static idleHandle: number | null = null;
   private static activeScope = 'guest';
   private static hydratedScope: string | null = null;
   private static isHydrating = false;
@@ -54,6 +55,10 @@ export class QueryPersistenceService {
     if (this.writeTimer) {
       clearTimeout(this.writeTimer);
       this.writeTimer = null;
+    }
+    if (this.idleHandle !== null && typeof window !== 'undefined' && typeof (window as any).cancelIdleCallback === 'function') {
+      (window as any).cancelIdleCallback(this.idleHandle);
+      this.idleHandle = null;
     }
     this.isHydrating = false;
     this.hydratedScope = null;
@@ -183,20 +188,35 @@ export class QueryPersistenceService {
   }
 
   public static attachQueryPersistence(queryClient: QueryClient): () => void {
-    const schedule = () => {
-      if (this.isHydrating) return;
-      if (this.writeTimer) clearTimeout(this.writeTimer);
-      this.writeTimer = setTimeout(() => {
-        this.writeTimer = null;
-        this.persistSnapshot(queryClient, this.activeScope).catch(() => {});
-      }, 350);
-    };
-    const flushNow = () => {
-      if (this.isHydrating) return;
+    const cancelScheduled = () => {
       if (this.writeTimer) {
         clearTimeout(this.writeTimer);
         this.writeTimer = null;
       }
+      if (this.idleHandle !== null && typeof window !== 'undefined' && typeof (window as any).cancelIdleCallback === 'function') {
+        (window as any).cancelIdleCallback(this.idleHandle);
+        this.idleHandle = null;
+      }
+    };
+    const schedule = () => {
+      if (this.isHydrating) return;
+      cancelScheduled();
+      this.writeTimer = setTimeout(() => {
+        this.writeTimer = null;
+        const runPersist = () => {
+          this.idleHandle = null;
+          this.persistSnapshot(queryClient, this.activeScope).catch(() => {});
+        };
+        if (typeof window !== 'undefined' && typeof (window as any).requestIdleCallback === 'function') {
+          this.idleHandle = (window as any).requestIdleCallback(runPersist, { timeout: 2000 });
+        } else {
+          runPersist();
+        }
+      }, 1200);
+    };
+    const flushNow = () => {
+      if (this.isHydrating) return;
+      cancelScheduled();
       this.persistSnapshot(queryClient, this.activeScope).catch(() => {});
     };
 
@@ -243,7 +263,7 @@ export class QueryPersistenceService {
     }
     return () => {
       unsubQuery(); unsubPubs(); unsubUsers(); unsubChats();
-      if (this.writeTimer) { clearTimeout(this.writeTimer); this.writeTimer = null; }
+      cancelScheduled();
       if (typeof window !== 'undefined') {
         window.removeEventListener('oomfy:clear-local-cache', onClear);
         window.removeEventListener('pagehide', flushNow);

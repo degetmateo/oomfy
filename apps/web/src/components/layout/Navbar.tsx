@@ -11,9 +11,11 @@ import { buildNavItems } from '../../config/navigation.js';
 import { useNavBadges } from '../../hooks/useNavBadges.js';
 import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
 
-export const Navbar: React.FC = () => {
-  const { user, isAuthenticated, logout } = useAuthStore();
-  const { openPostModal } = useUIStore();
+const NavbarBase: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const logout = useAuthStore((s) => s.logout);
+  const openPostModal = useUIStore((s) => s.openPostModal);
   const location = useLocation();
   const queryClient = useQueryClient();
   const badges = useNavBadges();
@@ -94,3 +96,5 @@ export const Navbar: React.FC = () => {
     </aside>
   );
 };
+
+export const Navbar = React.memo(NavbarBase);

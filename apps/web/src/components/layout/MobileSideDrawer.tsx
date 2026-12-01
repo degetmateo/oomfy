@@ -10,8 +10,11 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useUIStore } from '../../stores/uiStore.js';
 
 export const MobileSideDrawer: React.FC = () => {
-  const { user, isAuthenticated, logout } = useAuthStore();
-  const { isMobileDrawerOpen, closeMobileDrawer } = useUIStore();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const logout = useAuthStore((s) => s.logout);
+  const isMobileDrawerOpen = useUIStore((s) => s.isMobileDrawerOpen);
+  const closeMobileDrawer = useUIStore((s) => s.closeMobileDrawer);
   const [isClosing, setIsClosing] = useState(false);
   const location = useLocation();
   const queryClient = useQueryClient();

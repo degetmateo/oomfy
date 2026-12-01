@@ -11,6 +11,7 @@ export interface DispatchNotificationInput {
   type: 'upvote' | 'share' | 'comment' | 'quote' | 'follow' | 'mention';
   targetPublicationId?: string | null;
   targetPublication?: Publication | null;
+  sourceChatId?: string | null;
   push: {
     title: string;
     body: string;
@@ -68,17 +69,24 @@ export class NotificationDispatcher {
 
     const socketPayload = input.targetPublication ? { ...saved, target_publication: input.targetPublication } : saved;
     SocketGateway.sendNotification(input.recipientId, socketPayload);
-    WebPushService.sendPushToUser(
-      input.recipientId,
-      {
-        title: pushTitle,
-        body: input.push.body,
-        url: input.push.url,
-        icon: finalIcon,
-        image: input.push.image || undefined,
-        tag: isGroupable ? `notif-${input.type}-${input.targetPublicationId}` : `notif-${input.type}-${input.sender.id}`,
-      },
-      input.push.category
-    ).catch(() => {});
+
+    const suppressPush =
+      SocketGateway.isUserViewingNotifications(input.recipientId) ||
+      Boolean(input.sourceChatId && SocketGateway.isUserViewingChat(input.recipientId, input.sourceChatId));
+
+    if (!suppressPush) {
+      WebPushService.sendPushToUser(
+        input.recipientId,
+        {
+          title: pushTitle,
+          body: input.push.body,
+          url: input.push.url,
+          icon: finalIcon,
+          image: input.push.image || undefined,
+          tag: isGroupable ? `notif-${input.type}-${input.targetPublicationId}` : `notif-${input.type}-${input.sender.id}`,
+        },
+        input.push.category
+      ).catch(() => {});
+    }
   }
 }
