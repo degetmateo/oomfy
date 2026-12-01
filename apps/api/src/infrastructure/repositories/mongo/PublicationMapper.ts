@@ -1,5 +1,6 @@
 import { Publication, MediaItem } from '@oomfy/shared';
 import { MongoIdHelper } from './MongoIdHelper.js';
+import { PollMapper } from './PollMapper.js';
 import {
   isHttpUrl,
   normalizeSafeVideoMimeType,
@@ -33,6 +34,9 @@ export class PublicationMapper {
     delete clean.is_shared;
     delete clean.is_quoted;
     delete clean.is_bookmarked;
+    if (clean.poll) {
+      clean.poll = PollMapper.stripViewerFlags(clean.poll);
+    }
     if (clean.target_publication && typeof clean.target_publication === 'object') {
       clean.target_publication = PublicationMapper.stripViewerFlags(clean.target_publication);
     }
@@ -64,6 +68,7 @@ export class PublicationMapper {
       thread_ids: (doc.thread_ids || []).map((t: any) => t.toString()),
       images: PublicationMapper.sanitizeImages(doc.images),
       embeds: PublicationMapper.sanitizeEmbeds(doc.embeds),
+      poll: PollMapper.toDomain(doc.poll),
       upvotes_count: Math.max(0, doc.upvote_count || 0, doc.upvotes_count || 0),
       shares_count: Math.max(0, doc.share_count || 0, doc.shares_count || 0),
       quotes_count: Math.max(0, doc.quote_count || 0, doc.quotes_count || 0),
@@ -119,11 +124,13 @@ export class PublicationMapper {
     const parentMongoId = publication.parent_publication_id ? MongoIdHelper.toMongoId(publication.parent_publication_id) : null;
     const rootMongoId = publication.root_publication_id ? MongoIdHelper.toMongoId(publication.root_publication_id) : null;
     const authorMongoId = publication.author?.id ? MongoIdHelper.toMongoId(publication.author.id) : null;
+    const persistedPoll = PollMapper.toPersistence(publication.poll);
     return {
       ...clean, _id: pubMongoId, id: pubMongoId,
       parent_publication_id: parentMongoId, target_publication_id: parentMongoId, root_publication_id: rootMongoId,
       thread_ids: publication.thread_ids?.map((t) => MongoIdHelper.toMongoId(t)) || [],
       author: { ...publication.author, _id: authorMongoId, id: authorMongoId },
+      poll: persistedPoll,
       created_at: publication.created_at ? new Date(publication.created_at) : new Date(),
       upvote_count: Math.max(0, publication.upvotes_count || 0),
       share_count: Math.max(0, publication.shares_count || 0),

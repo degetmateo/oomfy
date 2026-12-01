@@ -67,6 +67,10 @@ export class MongoMigrationRunner {
     await this.safeCreateIndex(bookmarks, { user_id: 1, folder_id: 1, position: 1 });
     await this.safeCreateIndex(bookmarks, { user_id: 1, created_at: -1 });
     await this.safeCreateIndex(bookmarks, { publication_id: 1 });
+
+    const pollVotes = db.collection('poll_votes');
+    await this.safeCreateIndex(pollVotes, { publication_id: 1, user_id: 1 }, { unique: true });
+    await this.safeCreateIndex(pollVotes, { publication_id: 1 });
   }
 
   public static async run(): Promise<void> {

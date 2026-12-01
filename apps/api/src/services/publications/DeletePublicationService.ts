@@ -1,6 +1,7 @@
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoBookmarkRepository } from '../../infrastructure/repositories/mongo/MongoBookmarkRepository.js';
+import { MongoPollVoteRepository } from '../../infrastructure/repositories/mongo/MongoPollVoteRepository.js';
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
 import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
@@ -34,6 +35,7 @@ export class DeletePublicationService {
         publication_id: { $in: MongoIdHelper.idVariants(pubId) },
       }),
       MongoBookmarkRepository.deleteByPublicationId(pubId),
+      MongoPollVoteRepository.deleteByPublicationId(pubId),
     ]);
 
     for (const img of rawDoc.images || []) {

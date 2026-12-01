@@ -71,6 +71,43 @@ describe('Direct Video Embed Security & Resolution', () => {
     expect(cancelGet).toHaveBeenCalled();
   });
 
+  it('falls back to ranged GET when HEAD returns 403 and supports .ogg video URLs', async () => {
+    const cancelHead = vi.fn().mockResolvedValue(undefined);
+    const cancelGet = vi.fn().mockResolvedValue(undefined);
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        headers: new Headers(),
+        body: { cancel: cancelHead },
+      } as any)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 206,
+        headers: new Headers({ 'content-type': 'video/ogg', 'content-length': '4096' }),
+        body: { cancel: cancelGet },
+      } as any);
+
+    const preview = await UrlPreviewAdapter.getPreview('https://cdn.example.com/clip.ogg');
+    expect(preview).toMatchObject({
+      type: 'video',
+      media_url: 'https://cdn.example.com/clip.ogg',
+      mime_type: 'video/ogg',
+      title: 'clip.ogg',
+    });
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      'https://cdn.example.com/clip.ogg',
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({ Range: 'bytes=0-0' }),
+      })
+    );
+    expect(cancelHead).toHaveBeenCalled();
+    expect(cancelGet).toHaveBeenCalled();
+  });
+
   it('detects extensionless direct video URLs via Content-Type allowlist without buffering stream', async () => {
     const cancelSpy = vi.fn().mockResolvedValue(undefined);
     const textSpy = vi.fn();

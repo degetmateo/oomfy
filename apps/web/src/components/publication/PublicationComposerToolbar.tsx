@@ -20,6 +20,7 @@ interface Props {
   cropTitle: string;
   compact?: boolean;
   onGifModalChange?: (open: boolean) => void;
+  extraActions?: React.ReactNode;
 }
 
 export const PublicationComposerToolbar: React.FC<Props> = ({
@@ -33,6 +34,7 @@ export const PublicationComposerToolbar: React.FC<Props> = ({
   cropTitle,
   compact = false,
   onGifModalChange,
+  extraActions,
 }) => {
   const [showGifModal, setShowGifModal] = useState(false);
   const [showEmojiMenu, setShowEmojiMenu] = useState(false);
@@ -60,6 +62,7 @@ export const PublicationComposerToolbar: React.FC<Props> = ({
             </button>
             <EmojiPickerMenu isOpen={showEmojiMenu} anchorRef={emojiBtnRef} onClose={() => setShowEmojiMenu(false)} onSelectEmoji={(emoji) => media.insertEmoji(emoji, content, onChangeContent)} position="bottom" />
           </div>
+          {extraActions}
         </div>
         <div className="flex items-center gap-3">
           <span className="text-[11px] text-dark-muted">{isAdmin ? `${content.length}/∞` : `${content.length}/${LIMITS.POST_CONTENT_MAX}`}</span>

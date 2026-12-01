@@ -1,4 +1,5 @@
-import { MediaWarning, Publication, PublicUser } from '@oomfy/shared';
+import { CreatePollInput, MediaWarning, Publication, PublicUser } from '@oomfy/shared';
+import { PollDomainHelper } from '../models/PollDomainHelper.js';
 
 const blobUrlTracker = new Map<string, string[]>();
 
@@ -19,6 +20,7 @@ export function buildOptimisticPublication(input: {
   gifWarnings?: (MediaWarning | null)[];
   type: 'default' | 'quote' | 'reply';
   targetPublication?: Publication | null;
+  poll?: CreatePollInput | null;
 }): Publication {
   const id = `temp-pub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const blobs: string[] = [];
@@ -66,6 +68,7 @@ export function buildOptimisticPublication(input: {
     root_publication_id: input.targetPublication?.root_publication_id || input.targetPublication?.id || null,
     images: [...fileImages, ...gifImages],
     embeds: [],
+    poll: input.poll ? PollDomainHelper.buildOptimisticPoll(input.poll) : null,
     upvotes_count: 0,
     shares_count: 0,
     quotes_count: 0,

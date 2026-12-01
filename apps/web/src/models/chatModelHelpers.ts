@@ -23,7 +23,11 @@ export function mergeMessagesList(existing: any[], incoming: any[], mode: 'repla
 
 export function extractMessageSnippet(msg: any): string {
   if (!msg) return 'Mensaje';
-  return msg.content || (msg.gif_url ? 'GIF' : msg.media_urls?.length ? 'Imagen' : 'Mensaje');
+  if (msg.content) return msg.content;
+  if (msg.gif_url) return 'GIF';
+  if (msg.media_urls?.length) return 'Imagen';
+  if (Array.isArray(msg.embeds) && msg.embeds.some((e: any) => e?.type === 'video')) return 'Video';
+  return 'Mensaje';
 }
 
 export function applyLastMessageToChat(chats: Map<string, any>, key: string, msg: any | null): boolean {

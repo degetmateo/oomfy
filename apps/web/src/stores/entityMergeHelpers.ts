@@ -1,4 +1,5 @@
 import { Publication } from '@oomfy/shared';
+import { PollDomainHelper } from '../models/PollDomainHelper.js';
 
 export function collectPublications(
   items: Array<Publication | null | undefined>,
@@ -30,6 +31,7 @@ export function collectPublications(
         is_shared: existing.is_shared ?? item.is_shared,
         is_quoted: existing.is_quoted ?? item.is_quoted,
         is_bookmarked: existing.is_bookmarked ?? item.is_bookmarked,
+        poll: PollDomainHelper.mergePollState(existing.poll, item.poll),
       });
     }
   }
@@ -50,6 +52,7 @@ export function mergePublicationEntity(
       is_quoted: prev.is_quoted, quotes_count: Math.max(0, prev.quotes_count || 0),
       is_bookmarked: prev.is_bookmarked,
       comments_count: Math.max(0, prev.comments_count || 0),
+      poll: PollDomainHelper.mergePollState(prev.poll, incoming.poll, true),
     };
   }
   const isUpvoted = incoming.is_upvoted ?? prev.is_upvoted;
@@ -68,5 +71,6 @@ export function mergePublicationEntity(
     is_bookmarked: incoming.is_bookmarked ?? prev.is_bookmarked,
     quotes_count: quotes,
     comments_count: comments,
+    poll: PollDomainHelper.mergePollState(prev.poll, incoming.poll, false),
   };
 }

@@ -10,6 +10,7 @@ import { notificationIdentityMap } from '../models/NotificationIdentityMap.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { NotificationController } from '../controllers/NotificationController.js';
 import { PublicationController } from '../controllers/PublicationController.js';
+import { PollController } from '../controllers/PollController.js';
 import { syncChatListQueryOnMessage } from './chatHookHelpers.js';
 
 export function useRealtimeSync(): void {
@@ -114,6 +115,7 @@ export function useRealtimeSync(): void {
 
     const onNotification = (notif: any) => NotificationController.receiveRealtimeNotification(notif, queryClient);
     const onInteraction = (data: any) => PublicationController.applyRealtimeInteraction(data, queryClient);
+    const onPollUpdated = (data: any) => PollController.applyRealtimePollUpdate(data, queryClient);
     const onChatMessage = (msg: any) => {
       if (!msg?.chat_id || !msg?.id) return;
       const activeCid = SocketClient.getActiveChatId?.()?.toLowerCase();
@@ -176,6 +178,7 @@ export function useRealtimeSync(): void {
 
     socket.on('notification', onNotification);
     socket.on('publication-interaction-updated', onInteraction);
+    socket.on('publication-poll-updated', onPollUpdated);
     socket.on('new_chat_message', onChatMessage);
     socket.on('new-message', onChatMessage);
     socket.on('user-typing', onUserTyping);
@@ -191,6 +194,7 @@ export function useRealtimeSync(): void {
     return () => {
       socket.off('notification', onNotification);
       socket.off('publication-interaction-updated', onInteraction);
+      socket.off('publication-poll-updated', onPollUpdated);
       socket.off('new_chat_message', onChatMessage);
       socket.off('new-message', onChatMessage);
       socket.off('user-typing', onUserTyping);

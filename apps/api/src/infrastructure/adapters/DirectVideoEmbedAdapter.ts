@@ -2,7 +2,7 @@ import { VideoEmbed } from '@oomfy/shared';
 import { safeProbeDirectVideo } from '../../utils/UrlSecurityHelper.js';
 import { clampText } from './OpenGraphParser.js';
 
-const DIRECT_VIDEO_EXT_RE = /\.(mp4|webm|ogv|mov|m4v)$/i;
+const DIRECT_VIDEO_EXT_RE = /\.(mp4|webm|ogv|ogg|mov|m4v)$/i;
 
 function extractVideoFilename(urlStr: string): string {
   try {

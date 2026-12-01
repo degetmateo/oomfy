@@ -10,6 +10,7 @@ import { BadRequestError, ForbiddenError } from '../../errors/AppError.js';
 import { SystemSettingsService } from '../admin/SystemSettingsService.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
+import { PollMapper } from '../../infrastructure/repositories/mongo/PollMapper.js';
 
 export class CreatePublicationService {
   public static async execute(
@@ -28,12 +29,16 @@ export class CreatePublicationService {
     }
     const tenorList = PublicationMediaHelper.parseTenorList(input.tenor);
     const imageWarnings = PublicationMediaHelper.parseImageWarnings(input.image_warnings);
-    if (!content && imageFiles.length === 0 && tenorList.length === 0) {
+    const poll = input.poll ? PollMapper.buildNewPoll(input.poll) : null;
+    if (!content && imageFiles.length === 0 && tenorList.length === 0 && !poll) {
       throw new BadRequestError('La publicación no puede estar vacía.');
     }
 
     let targetPublication: Publication | null = null;
     let pubType = input.type || 'default';
+    if (poll && (pubType === 'reply' || (input.target_id && pubType !== 'quote'))) {
+      throw new BadRequestError('Las encuestas solo están disponibles en publicaciones.');
+    }
     if (input.target_id) {
       targetPublication = await MongoPublicationRepository.findById(input.target_id);
       if (!targetPublication) throw new BadRequestError('Publicación destino no encontrada.');
@@ -77,7 +82,7 @@ export class CreatePublicationService {
       author: { id: user.id, username: user.username, name: user.name, role: user.role, icon_url: iconUrl, banner_url: bannerUrl },
       type: pubType as any, content: content || null, created_at: new Date().toISOString(),
       parent_publication_id: targetPublication?.id || input.target_id || null,
-      root_publication_id: rootPublicationId, thread_ids: threadIds, images: limitedMedia, embeds,
+      root_publication_id: rootPublicationId, thread_ids: threadIds, images: limitedMedia, embeds, poll,
       upvotes_count: 0, shares_count: 0, quotes_count: 0, comments_count: 0, target_publication: targetPublication,
     };
 
@@ -87,6 +92,7 @@ export class CreatePublicationService {
     return {
       ...newPublication,
       images: PublicationMapper.sanitizeImages(newPublication.images),
+      ...(poll ? { poll: PollMapper.projectForViewer(poll, null) } : {}),
       target_publication: targetPublication ? {
         ...targetPublication,
         images: PublicationMapper.sanitizeImages(targetPublication.images),

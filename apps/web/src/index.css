@@ -634,3 +634,20 @@ dialog::backdrop {
     transition: opacity 120ms ease-out;
   }
 }
+
+/* Mobile chat unified attachment tabs */
+.chat-attach-tab {
+  position: relative;
+  flex: none;
+}
+
+.chat-attach-tab[aria-selected="true"] {
+  color: rgb(var(--oomfy-brand-400));
+}
+
+.chat-attach-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid rgb(var(--oomfy-brand-500));
+}

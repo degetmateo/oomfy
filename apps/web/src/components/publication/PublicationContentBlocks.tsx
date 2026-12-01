@@ -3,6 +3,7 @@ import { Publication } from '@oomfy/shared';
 import { FormattedText } from '../common/FormattedText.js';
 import { MediaGrid } from './MediaGrid.js';
 import { LinkPreviewCard } from './LinkPreviewCard.js';
+import { PublicationPollCard } from './PublicationPollCard.js';
 import { PublicationActions } from './PublicationActions.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useUIStore } from '../../stores/uiStore.js';
@@ -52,6 +53,7 @@ const PublicationContentBlocksBase: React.FC<Props> = ({
     <div className="flex flex-col gap-3 min-w-0">
       {post.content && <FormattedText text={post.content} authorId={post.author.id} className={textClass} enlargeEmoteOnly />}
       <MediaGrid images={post.images || []} priority={priority} />
+      {post.poll && <PublicationPollCard postId={post.id} poll={post.poll} />}
       <LinkPreviewCard embeds={post.embeds} targetPublication={resolvedQuoteTarget || undefined} />
       {extraBeforeActions}
       <div className="pt-0.5" data-no-card-nav="true" onClick={(e) => e.stopPropagation()}>

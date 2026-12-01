@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LIMITS } from '../constants/limits.js';
 import { emptyToNull, httpUrlSchema, safeEntityIdSchema } from './url.schemas.js';
+import { CreatePollSchema } from './poll.schemas.js';
 
 export const MediaWarningSchema = z.enum(['spoiler', 'sensitive']);
 
@@ -25,6 +26,7 @@ export const CreatePublicationSchema = z.object({
     .max(4)
     .optional()
     .default([]),
+  poll: CreatePollSchema.nullable().optional(),
 });
 
 export const CreatePublicationFormSchema = CreatePublicationSchema.extend({
@@ -49,6 +51,17 @@ export const CreatePublicationFormSchema = CreatePublicationSchema.extend({
       return v;
     },
     CreatePublicationSchema.shape.tenor
+  ),
+  poll: z.preprocess(
+    (v) => {
+      if (v === '' || v === null || v === undefined) return null;
+      if (typeof v === 'string') {
+        if (!v.trim()) return null;
+        try { return JSON.parse(v); } catch { return v; }
+      }
+      return v;
+    },
+    CreatePollSchema.nullable().optional()
   ),
 });
 

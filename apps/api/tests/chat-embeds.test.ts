@@ -165,4 +165,54 @@ describe('Chat Message Link Embeds & Sanitization', () => {
     expect(dirtyLoaded?.embeds).toHaveLength(1);
     expect(dirtyLoaded?.embeds?.[0]?.iframe_url).toBeUndefined();
   });
+
+  it('resolves, sanitizes, persists, and broadcasts direct HTTPS video embeds in chat messages and rejects unsafe video URLs', async () => {
+    vi.spyOn(UrlPreviewAdapter, 'getPreviews').mockResolvedValue([
+      {
+        type: 'video',
+        url: 'https://cdn.example.com/clips/funny.mp4',
+        media_url: 'https://cdn.example.com/clips/funny.mp4',
+        mime_type: 'video/mp4',
+        title: 'funny.mp4',
+        site_name: 'cdn.example.com',
+      },
+      {
+        type: 'video',
+        url: 'http://insecure.example.com/bad.mp4',
+        media_url: 'http://insecure.example.com/bad.mp4',
+        mime_type: 'video/mp4',
+      } as any,
+      {
+        type: 'video',
+        url: 'https://127.0.0.1/local.mp4',
+        media_url: 'https://127.0.0.1/local.mp4',
+        mime_type: 'video/mp4',
+      } as any,
+    ]);
+    const broadcastSpy = vi.spyOn(SocketGateway, 'broadcastChatMessage').mockImplementation(() => {});
+    const sendToUserSpy = vi.spyOn(SocketGateway, 'sendToUser').mockImplementation(() => {});
+
+    const msg = await MessageService.sendMessage(
+      chatId,
+      sender,
+      'Mira este video https://cdn.example.com/clips/funny.mp4'
+    );
+
+    expect(msg.embeds).toEqual([
+      {
+        type: 'video',
+        url: 'https://cdn.example.com/clips/funny.mp4',
+        media_url: 'https://cdn.example.com/clips/funny.mp4',
+        mime_type: 'video/mp4',
+        title: 'funny.mp4',
+        site_name: 'cdn.example.com',
+      },
+    ]);
+    expect(broadcastSpy).toHaveBeenCalledWith(chatId, expect.objectContaining({ embeds: msg.embeds }));
+    expect(sendToUserSpy).toHaveBeenCalledWith(recipientId, 'new_chat_message', expect.objectContaining({ embeds: msg.embeds }));
+
+    const loaded = await MongoMessageRepository.listChatMessages(chatId, 30);
+    const persisted = loaded.find((m) => m.id === msg.id);
+    expect(persisted?.embeds).toEqual(msg.embeds);
+  });
 });

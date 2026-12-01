@@ -1,4 +1,5 @@
 import { Role } from './user.js';
+import { PublicationPoll } from './poll.js';
 
 export type PublicationType = 'default' | 'reply' | 'quote' | 'shared';
 
@@ -102,6 +103,7 @@ export interface Publication {
   thread_ids?: string[];
   images?: MediaItem[];
   embeds?: PublicationEmbed[];
+  poll?: PublicationPoll | null;
   upvotes_count: number;
   shares_count: number;
   quotes_count: number;

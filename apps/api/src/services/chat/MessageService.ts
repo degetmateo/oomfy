@@ -75,7 +75,7 @@ export class MessageService {
       userId: sender.id,
       allowQuotePromotion: !explicitSharedPublication,
       throwOnBlockedQuote: false,
-      budgetMs: 4500,
+      budgetMs: 5000,
     });
     const quotedPublication = explicitSharedPublication || resolvedQuoted;
 
@@ -85,7 +85,18 @@ export class MessageService {
       media_urls: data.media_urls || [], gif_url: data.gif_url || null,
       embeds, quoted_publication: quotedPublication,
     });
-    const snippet = content || (quotedPublication ? 'Compartió una publicación' : data.gif_url ? 'GIF' : data.media_urls?.length ? 'Imagen' : 'Mensaje');
+    const hasVideoEmbed = embeds.some((e) => e.type === 'video');
+    const snippet =
+      content ||
+      (quotedPublication
+        ? 'Compartió una publicación'
+        : data.gif_url
+          ? 'GIF'
+          : data.media_urls?.length
+            ? 'Imagen'
+            : hasVideoEmbed
+              ? 'Video'
+              : 'Mensaje');
     await MongoChatRepository.updateLastMessage(chatId, { id: messageId, content: snippet, sender_id: sender.id, created_at: (message as any).created_at });
     SocketGateway.broadcastChatMessage(chatId, message);
     const chatIcon = await NotificationIconHelper.resolveSenderIcon(senderObj);

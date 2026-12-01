@@ -10,6 +10,7 @@ import { usePublicationModel } from '../../hooks/usePublicationModel.js';
 import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 import { PublicationEmbedItem } from './PublicationEmbedItem.js';
 import { EmbedCarousel } from './EmbedCarousel.js';
+import { PublicationPollCard } from './PublicationPollCard.js';
 
 interface Props {
   embeds?: PublicationEmbed[];
@@ -49,6 +50,9 @@ export const LinkPreviewCard: React.FC<Props> = ({ embeds = [], targetPublicatio
             <FormattedText text={targetPublication.content} authorId={targetPublication.author?.id} className="text-[0.875rem] text-dark-text whitespace-pre-line leading-[1.5] font-sans block break-words" />
           )}
           <MediaGrid images={targetPublication.images || []} compact />
+          {targetPublication.poll && (
+            <PublicationPollCard postId={targetPublication.id} poll={targetPublication.poll} compact />
+          )}
         </div>
       )}
 

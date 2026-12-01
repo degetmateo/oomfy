@@ -1,9 +1,11 @@
 import { Publication } from '@oomfy/shared';
 import { MongoDatabase } from '../../database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from './MongoIdHelper.js';
+import { PollDecoratorHelper } from './PollDecoratorHelper.js';
 
 export class PublicationInteractionDecorator {
   public static async decorate(posts: Publication[], userId?: string): Promise<Publication[]> {
+    await PollDecoratorHelper.decoratePolls(posts, userId);
     if (!userId || posts.length === 0) return posts;
 
     const nestedPreviewIds = posts

@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { MediaWarning, Publication, PublicUser } from '@oomfy/shared';
+import { CreatePollInput, MediaWarning, Publication, PublicUser } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
 import { PublicationCacheService } from '../services/PublicationCacheService.js';
 import { useToastStore } from '../stores/toastStore.js';
@@ -16,6 +16,7 @@ export interface OptimisticMeta {
   gifs: string[];
   fileWarnings?: (MediaWarning | null)[];
   gifWarnings?: (MediaWarning | null)[];
+  poll?: CreatePollInput | null;
 }
 
 export function submitOptimisticPublication(
@@ -43,6 +44,7 @@ export function submitOptimisticPublication(
     gifWarnings: meta.gifWarnings,
     type: quotedPublication ? 'quote' : 'default',
     targetPublication: quotedPublication || null,
+    poll: meta.poll ?? null,
   });
   insertOptimisticPublication(queryClient, optimistic);
 

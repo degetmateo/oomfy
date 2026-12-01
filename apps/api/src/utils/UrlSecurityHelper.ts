@@ -114,7 +114,7 @@ export async function safeProbeDirectVideo(rawUrl: string): Promise<{ finalUrl: 
       headers: { 'User-Agent': 'oomfy-bot/1.0 (+https://oomfy.online)' },
     });
 
-    if (res.status === 405 || res.status === 501) {
+    if (res.status === 400 || res.status === 403 || res.status === 405 || res.status === 501) {
       await res.body?.cancel?.().catch(() => {});
       res = await fetch(valid.toString(), {
         method: 'GET',
