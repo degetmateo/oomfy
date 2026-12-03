@@ -1,20 +1,26 @@
 import React from 'react';
-import { Wrench } from 'lucide-react';
 import { Publication } from '@oomfy/shared';
+import { safeLocalGet, safeLocalRemove } from '../../utils/safeStorage.js';
 import { PublicationCard } from './PublicationCard.js';
 
-export type HomeTimelineTab = 'global' | 'following' | 'foryou';
-export const HOME_TIMELINE_TABS: readonly HomeTimelineTab[] = ['global', 'following', 'foryou'];
-export const HOME_TIMELINE_STORAGE_KEY = 'oomfy_home_timeline_tab';
+export type HomeTimelineTab = 'foryou' | 'global' | 'following';
+export const HOME_TIMELINE_TABS: readonly HomeTimelineTab[] = ['foryou', 'global', 'following'];
+export const HOME_TIMELINE_LEGACY_STORAGE_KEY = 'oomfy_home_timeline_tab';
+export const HOME_TIMELINE_STORAGE_KEY = 'oomfy_home_timeline_tab_v2';
 
 const LABELS: Record<HomeTimelineTab, string> = {
+  foryou: 'Para ti',
   global: 'Global',
   following: 'Siguiendo',
-  foryou: 'Para ti',
 };
 
 export function readSavedTimelineTab(raw: string | null): HomeTimelineTab {
-  return raw === 'following' || raw === 'foryou' || raw === 'global' ? raw : 'global';
+  return raw === 'global' || raw === 'following' || raw === 'foryou' ? raw : 'foryou';
+}
+
+export function loadSavedTimelineTab(): HomeTimelineTab {
+  safeLocalRemove(HOME_TIMELINE_LEGACY_STORAGE_KEY);
+  return readSavedTimelineTab(safeLocalGet(HOME_TIMELINE_STORAGE_KEY));
 }
 
 export const HomeTimelineTabs: React.FC<{ activeTab: HomeTimelineTab; onTabChange: (t: HomeTimelineTab) => void }> = ({
@@ -31,38 +37,15 @@ export const HomeTimelineTabs: React.FC<{ activeTab: HomeTimelineTab; onTabChang
           role="tab"
           aria-selected={selected}
           onClick={() => onTabChange(tab)}
-          className={`flex-1 py-3 text-xs sm:text-sm font-bold tracking-wider transition-colors border-b-2 ${selected ? 'text-brand-400 border-brand-400' : 'text-dark-muted hover:text-white border-transparent'
-            }`}
+          className={`flex-1 py-3 text-xs sm:text-sm font-bold tracking-wider transition-colors border-b-2 ${
+            selected ? 'text-brand-400 border-brand-400' : 'text-dark-muted hover:text-white border-transparent'
+          }`}
         >
           <span>{LABELS[tab]}</span>
-          {tab === 'foryou' && (
-            <span className="ml-1.5 px-1 py-0.5 text-[9px] bg-dark-card border border-dark-border text-dark-muted uppercase">
-              Dev
-            </span>
-          )}
         </button>
       );
     })}
   </div>
-);
-
-export const ForYouDevelopmentPanel: React.FC<{ onGoGlobal: () => void }> = ({ onGoGlobal }) => (
-  <section aria-label="Feed Para ti en desarrollo" className="p-8 sm:p-12 text-center font-mono">
-    <div className="max-w-sm mx-auto p-6 border-2 border-dark-border bg-dark-card/40 shadow-pixel">
-      <Wrench className="w-8 h-8 text-brand-400 mx-auto mb-3" aria-hidden="true" />
-      <h2 className="text-sm font-bold text-white uppercase tracking-wider">Para ti — En desarrollo</h2>
-      <p className="text-xs text-dark-muted font-sans leading-relaxed mt-2">
-        Se viene el algoritmo chavales
-      </p>
-      <button
-        type="button"
-        onClick={onGoGlobal}
-        className="mt-4 px-4 py-2 bg-brand-500 hover:bg-brand-600 text-black font-bold text-xs uppercase pixel-button transition-colors"
-      >
-        Ir a Global
-      </button>
-    </div>
-  </section>
 );
 
 export const TimelineFeedList: React.FC<{

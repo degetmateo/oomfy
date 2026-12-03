@@ -6,6 +6,7 @@ import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/Mo
 import { NotificationDispatcher } from '../notifications/NotificationDispatcher.js';
 import { MongoNotificationRepository } from '../../infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { SocketGateway } from '../../socket/SocketGateway.js';
+import { AffinityUpdateService } from '../topics/AffinityUpdateService.js';
 import { ForbiddenError, NotFoundError } from '../../errors/AppError.js';
 
 export class ShareService {
@@ -56,6 +57,7 @@ export class ShareService {
 
     await MongoPublicationRepository.create(shareDoc);
     await MongoPublicationRepository.incrementCounters(pubId, { shares_count: 1 });
+    AffinityUpdateService.dispatchInteraction(user.id, pub, 'share');
     SocketGateway.broadcastPublicationInteraction({ postId: pubId, shares_count: currentShares + 1 });
     await NotificationDispatcher.dispatch({
       recipientId: pub.author.id,

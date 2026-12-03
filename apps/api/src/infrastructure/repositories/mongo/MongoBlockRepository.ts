@@ -66,4 +66,23 @@ export class MongoBlockRepository {
     ]);
     return { isBlocked, hasBlockedViewer };
   }
+
+  public static async getBlockedRelationIds(userId: string): Promise<Set<string>> {
+    if (!userId) return new Set();
+    const variants = MongoIdHelper.idVariants(userId);
+    const docs = await this.getCollection()
+      .find(
+        { $or: [{ blocker_id: { $in: variants } }, { blocked_id: { $in: variants } }] },
+        { projection: { blocker_id: 1, blocked_id: 1 } }
+      )
+      .toArray();
+    const ids = new Set<string>();
+    for (const d of docs) {
+      const blocker = d.blocker_id ? d.blocker_id.toString() : '';
+      const blocked = d.blocked_id ? d.blocked_id.toString() : '';
+      if (blocker && blocker !== userId) ids.add(blocker);
+      if (blocked && blocked !== userId) ids.add(blocked);
+    }
+    return ids;
+  }
 }

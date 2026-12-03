@@ -29,6 +29,7 @@ export interface User {
   banner_url?: string | null;
   terms_accepted?: boolean;
   terms_accepted_at?: string | null;
+  topics_onboarded_at?: string | null;
   pinned_publication_id?: string | null;
   show_online_status?: boolean;
   reports_count?: number;
@@ -51,6 +52,7 @@ export interface PublicUser {
   publication_count: number;
   terms_accepted?: boolean;
   terms_accepted_at?: string | null;
+  topics_onboarded_at?: string | null;
   is_following?: boolean;
   follows_you?: boolean;
   is_blocked?: boolean;

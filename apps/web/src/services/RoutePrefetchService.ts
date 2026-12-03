@@ -7,14 +7,17 @@ import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
 import { resolveMediaUrl } from '../utils/mediaUrl.js';
 import { ImageMemoryCache } from '../utils/imageCache.js';
+import { loadSavedTimelineTab } from '../components/publication/HomeTimelineTabs.js';
 
 const PREFETCH_STALE_MS = 2 * 60 * 1000;
 const STATIC_TOP_ROUTES = new Set([
   'signin', 'signup', 'verify', 'reset-password', 'explore', 'notifications',
   'chats', 'bookmarks', 'settings', 'admin', 'moderation', 'terms', 'privacy', 'external',
 ]);
-const nextCursorParam = (lastPage: { data?: Publication[] }) =>
-  Array.isArray(lastPage?.data) && lastPage.data.length >= 20 ? lastPage.data[lastPage.data.length - 1]?.id : undefined;
+const nextCursorParam = (lastPage: { data?: Publication[]; next_cursor?: string | null }) => {
+  if (lastPage && 'next_cursor' in lastPage) return lastPage.next_cursor || undefined;
+  return Array.isArray(lastPage?.data) && lastPage.data.length >= 20 ? lastPage.data[lastPage.data.length - 1]?.id : undefined;
+};
 
 export class RoutePrefetchService {
   private static async fetchCursorPage(url: string): Promise<{ success: boolean; data: Publication[] }> {
@@ -59,7 +62,21 @@ export class RoutePrefetchService {
   public static prefetchRouteData(queryClient: QueryClient, path: string): void {
     const cleanPath = path.split('?')[0];
     if (cleanPath === '/') {
-      this.prefetchCursorFeed(queryClient, ['feed', 'global'], '/publications?limit=20');
+      const tab = loadSavedTimelineTab();
+      if (tab === 'foryou') {
+        queryClient.prefetchInfiniteQuery({
+          queryKey: ['feed', 'foryou'],
+          queryFn: ({ pageParam }) =>
+            this.fetchCursorPage(`/timeline/for-you?limit=20${pageParam ? `&cursor=${encodeURIComponent(String(pageParam))}` : ''}`),
+          initialPageParam: null as string | null,
+          getNextPageParam: nextCursorParam,
+          staleTime: PREFETCH_STALE_MS,
+        }).catch(() => {});
+      } else if (tab === 'following') {
+        this.prefetchCursorFeed(queryClient, ['feed', 'following'], '/publications?feed=following&limit=20');
+      } else {
+        this.prefetchCursorFeed(queryClient, ['feed', 'global'], '/publications?limit=20');
+      }
       return;
     }
     if (cleanPath === '/explore') {

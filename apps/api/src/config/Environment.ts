@@ -68,6 +68,11 @@ export class Environment {
   public static readonly VAPID_SUBJECT: string =
     process.env.VAPID_SUBJECT || 'mailto:soporte@oomfy.online';
 
+  public static readonly REDIS_ENDPOINT: string = (process.env.REDIS_ENDPOINT || '').trim().replace(/\/+$/, '');
+  public static readonly REDIS_PORT: number = Number(process.env.REDIS_PORT) || 6379;
+  public static readonly REDIS_TOKEN: string = (process.env.REDIS_TOKEN || '').trim();
+  public static readonly REDIS_READONLY_TOKEN: string = (process.env.REDIS_READONLY_TOKEN || '').trim();
+
   public static isProduction(): boolean {
     return (process.env.NODE_ENV || process.env.ENV || this.NODE_ENV) === 'production' || process.env.PRODUCTION === 'TRUE';
   }

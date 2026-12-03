@@ -1,5 +1,6 @@
 import { Role } from './user.js';
 import { PublicationPoll } from './poll.js';
+import type { PublicationTopic, PublicationMetrics } from './topic.js';
 
 export type PublicationType = 'default' | 'reply' | 'quote' | 'shared';
 
@@ -108,6 +109,9 @@ export interface Publication {
   shares_count: number;
   quotes_count: number;
   comments_count: number;
+  views_count?: number;
+  topics?: PublicationTopic[];
+  metrics?: PublicationMetrics;
   is_upvoted?: boolean;
   is_quoted?: boolean;
   is_shared?: boolean;

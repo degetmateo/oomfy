@@ -10,7 +10,10 @@ import { BadRequestError, ForbiddenError } from '../../errors/AppError.js';
 import { SystemSettingsService } from '../admin/SystemSettingsService.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
+import { MongoTopicRepository } from '../../infrastructure/repositories/mongo/MongoTopicRepository.js';
 import { PollMapper } from '../../infrastructure/repositories/mongo/PollMapper.js';
+import { PublicationTopicClassifier } from '../topics/PublicationTopicClassifier.js';
+import { AffinityUpdateService } from '../topics/AffinityUpdateService.js';
 
 export class CreatePublicationService {
   public static async execute(
@@ -58,10 +61,12 @@ export class CreatePublicationService {
       pubType = 'quote';
     }
 
-    const [limitedMedia, { iconUrl, bannerUrl }] = await Promise.all([
+    const [limitedMedia, { iconUrl, bannerUrl }, catalog] = await Promise.all([
       PublicationMediaHelper.buildMediaItems(imageFiles, tenorList, imageWarnings),
       AuthorProfileResolver.resolve(user),
+      MongoTopicRepository.listActive().catch(() => []),
     ]);
+    const topics = PublicationTopicClassifier.classify(content, embeds, catalog);
 
     let rootPublicationId: string | null = null;
     const threadIds: string[] = [];
@@ -82,13 +87,16 @@ export class CreatePublicationService {
       author: { id: user.id, username: user.username, name: user.name, role: user.role, icon_url: iconUrl, banner_url: bannerUrl },
       type: pubType as any, content: content || null, created_at: new Date().toISOString(),
       parent_publication_id: targetPublication?.id || input.target_id || null,
-      root_publication_id: rootPublicationId, thread_ids: threadIds, images: limitedMedia, embeds, poll,
+      root_publication_id: rootPublicationId, thread_ids: threadIds, images: limitedMedia, embeds, poll, topics, views_count: 0,
       upvotes_count: 0, shares_count: 0, quotes_count: 0, comments_count: 0, target_publication: targetPublication,
     };
 
     await MongoPublicationRepository.create(newPublication);
     await MongoMemberRepository.incrementCounters(user.id, { publication_count: 1 });
     await MentionNotificationHelper.notifyPublicationCreated(newPublication, targetPublication, pubType, user);
+    if (targetPublication && (pubType === 'reply' || pubType === 'quote')) {
+      AffinityUpdateService.dispatchInteraction(user.id, targetPublication, pubType === 'reply' ? 'comment' : 'quote');
+    }
     return {
       ...newPublication,
       images: PublicationMapper.sanitizeImages(newPublication.images),

@@ -14,6 +14,7 @@ import { PublicationDetailArticle } from '../src/components/publication/Publicat
 import { LinkPreviewCard } from '../src/components/publication/LinkPreviewCard.js';
 import { NotificationItem } from '../src/components/notifications/NotificationItem.js';
 import { HomeView } from '../src/views/HomeView.js';
+import { HOME_TIMELINE_STORAGE_KEY } from '../src/components/publication/HomeTimelineTabs.js';
 import { QueryPersistenceService } from '../src/services/QueryPersistenceService.js';
 import { clearLocalCacheDb, getCacheEntry, setCacheEntry } from '../src/services/LocalCacheDb.js';
 import { CACHE_SCHEMA_VERSION, PERSIST_MAX_AGE_MS } from '../src/services/localPersistenceHelpers.js';
@@ -224,6 +225,7 @@ describe('Frontend 8 Updates Verification Suite', () => {
       const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
       const scrollBySpy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      window.localStorage.setItem(HOME_TIMELINE_STORAGE_KEY, 'global');
 
       const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       render(
@@ -266,6 +268,7 @@ describe('Frontend 8 Updates Verification Suite', () => {
       scrollBySpy.mockRestore();
       scrollToSpy.mockRestore();
     } finally {
+      window.localStorage.removeItem(HOME_TIMELINE_STORAGE_KEY);
       vi.useRealTimers();
     }
   });

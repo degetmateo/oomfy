@@ -20,6 +20,7 @@ export class MongoMemberMapper {
       publication_count: Math.max(0, doc.publication_count || 0),
       terms_accepted: doc.terms_accepted === true,
       terms_accepted_at: doc.terms_accepted_at || null,
+      topics_onboarded_at: doc.topics_onboarded_at || null,
       pinned_publication_id: doc.pinned_publication_id ? String(doc.pinned_publication_id) : null,
       pinned_publication: null,
       show_online_status: doc.show_online_status !== false,
@@ -32,7 +33,7 @@ export class MongoMemberMapper {
       id: user.id,
       username: user.username,
     };
-    for (const key of ['name', 'role', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'pinned_publication_id', 'show_online_status'] as const) {
+    for (const key of ['name', 'role', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'pinned_publication_id', 'show_online_status'] as const) {
       if (user[key] !== undefined) setFields[key] = user[key];
     }
     if (user.icon_url !== undefined) {

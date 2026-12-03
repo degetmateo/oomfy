@@ -35,24 +35,30 @@ describe('Home Timelines, Ancestor Interactions & Direct Publication Notificatio
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   });
 
-  it('HomeView renders Global, Siguiendo, Para ti tabs and persists selected tab across reloads', async () => {
-    const getSpy = vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [] } as any);
+  it('HomeView renders Para ti, Global, Siguiendo tabs in order, defaults to Para ti, and persists selected tab across reloads', async () => {
+    const getSpy = vi.spyOn(ApiClient, 'get').mockImplementation(async (url: string) => {
+      if (url === '/topics') return { success: true, data: [] } as any;
+      if (url === '/topics/me') return { success: true, data: { topics: [], onboarded: true } } as any;
+      return { success: true, data: [], next_cursor: null } as any;
+    });
     const { unmount } = render(<MemoryRouter><QueryClientProvider client={client}><HomeView /></QueryClientProvider></MemoryRouter>);
 
-    expect(screen.getByRole('tab', { name: /Global/i })).toHaveAttribute('aria-selected', 'true');
+    const tabs = screen.getAllByRole('tab').map((el) => el.textContent?.trim());
+    expect(tabs).toEqual(['Para ti', 'Global', 'Siguiendo']);
+    expect(screen.getByRole('tab', { name: /Para ti/i })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/timeline/for-you?limit=20'));
+
+    fireEvent.click(screen.getByRole('tab', { name: /Global/i }));
+    expect(window.localStorage.getItem(HOME_TIMELINE_STORAGE_KEY)).toBe('global');
     await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/publications?limit=20'));
 
     fireEvent.click(screen.getByRole('tab', { name: /Siguiendo/i }));
     expect(window.localStorage.getItem(HOME_TIMELINE_STORAGE_KEY)).toBe('following');
     await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/publications?feed=following&limit=20'));
 
-    fireEvent.click(screen.getByRole('tab', { name: /Para ti/i }));
-    expect(window.localStorage.getItem(HOME_TIMELINE_STORAGE_KEY)).toBe('foryou');
-    expect(screen.getByText(/Para ti — En desarrollo/i)).toBeInTheDocument();
-
     unmount();
     render(<MemoryRouter><QueryClientProvider client={client}><HomeView /></QueryClientProvider></MemoryRouter>);
-    expect(screen.getByRole('tab', { name: /Para ti/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Siguiendo/i })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('ThreadAncestorCard renders interactive PublicationActions buttons', () => {

@@ -6,6 +6,7 @@ import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/Mo
 import { NotificationDispatcher } from '../notifications/NotificationDispatcher.js';
 import { MongoNotificationRepository } from '../../infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { SocketGateway } from '../../socket/SocketGateway.js';
+import { AffinityUpdateService } from '../topics/AffinityUpdateService.js';
 import { ForbiddenError, NotFoundError } from '../../errors/AppError.js';
 
 export class UpvoteService {
@@ -48,6 +49,7 @@ export class UpvoteService {
     }
 
     await MongoPublicationRepository.incrementCounters(pubId, { upvotes_count: 1 });
+    AffinityUpdateService.dispatchInteraction(user.id, pub, 'upvote');
     SocketGateway.broadcastPublicationInteraction({ postId: pubId, upvotes_count: currentUpvotes + 1 });
     await NotificationDispatcher.dispatch({
       recipientId: pub.author.id,

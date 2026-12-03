@@ -48,6 +48,14 @@ export class MongoPublicationRepository {
     return PublicationInteractionDecorator.decorate(populated, userId);
   }
 
+  public static async findHydratedOrderedByIds(ids: string[], userId?: string): Promise<Publication[]> {
+    if (ids.length === 0) return [];
+    const items = await this.findManyByIds(ids, userId);
+    const byId = new Map(items.map((p) => [p.id, p]));
+    const ordered = ids.map((id) => byId.get(id)).filter((p): p is Publication => Boolean(p));
+    return PublicationSubthreadResolver.attachAuthorThreadPreviews(this.getCollection(), ordered, userId);
+  }
+
   public static findFeed(params: FeedParams): Promise<Publication[]> {
     return MongoPublicationFeedHelper.findFeed(this.getCollection(), params);
   }

@@ -13,9 +13,9 @@ interface UseCursorFeedOptions {
   refetchOnMount?: boolean | 'always';
 }
 
-function getCursorPlaceholder(queryKey: QueryKey, limit: number): { pages: { success: boolean; data: Publication[] }[]; pageParams: (string | null)[] } | undefined {
+function getCursorPlaceholder(queryKey: QueryKey, limit: number): { pages: { success: boolean; data: Publication[]; next_cursor?: string | null }[]; pageParams: (string | null)[] } | undefined {
   const prefix = Array.isArray(queryKey) ? queryKey[0] : '';
-  if (prefix === 'feed' && queryKey[1] !== 'following') {
+  if (prefix === 'feed' && queryKey[1] === 'global') {
     const cached = publicationIdentityMap.getAll()
       .filter((p) => p.type !== 'reply')
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -30,11 +30,11 @@ function getCursorPlaceholder(queryKey: QueryKey, limit: number): { pages: { suc
 }
 
 export function useCursorFeed({ queryKey, buildUrl, limit = 20, enabled = true, refetchOnMount }: UseCursorFeedOptions) {
-  const query = useInfiniteQuery<{ success: boolean; data: Publication[] }>({
+  const query = useInfiniteQuery<{ success: boolean; data: Publication[]; next_cursor?: string | null }>({
     queryKey,
     queryFn: async ({ pageParam }) => {
       const fetchedAt = Date.now();
-      const res = await ApiClient.get<{ success: boolean; data: Publication[] }>(
+      const res = await ApiClient.get<{ success: boolean; data: Publication[]; next_cursor?: string | null }>(
         buildUrl(pageParam ? String(pageParam) : null)
       );
       const items = res?.data || [];
@@ -47,6 +47,7 @@ export function useCursorFeed({ queryKey, buildUrl, limit = 20, enabled = true, 
     placeholderData: () => getCursorPlaceholder(queryKey, limit),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
+      if (lastPage && 'next_cursor' in lastPage) return lastPage.next_cursor || undefined;
       const posts = lastPage?.data || [];
       return posts.length >= limit ? posts[posts.length - 1]?.id : undefined;
     },

@@ -12,6 +12,8 @@ import sessionRoutes from './session.routes.js';
 import auxRoutes from './auxiliary.routes.js';
 import settingsRoutes from './settings.routes.js';
 import reportRoutes from './report.routes.js';
+import timelineRoutes from './timeline.routes.js';
+import topicRoutes from './topic.routes.js';
 import { adminRouter } from './admin.routes.js';
 import seoRoutes from './seo.routes.js';
 
@@ -22,6 +24,8 @@ apiRouter.use('/', seoRoutes);
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/members', profileRoutes);
 apiRouter.use('/publications', publicationRoutes);
+apiRouter.use('/timeline', timelineRoutes);
+apiRouter.use('/topics', topicRoutes);
 apiRouter.use('/interactions', interactionRoutes);
 apiRouter.use('/bookmarks', bookmarkRoutes);
 apiRouter.use('/follows', followRoutes);

@@ -3,6 +3,8 @@ import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoBookmarkRepository } from '../../infrastructure/repositories/mongo/MongoBookmarkRepository.js';
+import { MongoAffinityRepository } from '../../infrastructure/repositories/mongo/MongoAffinityRepository.js';
+import { ForYouCacheRegistry } from '../../infrastructure/cache/ForYouCacheRegistry.js';
 import { PushSubscriptionRepository } from '../../infrastructure/repositories/mongo/PushSubscriptionRepository.js';
 import { PostgresSessionRepository } from '../../infrastructure/repositories/postgres/PostgresSessionRepository.js';
 import { PasswordHasher } from '../../infrastructure/adapters/PasswordHasher.js';
@@ -24,7 +26,7 @@ export class AccountLifecycleService {
 
     const db = MongoDatabase.getDb();
     const variants = MongoIdHelper.idVariants(userId);
-    const [sessions, publications, follows, notifications, chats, messages, pushPrefs] = await Promise.all([
+    const [sessions, publications, follows, notifications, chats, messages, pushPrefs, topicAffinities] = await Promise.all([
       PostgresSessionRepository.listByUser(userId),
       db.collection('publications').find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }).toArray(),
       db.collection('follows').find({ $or: [{ follower_id: { $in: variants } }, { followed_id: { $in: variants } }] }).toArray(),
@@ -32,6 +34,7 @@ export class AccountLifecycleService {
       db.collection('chats').find({ participant_ids: { $in: variants } }).toArray(),
       db.collection('messages').find({ sender_id: { $in: variants } }).toArray(),
       PushSubscriptionRepository.getPreferences(userId),
+      MongoAffinityRepository.getAllTopics(userId),
     ]);
 
     return {
@@ -47,6 +50,7 @@ export class AccountLifecycleService {
       chats,
       messages,
       push_preferences: pushPrefs.preferences,
+      topic_affinities: topicAffinities,
     };
   }
 
@@ -88,6 +92,8 @@ export class AccountLifecycleService {
       db.collection('chats').updateMany({ participant_ids: { $in: variants } }, { $pull: { participant_ids: { $in: variants }, participants: { id: { $in: variants } } } as any }),
       PushSubscriptionRepository.deleteByUserId(userId),
       MongoBookmarkRepository.deleteByUserId(userId),
+      MongoAffinityRepository.deleteByUserId(userId),
+      ForYouCacheRegistry.get().purgeUser(userId),
       MongoMemberRepository.deleteById(userId),
     ]);
     await db.collection('chats').deleteMany({ participant_ids: { $size: 0 } });

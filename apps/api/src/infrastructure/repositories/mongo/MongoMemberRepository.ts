@@ -28,6 +28,10 @@ export class MongoMemberRepository {
     return this.findById(userId);
   }
 
+  public static async setTopicsOnboardedAt(userId: string, iso: string): Promise<void> {
+    await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { topics_onboarded_at: iso } });
+  }
+
   public static async findByUsername(username: string): Promise<PublicUser | null> {
     const doc = await this.getCollection().findOne({ username: { $regex: new RegExp(`^${MongoIdHelper.escapeRegex(username)}$`, 'i') }, ...ACTIVE_MEMBER_FILTER });
     return doc ? MongoMemberMapper.toDomain(doc) : null;

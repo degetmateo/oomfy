@@ -30,7 +30,7 @@ function patchListQueries(
   };
 
   for (const q of queryClient.getQueryCache().findAll({ queryKey: ['feed'] })) {
-    if (mode === 'prepend' && q.queryKey[1] === 'following') continue;
+    if (mode === 'prepend' && q.queryKey[1] !== 'global') continue;
     queryClient.setQueryData(q.queryKey, updatePages);
   }
   if (mode === 'prepend') {
