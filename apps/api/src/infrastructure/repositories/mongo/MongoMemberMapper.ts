@@ -31,7 +31,6 @@ export class MongoMemberMapper {
       invited_by_username: doc.invited_by_username || null,
       pinned_publication_id: doc.pinned_publication_id ? String(doc.pinned_publication_id) : null,
       pinned_publication: null,
-      show_online_status: doc.show_online_status !== false,
     };
   }
 
@@ -40,7 +39,7 @@ export class MongoMemberMapper {
       id: String(user.id),
       username: user.username,
     };
-    for (const key of ['name', 'role', 'status', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'badges', 'invited_by_username', 'show_online_status'] as const) {
+    for (const key of ['name', 'role', 'status', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'badges', 'invited_by_username'] as const) {
       if (user[key] !== undefined) setFields[key] = user[key];
     }
     if (user.pinned_publication_id !== undefined) {
@@ -69,7 +68,6 @@ export class MongoMemberMapper {
     if (setFields.created_at === undefined) onInsertFields.created_at = new Date().toISOString();
     if (setFields.terms_accepted === undefined) onInsertFields.terms_accepted = false;
     if (setFields.badges === undefined) onInsertFields.badges = [];
-    if (setFields.show_online_status === undefined) onInsertFields.show_online_status = true;
 
     return { $set: setFields, $setOnInsert: onInsertFields };
   }

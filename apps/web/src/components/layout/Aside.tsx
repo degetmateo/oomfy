@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { PublicUser } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
-import { SocketClient } from '../../services/socket.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { userIdentityMap } from '../../models/UserIdentityMap.js';
 import { AsideUsersCard } from './AsideUsersCard.js';
@@ -14,33 +13,9 @@ import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 const AsideBase: React.FC = () => {
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
   const navigate = useStableNavigate();
-  const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const currentUser = useAuthStore((s) => s.user);
   const [search, setSearch] = useState('');
-  const showOnlineBanner = Boolean(isAuthenticated && currentUser?.show_online_status !== false);
-
-  const { data: onlineData } = useQuery<{ success: boolean; data: PublicUser[] }>({
-    queryKey: ['online-members'],
-    queryFn: async () => {
-      const res = await ApiClient.get<{ success: boolean; data: PublicUser[] }>('/aux/online-members?limit=6');
-      if (res?.data?.length) userIdentityMap.ingest(res.data, Date.now());
-      return res;
-    },
-    enabled: showOnlineBanner && isDesktop,
-    staleTime: 15 * 1000,
-    refetchInterval: isDesktop ? 30 * 1000 : false,
-  });
-
-  useEffect(() => {
-    if (!isDesktop || !showOnlineBanner || !currentUser?.id) return;
-    const socket = SocketClient.getSocket();
-    const onOnlineUpdate = () => queryClient.invalidateQueries({ queryKey: ['online-members'] });
-    socket?.on('online-members-updated', onOnlineUpdate);
-    return () => {
-      socket?.off('online-members-updated', onOnlineUpdate);
-    };
-  }, [isDesktop, showOnlineBanner, currentUser?.id, queryClient]);
 
   const { data: suggestedData } = useQuery<{ success: boolean; data: PublicUser[] }>({
     queryKey: ['suggested-members'],
@@ -60,7 +35,6 @@ const AsideBase: React.FC = () => {
     if (search.trim()) navigate(`/explore?q=${encodeURIComponent(search.trim())}`);
   };
 
-  const onlineMembers = (onlineData?.data || []).slice(0, 6);
   const suggestedMembers = (suggestedData?.data || []).filter((m) => !currentUser || m.id !== currentUser.id);
 
   return (
@@ -78,8 +52,6 @@ const AsideBase: React.FC = () => {
       )}
 
       <AsideUsersCard
-        onlineMembers={onlineMembers}
-        showOnlineBanner={showOnlineBanner}
         suggestedMembers={suggestedMembers}
         isAuthenticated={isAuthenticated}
       />

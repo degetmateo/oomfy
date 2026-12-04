@@ -44,7 +44,7 @@ describe('Mobile Frontend Performance & View Transition Optimizations', () => {
     useUIStore.setState({ isMobileDrawerOpen: false, isPostModalOpen: false, quotedPublication: null });
     useAuthStore.setState({
       isAuthenticated: true,
-      user: { id: 'u-me', username: 'me', name: 'Me', role: 'member', show_online_status: true } as any,
+      user: { id: 'u-me', username: 'me', name: 'Me', role: 'member' } as any,
       isLoading: false,
     });
   });

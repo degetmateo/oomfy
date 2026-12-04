@@ -96,7 +96,7 @@ describe('Hito 76: Critical PG vs Non-Critical MongoDB Data Split & Migration', 
     vi.spyOn(MongoMemberRepository, 'findRawById').mockResolvedValue({
       id: 'u-exp-1', username: 'alice', name: 'Alice Display', role: 'member', bio: 'Hello', pronouns: 'she/her',
       location: 'AR', link: 'https://alice.dev', icon_url: 'https://i.ibb.co/a.png', banner_url: null,
-      badges: ['early_adopter'], pinned_publication_id: 'pub-1', show_online_status: false,
+      badges: ['early_adopter'], pinned_publication_id: 'pub-1',
       created_at: '2026-01-01T00:00:00.000Z', follower_count: 1, followed_count: 2, publication_count: 3,
     });
     vi.spyOn(PostgresSessionRepository, 'listByUser').mockResolvedValue([]);

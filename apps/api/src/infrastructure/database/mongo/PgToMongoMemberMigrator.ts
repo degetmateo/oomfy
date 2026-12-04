@@ -82,7 +82,7 @@ export class PgToMongoMemberMigrator {
         MongoIdHelper.idFilter(idStr),
         {
           $set: setFields,
-          $setOnInsert: { _id: MongoIdHelper.toMongoId(idStr), follower_count: 0, followed_count: 0, publication_count: 0, show_online_status: true },
+          $setOnInsert: { _id: MongoIdHelper.toMongoId(idStr), follower_count: 0, followed_count: 0, publication_count: 0 },
         },
         { upsert: true }
       );

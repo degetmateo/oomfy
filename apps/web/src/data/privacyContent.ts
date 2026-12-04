@@ -12,7 +12,7 @@ export const PRIVACY_CONTENT: { title: string; updatedAt: string; description: s
       heading: '1. Información que recopilamos y trazabilidad de invitaciones',
       paragraphs: [
         'Al crear una cuenta en Oomfy (https://oomfy.online) almacenamos tu identificador único (UUID), nombre para mostrar, nombre de usuario (@username), correo electrónico, estado de cuenta, rol, insignias (badges) asignadas, aceptación de términos y tu contraseña cifrada de forma irreversible mediante hashing (bcrypt).',
-        'También guardamos la información pública de tu perfil (biografía, pronombres, ubicación, enlace, avatar, portada, publicación fijada y preferencia de visibilidad en línea), tus publicaciones, citas, compartidos, respuestas, encuestas y votos, "Me gusta", guardados privados con carpetas, emotes personalizados, relaciones de seguimiento, bloqueos, notificaciones, reportes y mensajes directos en chats.',
+        'También guardamos la información pública de tu perfil (biografía, pronombres, ubicación, enlace, avatar, portada y publicación fijada), tus publicaciones, citas, compartidos, respuestas, encuestas y votos, "Me gusta", guardados privados con carpetas, emotes personalizados, relaciones de seguimiento, bloqueos, notificaciones, reportes y mensajes directos en chats.',
         'Cuando se utiliza o genera un código de invitación, registramos qué usuario creó el código, la fecha de creación/revocación y qué cuenta se registró con él, permitiendo mostrar el conteo y el listado de usuarios invitados tanto al creador como a administración.',
       ],
     },
@@ -31,10 +31,10 @@ export const PRIVACY_CONTENT: { title: string; updatedAt: string; description: s
       ],
     },
     {
-      heading: '4. Notificaciones Push, privacidad en línea y metadatos de imágenes',
+      heading: '4. Notificaciones Push, bloqueos y metadatos de imágenes',
       paragraphs: [
         'Si autorizas las notificaciones push, almacenamos el endpoint y las claves criptográficas de suscripción de tu navegador junto con tus preferencias por categoría (mensajes, respuestas, citas, menciones, me gusta, compartidos, seguidores y opciones silenciosas). Al cerrar sesión, la suscripción queda desactivada.',
-        'Puedes ocultar tu presencia activa mediante la opción "Modo invisible" en Configuración > Cuenta y bloquear usuarios para impedir cualquier interacción. Toda imagen subida por usuarios se procesa en servidor para eliminar automáticamente metadatos EXIF/IPTC/tEXt/XMP (como ubicación GPS o modelo de cámara). Oomfy bloquea explícitamente el acceso a cámara, micrófono y geolocalización mediante Permissions-Policy.',
+        'Puedes bloquear usuarios para impedir cualquier interacción. Toda imagen subida por usuarios se procesa en servidor para eliminar automáticamente metadatos EXIF/IPTC/tEXt/XMP (como ubicación GPS o modelo de cámara). Oomfy bloquea explícitamente el acceso a cámara, micrófono y geolocalización mediante Permissions-Policy.',
       ],
     },
     {

@@ -32,7 +32,6 @@ export interface User {
   terms_accepted_at?: string | null;
   topics_onboarded_at?: string | null;
   pinned_publication_id?: string | null;
-  show_online_status?: boolean;
   reports_count?: number;
   badges?: GrantableBadgeId[];
   invited_by_username?: string | null;
@@ -62,7 +61,6 @@ export interface PublicUser {
   has_blocked_viewer?: boolean;
   pinned_publication_id?: string | null;
   pinned_publication?: Publication | null;
-  show_online_status?: boolean;
   reports_count?: number;
   badges?: GrantableBadgeId[];
   invited_by_username?: string | null;

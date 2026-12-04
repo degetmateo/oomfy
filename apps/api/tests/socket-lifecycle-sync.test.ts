@@ -9,7 +9,6 @@ import { NotificationService } from '../src/services/notifications/NotificationS
 describe('Socket Lifecycle (client:leave / client:return / client:sync)', () => {
   let handlers: Record<string, Function>;
   let mockSocket: any;
-  let userSockets: Map<string, Set<string>>;
 
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -23,8 +22,7 @@ describe('Socket Lifecycle (client:leave / client:return / client:sync)', () => 
       emit: vi.fn(),
       on: (ev: string, fn: Function) => { handlers[ev] = fn; },
     };
-    userSockets = new Map();
-    registerSocketHandlers(mockSocket, userSockets);
+    registerSocketHandlers(mockSocket);
   });
 
   it('handles client:leave even without socket.data and broadcasts user-stop-typing for authorized chat', async () => {

@@ -52,7 +52,6 @@ export class AccountLifecycleService {
         banner_url: mongoProfile?.banner_url ?? null,
         badges: mongoProfile?.badges ?? [],
         pinned_publication_id: mongoProfile?.pinned_publication_id ?? null,
-        show_online_status: mongoProfile?.show_online_status ?? true,
       },
       sessions,
       publications: publications.map(({ images, ...rest }) => ({

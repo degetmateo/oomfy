@@ -25,8 +25,7 @@ function createMockSocket(id: string, userId: string, username: string, authoriz
       handlers[ev] = fn;
     },
   };
-  const userSockets = new Map<string, Set<string>>();
-  registerSocketHandlers(socket, userSockets);
+  registerSocketHandlers(socket);
   return { socket, handlers };
 }
 

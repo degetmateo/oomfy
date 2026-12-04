@@ -6,7 +6,6 @@ import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/Mo
 describe('Socket Chat Typing & Multi-Device Sync', () => {
   let handlers: Record<string, Function>;
   let mockSocket: any;
-  let userSockets: Map<string, Set<string>>;
 
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -20,8 +19,7 @@ describe('Socket Chat Typing & Multi-Device Sync', () => {
       emit: vi.fn(),
       on: (ev: string, fn: Function) => { handlers[ev] = fn; },
     };
-    userSockets = new Map();
-    registerSocketHandlers(mockSocket, userSockets);
+    registerSocketHandlers(mockSocket);
   });
 
   it('broadcasts user-typing to chat room and other participants user rooms', async () => {

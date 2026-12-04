@@ -8,8 +8,6 @@ import { registerSocketHandlers } from './SocketHandlers.js';
 
 export class SocketGateway {
   private static io: Server | null = null;
-  private static userSockets = new Map<string, Set<string>>();
-  private static invisibleUsers = new Set<string>();
   private static awayTimestamps = new Map<string, number>();
   private static socketPresence = new Map<
     string,
@@ -110,31 +108,13 @@ export class SocketGateway {
         next(err instanceof Error ? err : new Error('Token de socket inválido.'));
       }
     });
-    this.io.on('connection', (socket: Socket) => registerSocketHandlers(socket, this.userSockets));
+    this.io.on('connection', (socket: Socket) => registerSocketHandlers(socket));
   }
 
   public static disconnectUser(userId: string): void {
     this.io?.in(`user:${userId}`).disconnectSockets(true);
-    this.userSockets.delete(userId);
     this.awayTimestamps.delete(userId);
     this.clearUserPresence(userId);
-    this.broadcastOnlineMembersUpdated();
-  }
-  public static setUserInvisible(userId: string, invisible: boolean): void {
-    if (invisible) this.invisibleUsers.add(userId);
-    else this.invisibleUsers.delete(userId);
-    this.broadcastOnlineMembersUpdated();
-  }
-  public static getOnlineUserIds(): string[] {
-    return Array.from(this.userSockets.keys()).filter(
-      (uid) => (this.userSockets.get(uid)?.size ?? 0) > 0 && !this.invisibleUsers.has(uid)
-    );
-  }
-  public static isUserOnline(userId: string): boolean {
-    return (this.userSockets.get(userId)?.size ?? 0) > 0 && !this.invisibleUsers.has(userId);
-  }
-  public static broadcastOnlineMembersUpdated(): void {
-    this.io?.emit('online-members-updated');
   }
   public static disconnectSession(sessionId: string): void {
     if (this.io) {
