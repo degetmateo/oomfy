@@ -2,6 +2,7 @@ import { PostgresPool } from '../../infrastructure/database/postgres/PostgresPoo
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
+import { MongoMemberMediaRepository } from '../../infrastructure/repositories/mongo/MongoMemberMediaRepository.js';
 import { MongoBookmarkRepository } from '../../infrastructure/repositories/mongo/MongoBookmarkRepository.js';
 import { MongoAffinityRepository } from '../../infrastructure/repositories/mongo/MongoAffinityRepository.js';
 import { ForYouCacheRegistry } from '../../infrastructure/cache/ForYouCacheRegistry.js';
@@ -18,7 +19,7 @@ export class AccountLifecycleService {
   public static async exportMyData(userId: string) {
     const pool = PostgresPool.getInstance();
     const { rows } = await pool.query(
-      `SELECT id, username, name, email, role, status, bio, pronouns, location, link, terms_accepted, terms_accepted_at, created_at, updated_at
+      `SELECT id, username, email, role, status, terms_accepted, terms_accepted_at, invited_by_id, invite_code_used, created_at, updated_at
        FROM members WHERE id = $1`,
       [userId]
     );
@@ -26,7 +27,8 @@ export class AccountLifecycleService {
 
     const db = MongoDatabase.getDb();
     const variants = MongoIdHelper.idVariants(userId);
-    const [sessions, publications, follows, notifications, chats, messages, pushPrefs, topicAffinities] = await Promise.all([
+    const [mongoProfile, sessions, publications, follows, notifications, chats, messages, pushPrefs, topicAffinities] = await Promise.all([
+      MongoMemberRepository.findRawById(userId).catch(() => null),
       PostgresSessionRepository.listByUser(userId),
       db.collection('publications').find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }).toArray(),
       db.collection('follows').find({ $or: [{ follower_id: { $in: variants } }, { followed_id: { $in: variants } }] }).toArray(),
@@ -39,7 +41,19 @@ export class AccountLifecycleService {
 
     return {
       exported_at: new Date().toISOString(),
-      account: rows[0],
+      account: {
+        ...rows[0],
+        name: mongoProfile?.name || rows[0].username,
+        bio: mongoProfile?.bio ?? null,
+        pronouns: mongoProfile?.pronouns ?? null,
+        location: mongoProfile?.location ?? null,
+        link: mongoProfile?.link ?? null,
+        icon_url: mongoProfile?.icon_url ?? null,
+        banner_url: mongoProfile?.banner_url ?? null,
+        badges: mongoProfile?.badges ?? [],
+        pinned_publication_id: mongoProfile?.pinned_publication_id ?? null,
+        show_online_status: mongoProfile?.show_online_status ?? true,
+      },
       sessions,
       publications: publications.map(({ images, ...rest }) => ({
         ...rest,
@@ -62,11 +76,8 @@ export class AccountLifecycleService {
     const valid = await PasswordHasher.compare(password, rows[0].password);
     if (!valid) throw new UnauthorizedError('Contraseña incorrecta.');
 
-    const [iconRes, bannerRes] = await Promise.all([
-      pool.query('SELECT delete_url FROM icon WHERE id = $1', [userId]),
-      pool.query('SELECT delete_url FROM banner WHERE id = $1', [userId]),
-    ]);
-    const deleteUrls = [iconRes.rows[0]?.delete_url, bannerRes.rows[0]?.delete_url].filter(Boolean);
+    const mediaMeta = await MongoMemberMediaRepository.getMediaMetadata(userId).catch(() => ({ icon: null, banner: null }));
+    const deleteUrls = [mediaMeta.icon?.delete_url, mediaMeta.banner?.delete_url].filter((u): u is string => Boolean(u));
 
     const db = MongoDatabase.getDb();
     const variants = MongoIdHelper.idVariants(userId);

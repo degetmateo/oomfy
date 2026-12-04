@@ -4,6 +4,7 @@ import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { PostgresPool } from '../src/infrastructure/database/postgres/PostgresPool.js';
 import { PostgresSessionRepository } from '../src/infrastructure/repositories/postgres/PostgresSessionRepository.js';
 import { PostgresUserRepository } from '../src/infrastructure/repositories/postgres/PostgresUserRepository.js';
+import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 
 describe('TokenRefreshService (DB-Backed Sliding Session Refresh)', () => {
   beforeEach(() => vi.restoreAllMocks());
@@ -37,7 +38,10 @@ describe('TokenRefreshService (DB-Backed Sliding Session Refresh)', () => {
       id: 'sess-1', user_id: 'u-1', token: 'hashed', ip_address: '127.0.0.1', user_agent: 'Vitest', created_at: new Date().toISOString(),
     });
     vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue({
-      id: 'u-1', username: 'alice', name: 'Alice Updated', email: 'alice@oomfy.online', role: 'member', status: 'active',
+      id: 'u-1', username: 'alice', email: 'alice@oomfy.online', role: 'member', status: 'active',
+    } as any);
+    vi.spyOn(MongoMemberRepository, 'findRawById').mockResolvedValue({
+      id: 'u-1', username: 'alice', name: 'Alice Updated',
     } as any);
     const updateSpy = vi.spyOn(PostgresSessionRepository, 'updateToken').mockResolvedValue();
 
@@ -61,7 +65,10 @@ describe('TokenRefreshService (DB-Backed Sliding Session Refresh)', () => {
       reused: false, rotatedFromPrevious: true, created_at: new Date().toISOString(),
     });
     vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue({
-      id: 'u-1', username: 'alice', name: 'Alice', email: 'a@oomfy.online', role: 'member', status: 'active',
+      id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member', status: 'active',
+    } as any);
+    vi.spyOn(MongoMemberRepository, 'findRawById').mockResolvedValue({
+      id: 'u-1', username: 'alice', name: 'Alice',
     } as any);
     const updateSpy = vi.spyOn(PostgresSessionRepository, 'updateToken').mockResolvedValue();
     const deleteSpy = vi.spyOn(PostgresSessionRepository, 'deleteById').mockResolvedValue(true);

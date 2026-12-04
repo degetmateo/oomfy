@@ -25,7 +25,9 @@ export class MongoMigrationRunner {
     await this.safeCreateIndex(publications, { root_publication_id: 1 });
 
     const members = db.collection('members');
+    await this.safeCreateIndex(members, { id: 1 });
     await this.safeCreateIndex(members, { username: 1 });
+    await this.safeCreateIndex(members, { status: 1, follower_count: -1, publication_count: -1 });
     await this.safeCreateIndex(members, { created_at: -1 });
 
     const follows = db.collection('follows');

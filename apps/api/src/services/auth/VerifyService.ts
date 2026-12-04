@@ -32,14 +32,17 @@ export class VerifyService {
     }
 
     await PostgresUserRepository.activateUser(user.id);
+    const existingProfile = await MongoMemberRepository.findRawById(user.id).catch(() => null);
+    const displayName = existingProfile?.name || user.username;
     await MongoMemberRepository.createOrUpdate({
       id: user.id,
       username: user.username,
-      name: user.name,
+      name: displayName,
       role: user.role,
+      status: 'active',
       terms_accepted: Boolean(user.terms_accepted),
       terms_accepted_at: user.terms_accepted_at || null,
-      badges: user.badges || [],
+      badges: existingProfile?.badges || [],
       invited_by_username: user.invited_by_username || null,
     });
 
@@ -47,7 +50,7 @@ export class VerifyService {
     const tokenPayload = {
       id: user.id,
       username: user.username,
-      name: user.name,
+      name: displayName,
       email: user.email,
       role: user.role,
       sessionId,

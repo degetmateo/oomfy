@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { Role } from '@oomfy/shared';
 import { ProfileService } from '../services/users/ProfileService.js';
 import { AccountLifecycleService } from '../services/users/AccountLifecycleService.js';
 import { toSafeHttpsAssetUrl } from '../utils/UrlSecurityHelper.js';
@@ -18,7 +19,7 @@ export class ProfileController {
       const updated = await ProfileService.updateProfile(req.user!.id, req.body, {
         icon: uploadedFiles?.icon?.[0],
         banner: uploadedFiles?.banner?.[0],
-      });
+      }, req.user!.role as Role);
       res.status(200).json({ success: true, message: 'Perfil actualizado con éxito.', data: updated });
     } catch (err) { next(err); }
   }

@@ -9,12 +9,8 @@ type SafeCreateIndexFn = (
 const BADGES_MIGRATION_NAME = '002_member_badges_default';
 
 export class PlatformMigrationService {
-  public static async ensureIndexes(db: Db, safeCreateIndex: SafeCreateIndexFn): Promise<void> {
-    const inviteCodes = db.collection('invite_codes');
-    await safeCreateIndex(inviteCodes, { code: 1 }, { unique: true });
-    await safeCreateIndex(inviteCodes, { created_by_id: 1, created_at: -1 });
-    await safeCreateIndex(inviteCodes, { used_by_id: 1 }, { sparse: true });
-    await safeCreateIndex(inviteCodes, { created_at: -1 });
+  public static async ensureIndexes(_db: Db, _safeCreateIndex: SafeCreateIndexFn): Promise<void> {
+    // invite_codes ahora reside en PostgreSQL con integridad referencial ACID y bloqueo transaccional.
   }
 
   public static async runVersionedBackfill(db: Db): Promise<void> {

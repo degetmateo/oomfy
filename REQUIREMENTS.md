@@ -85,9 +85,9 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 - **RF-02.2 (Revocación Remota):** Visualización de todas las sesiones activas y capacidad para cerrar sesiones remotas individuales o todas simultáneamente.
 
 ### RF-03: Perfiles de Usuario y Configuración
-- **RF-03.1 (Datos de Perfil):** Lectura de perfiles por `username` que incluya: nombre, nombre de usuario, biografía (máx. 500 caracteres), ubicación, enlace web, rol, contador de seguidores, seguidos y publicaciones.
-- **RF-03.2 (Personalización Visual):** Actualización de avatar (icono) y portada (banner) con soporte para recorte y carga en servicio de almacenamiento de imágenes (ImgBB / Cloud Storage).
-- **RF-03.3 (Actualización de Credenciales):** Modificación de nombre de usuario (previa verificación de unicidad) y actualización de contraseña (validando la contraseña actual).
+- **RF-03.1 (Datos de Perfil):** Lectura rápida de perfiles por `username` directamente desde MongoDB (`members`) incluyendo: nombre, nombre de usuario, biografía (máx. 500 caracteres), pronombres, ubicación, enlace web, publicación fijada, badges, rol, estado de visibilidad en línea y contadores de seguidores, seguidos y publicaciones.
+- **RF-03.2 (Personalización Visual):** Actualización de avatar (icono) y portada (banner) con soporte para recorte y carga en servicio de almacenamiento de imágenes (ImgBB), persistiendo URLs y metadatos internos exclusivamente en MongoDB (`members`).
+- **RF-03.3 (Actualización de Credenciales):** Modificación de nombre de usuario (`@`) en PostgreSQL bajo transacción `SERIALIZABLE` (con unicidad estricta case-insensitive) y propagación hacia MongoDB, y actualización de contraseña/correo electrónico en PostgreSQL.
 
 ### RF-04: Publicaciones (Timeline y Microblogging)
 - **RF-04.1 (Creación de Publicaciones):** Creación de posts con contenido de texto (hasta 1024 caracteres para usuarios estándar y sin límite para administradores autenticados), hasta 4 imágenes adjuntas (con limpieza binaria EXIF y advertencias visuales opcionales), encuestas interactivas, GIFs animados (vía API de Klipy) y previsualización automática de medios/enlaces (Spotify, YouTube, TikTok, Twitter/X, Wikipedia, AniList/MyAnimeList y Open Graph).
@@ -151,12 +151,12 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 
 ### RF-15: Registro por Invitación, Cooldowns y Vista Dedicada `/invites`
 - **RF-15.1 (Activación Admin y Códigos):** Parámetros en `system_settings` (`invite_only_signups`, `allow_member_invites`, `member_invite_cooldown_hours` con default `168h` / 1 por semana) administrados desde `/admin` (`Ajustes` e `Invitaciones`).
-- **RF-15.2 (Reclamo Atómico y Trazabilidad):** Validación y consumo atómico en `SignupService` (liberando el código ante fallo transaccional en Postgres), registrando `invited_by_id` / `used_by_id` para auditoría administrativa y consulta personal.
+- **RF-15.2 (Reclamo Atómico y Trazabilidad):** Validación y consumo atómico de `invite_codes` en PostgreSQL dentro de la misma transacción `SERIALIZABLE` que crea el usuario en `members` e inserta `verification_token` en `SignupService` (eliminando condiciones de carrera), registrando `invited_by_id` / `used_by_id` para auditoría administrativa y consulta personal.
 - **RF-15.3 (Vista `/invites` y Cooldowns):** Vista dedicada `/invites` accesible desde navegación de escritorio (`Navbar`) y menú lateral móvil (`MobileSideDrawer`) para generar códigos respetando el cooldown configurado y consultar el historial/conteo de invitados, con soporte de reseteo de cooldown global o individual por administración.
 
 ### RF-16: Sistema de Badges (Insignias) Estilo Discord
 - **RF-16.1 (Catálogo y Badges de Rol y Especiales):** Catálogo centralizado en `@oomfy/shared` con insignias de rol (`Administrador`, `Moderador`, `Miembro` sustituyendo etiquetas de texto plano) e insignias especiales otorgables por administración (`BETA TESTER`, `DE LOS PRIMEROS`).
-- **RF-16.2 (Despliegue, Tooltips Accesibles y Sincronización):** Visualización junto al nombre del autor y en perfiles (`UserBadges` con `popover="hint"`, `interestfor`, `popovertarget` y CSS Anchor Positioning con fallback), edición desde `AdminEditUserModal` y propagación cross-collection hacia publicaciones.
+- **RF-16.2 (Despliegue, Tooltips Accesibles y Sincronización):** Visualización junto al nombre del autor y en perfiles (`UserBadges` con `popover="hint"`, `interestfor`, `popovertarget` y CSS Anchor Positioning con fallback), edición desde `AdminEditUserModal` con persistencia en MongoDB (`members`) y propagación cross-collection hacia publicaciones y notificaciones.
 
 ### RF-17: Encuestas, Guardados, Emotes Personales, Temas, Advertencias y Portabilidad
 - **RF-17.1 (Interacciones y Contenido Avanzado):** Encuestas integradas con conteo único por usuario (`poll_votes`), carpetas privadas de guardados con reordenamiento (`bookmark_folders` / `bookmarks`), hasta 6 emotes personales con autocompletado `:emote:` e importación, advertencias visuales de medios (`spoiler`/`nsfw`) con pestaña `Multimedia` y personalización de tema visual.
@@ -193,21 +193,24 @@ Para aprovechar las fortalezas óptimas de cada motor de almacenamiento, se deli
 +---------------------------------+-----------------------------------+---------------------------------------+
 |   POSTGRESQL (Motor ACID)       |    MONGODB (Motor Documental)     |    UPSTASH REDIS (Caché Efímera)      |
 +---------------------------------+-----------------------------------+---------------------------------------+
-| - Usuarios y Roles/Badges       | - Publicaciones, Hilos y Encuestas| - fy_feed:{userId} (ZSET, 10-15m)     |
-| - Credenciales y Auth           | - Perfiles Públicos y Guardados   | - seen:{userId} (SET, 7d)             |
-| - Sesiones Activas (session)    | - Afinidades, Temas y Rankings    | - trending:global (ZSET, 5m)          |
-| - Tokens Verificación/Reseteo   | - Invitaciones, Bloqs y Reportes  | - trending:topic:{slug} (ZSET, 5m)    |
-| - Cambio de Email e Inviter ID  | - Chats, Mensajes y Notificaciones|                                       |
+| - Identidad Crítica (members):  | - Perfiles Públicos y Decorativos | - fy_feed:{userId} (ZSET, 10-15m)     |
+|   id, username (@ único),       |   (members: name, bio, pronouns,  | - seen:{userId} (SET, 7d)             |
+|   email, password, role, status,|   location, link, badges, icon,   | - trending:global (ZSET, 5m)          |
+|   terms_accepted, invited_by_id |   banner, pinned_pub, online_vis) | - trending:topic:{slug} (ZSET, 5m)    |
+| - Códigos de Invitación         | - Publicaciones, Hilos y Encuestas|                                       |
+|   (invite_codes con FOR UPDATE) | - Guardados, Emotes, Afinidades   |                                       |
+| - Sesiones Activas (session)    | - Bloqueos, Reportes y Temas      |                                       |
+| - Tokens Verificación/Reseteo/  | - Chats, Mensajes y Notificaciones|                                       |
+|   Cambio de Email               | - Config. Global y Docs Legales   |                                       |
 +---------------------------------+-----------------------------------+---------------------------------------+
 ```
 
-1. **PostgreSQL:**
-   - Garantiza consistencia transaccional estricta (ACID) para identidad, autenticación, control de accesos, sesiones y registros de mensajería privada.
-   - Migraciones controladas por código SQL/TypeScript con versionado secuencial.
-2. **MongoDB:**
-   - Diseñado para alta velocidad de lectura y escritura en contenido semiestructurado y denormalizado (tweets, imágenes dinámicas, embeds de terceros, hilos con arrays de IDs de conversación y contadores sociales).
-   - Evita los costos prohibitivos de `JOINs` masivos al recuperar el feed y los hilos de respuestas.
-   - Sincronización desacoplada o atómica en eventos clave (como la creación/verificación de usuario).
+1. **PostgreSQL (Núcleo ACID y Seguridad):**
+   - Garantiza consistencia transaccional estricta (`SERIALIZABLE` y restricciones `UNIQUE` case-insensitive) exclusivamente para la identidad principal (`id`, `username` `@`), credenciales sensibles (`email`, `password` — jamás replicados en MongoDB), control de acceso (`role`, `status`), consentimiento legal (`terms_accepted`), sesiones (`session`), tokens de un solo uso (`verification_token`, `password_reset`, `email_change_token`) y reclamo atómico de códigos de invitación (`invite_codes`).
+   - Migraciones controladas por código SQL/TypeScript con versionado secuencial y scripts reversibles (`up` y `down`).
+2. **MongoDB (Perfiles No Críticos, Contenido Social y Alta Lectura):**
+   - Fuente canónica de todos los datos no críticos, decorativos y de alta frecuencia de lectura/edición: `name`, `bio`, `pronouns`, `location`, `link`, `badges`, `icon`/`banner` (URLs y metadatos internos ocultos en proyecciones públicas), `pinned_publication_id`, `show_online_status`, contadores sociales, publicaciones, hilos, guardados, chats y notificaciones.
+   - Mantiene espejos de lectura rápida (`username`, `role`, `status`, `terms_accepted`, `invited_by_username`) sincronizados desde los eventos ACID de PostgreSQL para evitar consultas relacionales en feeds y perfiles.
 
 ### 5.2. Arquitectura de Software: Aplicación de PEAA, GoF y POSA
 
@@ -1020,6 +1023,11 @@ Para asegurar la robustez de la aplicación y evitar regresiones:
   - Alineación estricta de todos los mappers y repositorios de MongoDB (`PublicationMapper` con recursión en `target_publication` y `Date`, `MongoMemberMapper`, `MongoMemberRepository`, `MongoFollowRepository`, `MongoChatRepository`, `MongoMessageRepository`, `MongoNotificationRepository`, `MongoBookmarkRepository`, `MongoEmoteRepository`, `MongoPollVoteRepository` y `ForYouMigrationService`) con `UuidFieldConverter`: `_id` y toda referencia UUID como BSON `UUID`, claves literales `id` como `string`.
   - Expansión de `UuidMigrationService` a las 18 colecciones con protección ante colisión de `_id`, corrección de sincronización de `username` sobre `reports`/`emotes`/`invite_codes` en `ChatAndAuxSyncRepository` y cobertura de regresión en `apps/api/tests/mongo-uuid-persistence-idempotency.test.ts`.
   - Verificación integral: `pnpm build` en verde, `4/4` archivos (`19/19` tests) en `@oomfy/shared` y `70/70` archivos (`239/239` tests) en `@oomfy/api` pasando al 100%.
+- **Hito 76: Separación Estricta PostgreSQL (ACID Crítico) vs. MongoDB (Perfiles No Críticos y Alta Lectura) (Completado):**
+  - *Adelgazamiento de PostgreSQL y Blindaje `SERIALIZABLE`:* `members` conserva únicamente `id`, `username` (`@` con índice único case-insensitive `uq_members_username_lower`), `email` (`uq_members_email_lower`, jamás replicado en MongoDB), `password`, `role`, `status`, `terms_accepted`, `terms_accepted_at`, `invited_by_id`, `invite_code_used`, `created_at` y `updated_at`. Se incorpora `PostgresPool.withTransaction(..., 'SERIALIZABLE')` para `SettingsService.updateUsername`, `EmailChangeService.confirmEmailChange`, `SignupService` y `AdminUserUpdateService`.
+  - *Migración de `invite_codes` a PostgreSQL (`PostgresInviteCodeRepository`):* Tabla ACID con `FOR UPDATE` y FK a `members`, unificando reclamo de código, creación de usuario y token de verificación en una única transacción `SERIALIZABLE`.
+  - *MongoDB como Fuente Canónica de Perfiles Decorativos y Medios (`MongoMemberRepository`, `MongoMemberMediaRepository`, `ProfileService`, `ProfileMediaService`, `AdminUserService`):* `name`, `bio`, `pronouns`, `location`, `link`, `badges`, `icon`/`banner` (incluyendo `delete_url`/`imgbb_id` ocultos en salidas públicas), `pinned_publication_id` y `show_online_status` pasan a residir exclusivamente en MongoDB (`0` consultas a PostgreSQL al editar o leer perfiles/medios/badges o al abrir chats y resolver autores).
+  - *Migración Segura Expand → Backfill → Contract (`009`, `010`, `down/`, `DataSplitMigrationService`, `PgToMongoMemberMigrator`, `PgToMongoChatMigrator`, `MongoToPgInviteMigrator`):* Backfill cross-database idempotente de perfiles, medios y chats/mensajes heredados antes de eliminar columnas decorativas (`name`, `bio`, `pronouns`, `location`, `link`, `badges`), tablas `icon`/`banner`, tablas legadas (`chat`, `participant`, `message`) y vista `oomfy`, con scripts reversibles en `migrations/down/`.
 
 
 

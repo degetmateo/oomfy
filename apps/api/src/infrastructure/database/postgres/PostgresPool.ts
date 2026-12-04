@@ -1,5 +1,11 @@
-import { Pool, PoolConfig } from 'pg';
+import { Pool, PoolConfig, QueryResult, QueryResultRow } from 'pg';
 import { Environment } from '../../../config/Environment.js';
+
+export type PgIsolationLevel = 'READ COMMITTED' | 'SERIALIZABLE';
+
+export interface PgExecutor {
+  query<R extends QueryResultRow = any>(text: string, params?: any[]): Promise<QueryResult<R>>;
+}
 
 function resolveCaCert(raw?: string): string | undefined {
   const clean = raw?.trim();
@@ -40,6 +46,29 @@ export class PostgresPool {
       });
     }
     return this.instance;
+  }
+
+  public static async withTransaction<T>(
+    fn: (client: PgExecutor) => Promise<T>,
+    isolation: PgIsolationLevel = 'READ COMMITTED'
+  ): Promise<T> {
+    const pool = this.getInstance();
+    if (typeof (pool as any).connect !== 'function') {
+      return fn(pool);
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query(`BEGIN ISOLATION LEVEL ${isolation}`);
+      const result = await fn(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   public static async close(): Promise<void> {

@@ -7,7 +7,6 @@ import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/
 import { MongoPublicationRepository } from '../src/infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { MongoBlockRepository } from '../src/infrastructure/repositories/mongo/MongoBlockRepository.js';
 import { PostgresPool } from '../src/infrastructure/database/postgres/PostgresPool.js';
-import { PostgresUserRepository } from '../src/infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { NotificationDispatcher } from '../src/services/notifications/NotificationDispatcher.js';
 import { NotificationService } from '../src/services/notifications/NotificationService.js';
 import { NotificationIconHelper } from '../src/services/notifications/NotificationIconHelper.js';
@@ -176,17 +175,19 @@ describe('API Updates: Grouped Notifications, Wikipedia Embeds & Profile Pronoun
     const queryMock = vi.fn().mockResolvedValue({ rows: [] });
     vi.spyOn(PostgresPool, 'getInstance').mockReturnValue({ query: queryMock } as any);
     vi.spyOn(SystemSettingsService, 'getSettings').mockResolvedValue({ disable_profile_editing: false } as any);
-    vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue({
-      id: 'u-pron', username: 'puser', name: 'P User', email: 'p@oomfy.online', role: 'member',
-      status: 'active', bio: null, pronouns: null, location: null, link: null, created_at: new Date().toISOString(),
-    });
     const createOrUpdateSpy = vi.spyOn(MongoMemberRepository, 'createOrUpdate').mockResolvedValue();
     vi.spyOn(UserSyncService, 'enqueueProfileSync').mockImplementation(() => {});
-    vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue({
-      id: 'u-pron', username: 'puser', name: 'P User', role: 'member', bio: null, pronouns: 'they/them',
-      location: null, link: null, icon_url: null, banner_url: null, created_at: new Date().toISOString(),
-      follower_count: 0, followed_count: 0, publication_count: 0,
-    });
+    vi.spyOn(MongoMemberRepository, 'findById')
+      .mockResolvedValueOnce({
+        id: 'u-pron', username: 'puser', name: 'P User', role: 'member', bio: null, pronouns: null,
+        location: null, link: null, icon_url: null, banner_url: null, created_at: new Date().toISOString(),
+        follower_count: 0, followed_count: 0, publication_count: 0,
+      })
+      .mockResolvedValueOnce({
+        id: 'u-pron', username: 'puser', name: 'P User', role: 'member', bio: null, pronouns: 'they/them',
+        location: null, link: null, icon_url: null, banner_url: null, created_at: new Date().toISOString(),
+        follower_count: 0, followed_count: 0, publication_count: 0,
+      });
 
     const updated = await ProfileService.updateProfile('u-pron', {
       pronouns: '  they/them  ',
@@ -194,10 +195,7 @@ describe('API Updates: Grouped Notifications, Wikipedia Embeds & Profile Pronoun
       banner_action: 'none',
     });
 
-    expect(queryMock).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE members SET pronouns = $1'),
-      ['they/them', 'u-pron']
-    );
+    expect(queryMock).not.toHaveBeenCalled();
     expect(createOrUpdateSpy).toHaveBeenCalledWith(expect.objectContaining({ pronouns: 'they/them' }));
     expect(updated.pronouns).toBe('they/them');
 

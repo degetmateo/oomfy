@@ -4,7 +4,9 @@ import { AdminUserQuerySchema, AdminUserUpdateSchema } from '@oomfy/shared';
 import { Server } from '../src/Server.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { MongoDatabase } from '../src/infrastructure/database/mongo/MongoDatabase.js';
+import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { PostgresPool } from '../src/infrastructure/database/postgres/PostgresPool.js';
+import { UserSyncService } from '../src/services/users/UserSyncService.js';
 
 describe('Admin Panel User Email Privacy', () => {
   const server = new Server(5008);
@@ -19,7 +21,10 @@ describe('Admin Panel User Email Privacy', () => {
     });
   });
 
-  afterAll(() => vi.restoreAllMocks());
+  afterAll(async () => {
+    vi.restoreAllMocks();
+    await MongoDatabase.close();
+  });
 
   it('strips email from AdminUserQuerySchema while allowing optional replacement in AdminUserUpdateSchema', () => {
     const queryParsed = AdminUserQuerySchema.parse({ query: 'mateo', email: 'secret@oomfy.online' } as any);
@@ -29,21 +34,27 @@ describe('Admin Panel User Email Privacy', () => {
   });
 
   it('never exposes email in GET /admin/users or PUT /admin/users/:id responses while allowing email replacement', async () => {
+    vi.spyOn(MongoMemberRepository, 'findIdsByName').mockResolvedValue([]);
+    vi.spyOn(MongoMemberRepository, 'findRawByIds').mockResolvedValue([{ id: targetId, username: 'target', name: 'Target', badges: [] } as any]);
+    vi.spyOn(MongoMemberRepository, 'findRawById').mockResolvedValue({ id: targetId, username: 'target', name: 'Target', badges: [] } as any);
+    vi.spyOn(UserSyncService, 'enqueueProfileSync').mockImplementation(() => {});
+
     vi.spyOn(PostgresPool, 'getInstance').mockReturnValue({
       query: vi.fn().mockImplementation(async (sql: string, params?: any[]) => {
         if (sql.includes('FROM session')) return { rows: [{ id: params?.[0], status: 'active', role: 'admin' }] };
+        if (sql.includes('FROM invite_codes')) return { rows: [] };
         if (sql.includes('FROM members WHERE id = $1')) {
           expect(sql).not.toContain('email');
-          return { rowCount: 1, rows: [{ id: targetId, username: 'target', name: 'Target', role: 'member', status: 'active' }] };
+          return { rowCount: 1, rows: [{ id: targetId, username: 'target', role: 'member', status: 'active' }] };
         }
         if (sql.includes('LOWER(email)')) return { rowCount: 0, rows: [] };
         if (sql.includes('FROM members')) {
           expect(sql).not.toContain('email');
-          return { rows: [{ id: targetId, username: 'target', name: 'Target', role: 'member', status: 'active', created_at: '2026-01-01T00:00:00Z' }] };
+          return { rows: [{ id: targetId, username: 'target', role: 'member', status: 'active', created_at: '2026-01-01T00:00:00Z' }] };
         }
         if (sql.startsWith('UPDATE members')) {
-          expect(sql).not.toContain('RETURNING id, username, name, email');
-          return { rowCount: 1, rows: [{ id: targetId, username: 'target', name: 'Updated Name', role: 'member', status: 'active' }] };
+          expect(sql).not.toContain('RETURNING id, username, role, status, email');
+          return { rowCount: 1, rows: [{ id: targetId, username: 'target', role: 'member', status: 'active' }] };
         }
         return { rows: [] };
       }),
@@ -56,5 +67,6 @@ describe('Admin Panel User Email Privacy', () => {
     const putRes = await request(server.app).put(`/admin/users/${targetId}`).set('Authorization', `Bearer ${adminToken}`).send({ name: 'Updated Name', email: 'evil@test.com' });
     expect(putRes.status).toBe(200);
     expect(putRes.body.user).not.toHaveProperty('email');
+    expect(putRes.body.user.name).toBe('Updated Name');
   });
 });

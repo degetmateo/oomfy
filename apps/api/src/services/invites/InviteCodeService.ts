@@ -5,7 +5,7 @@ import {
   MemberInviteSummary, PublicSignupConfig, Role,
 } from '@oomfy/shared';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, TooManyRequestsError } from '../../errors/AppError.js';
-import { MongoInviteCodeRepository } from '../../infrastructure/repositories/mongo/MongoInviteCodeRepository.js';
+import { PostgresInviteCodeRepository } from '../../infrastructure/repositories/postgres/PostgresInviteCodeRepository.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoSystemSettingsRepository } from '../../infrastructure/repositories/mongo/MongoSystemSettingsRepository.js';
 import { SystemSettingsService } from '../admin/SystemSettingsService.js';
@@ -48,12 +48,12 @@ export class InviteCodeService {
   }
 
   public static async getMemberSummary(userId: string, role: Role): Promise<MemberInviteSummary> {
-    const [settings, codes, memberDoc] = await Promise.all([
+    const [settings, codes, memberDoc, latestMemberCode] = await Promise.all([
       SystemSettingsService.getSettings(),
-      MongoInviteCodeRepository.listByCreator(userId, 50),
+      PostgresInviteCodeRepository.listByCreator(userId, 50),
       MongoMemberRepository.getRawInviteMeta(userId),
+      PostgresInviteCodeRepository.findLatestMemberInviteSince(userId, null),
     ]);
-    const latestMemberCode = await MongoInviteCodeRepository.findLatestMemberInviteSince(userId, null);
     const isAdmin = role === 'admin';
     const cooldown = isAdmin
       ? { canGenerate: true, nextAvailableAt: null }
@@ -86,7 +86,7 @@ export class InviteCodeService {
         throw new TooManyRequestsError(`Debes esperar antes de generar otra invitación (disponible: ${when}).`);
       }
     }
-    const [created] = await MongoInviteCodeRepository.createMany([{
+    const [created] = await PostgresInviteCodeRepository.createMany([{
       id: uuidv7(), code: this.generateRandomCode(), created_by_id: user.id,
       created_by_username: user.username, created_by_role: user.role, is_admin_created: user.role === 'admin', created_at: new Date(),
     }]);
@@ -102,20 +102,20 @@ export class InviteCodeService {
           created_by_username: admin.username, created_by_role: admin.role, is_admin_created: true, created_at: now,
         }));
     try {
-      return await MongoInviteCodeRepository.createMany(docs);
+      return await PostgresInviteCodeRepository.createMany(docs);
     } catch (err: any) {
-      if (err?.code === 11000) throw new ConflictError('Ese código de invitación ya existe.');
+      if (err?.code === '23505' || err?.code === 11000) throw new ConflictError('Ese código de invitación ya existe.');
       throw err;
     }
   }
 
-  public static listAdmin = (q: AdminInviteQueryInput) => MongoInviteCodeRepository.listAdmin(q);
+  public static listAdmin = (q: AdminInviteQueryInput) => PostgresInviteCodeRepository.listAdmin(q);
 
   public static async revokeByAdmin(id: string): Promise<void> {
-    const existing = await MongoInviteCodeRepository.findById(id);
+    const existing = await PostgresInviteCodeRepository.findById(id);
     if (!existing) throw new NotFoundError('Código de invitación no encontrado.');
     if (existing.status === 'used') throw new BadRequestError('No se puede revocar un código que ya fue utilizado.');
-    await MongoInviteCodeRepository.revokeById(id);
+    await PostgresInviteCodeRepository.revokeById(id);
   }
 
   public static async resetCooldown(userId?: string | null): Promise<{ message: string }> {

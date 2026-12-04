@@ -27,17 +27,23 @@ export class SettingsService {
       throw new BadRequestError('El nombre de usuario debe tener entre 3 y 20 caracteres (solo letras del alfabeto inglés, números y guiones bajos).');
     }
 
-    const pool = PostgresPool.getInstance();
-    const existing = await pool.query(
-      'SELECT id FROM members WHERE LOWER(username) = LOWER($1) AND id <> $2',
-      [cleanUsername, userId]
-    );
-
-    if (existing.rows.length > 0) {
-      throw new BadRequestError('Ese nombre de usuario ya está en uso por otra cuenta.');
+    try {
+      await PostgresPool.withTransaction(async (client) => {
+        const existing = await client.query(
+          'SELECT id FROM members WHERE LOWER(username) = LOWER($1) AND id <> $2',
+          [cleanUsername, userId]
+        );
+        if (existing.rows.length > 0) {
+          throw new BadRequestError('Ese nombre de usuario ya está en uso por otra cuenta.');
+        }
+        await client.query('UPDATE members SET username = $1, updated_at = NOW() WHERE id = $2', [cleanUsername, userId]);
+      }, 'SERIALIZABLE');
+    } catch (err: any) {
+      if (err?.code === '23505' || err?.code === '40001') {
+        throw new BadRequestError('Ese nombre de usuario ya está en uso por otra cuenta.');
+      }
+      throw err;
     }
-
-    await pool.query('UPDATE members SET username = $1, updated_at = NOW() WHERE id = $2', [cleanUsername, userId]);
 
     const db = MongoDatabase.getDb();
     await db.collection('members').updateOne(

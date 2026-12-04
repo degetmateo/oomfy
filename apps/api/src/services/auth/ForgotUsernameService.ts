@@ -1,4 +1,5 @@
 import { PostgresUserRepository } from '../../infrastructure/repositories/postgres/PostgresUserRepository.js';
+import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { ResendMailerAdapter } from '../../infrastructure/adapters/ResendMailerAdapter.js';
 import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
 import { Environment } from '../../config/Environment.js';
@@ -10,8 +11,9 @@ export class ForgotUsernameService {
     const user = await PostgresUserRepository.findByUsernameOrEmail(cleanEmail);
 
     if (user && user.email.toLowerCase() === cleanEmail && user.status === 'active') {
+      const mongoProfile = await MongoMemberRepository.findRawById(user.id).catch(() => null);
       const signinUrl = `${Environment.FRONTEND_URL}/signin`;
-      const safeName = escapeHtml(user.name);
+      const safeName = escapeHtml(mongoProfile?.name || user.username);
       const safeUsername = escapeHtml(user.username);
       BackgroundTaskDispatcher.dispatch(`forgot-user-${user.id}`, async () => {
         await ResendMailerAdapter.send({

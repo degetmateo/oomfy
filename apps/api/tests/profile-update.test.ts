@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PostgresUserRepository } from '../src/infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoDatabase } from '../src/infrastructure/database/mongo/MongoDatabase.js';
 import { PostgresPool } from '../src/infrastructure/database/postgres/PostgresPool.js';
@@ -12,35 +11,35 @@ describe('ProfileService updateProfile media preservation', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    queryMock.mockClear();
     vi.spyOn(PostgresPool, 'getInstance').mockReturnValue({ query: queryMock } as any);
     vi.spyOn(SystemSettingsService, 'getSettings').mockResolvedValue({
       disable_profile_editing: false,
     } as any);
   });
 
-  it('does NOT clear avatar and banner when icon_action and banner_action are none', async () => {
+  it('does NOT query PostgreSQL and preserves avatar and banner when icon_action and banner_action are none', async () => {
     const existingUser = {
       id: 'user-uuid-123',
       username: 'testuser',
       name: 'Test User',
-      email: 'test@oomfy.online',
       role: 'member' as const,
-      status: 'active' as const,
       created_at: new Date().toISOString(),
       bio: 'Existing bio',
       location: 'Valdivia',
       link: 'https://oomfy.online',
       icon_url: 'https://img.com/avatar123.jpg',
       banner_url: 'https://img.com/banner123.jpg',
+      follower_count: 0,
+      followed_count: 0,
+      publication_count: 0,
     };
 
-    vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue(existingUser);
     const createOrUpdateSpy = vi.spyOn(MongoMemberRepository, 'createOrUpdate').mockResolvedValue();
     vi.spyOn(UserSyncService, 'enqueueProfileSync').mockImplementation(() => {});
-    vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue({
-      ...existingUser,
-      name: 'New Name Only',
-    });
+    vi.spyOn(MongoMemberRepository, 'findById')
+      .mockResolvedValueOnce(existingUser)
+      .mockResolvedValueOnce({ ...existingUser, name: 'New Name Only' });
 
     const result = await ProfileService.updateProfile('user-uuid-123', {
       name: 'New Name Only',
@@ -54,10 +53,7 @@ describe('ProfileService updateProfile media preservation', () => {
     expect('icon_url' in calledArg).toBe(false);
     expect('banner_url' in calledArg).toBe(false);
 
-    const calls = queryMock.mock.calls;
-    const touchedMediaTable = calls.some((c) => c[0].includes('UPDATE icon') || c[0].includes('UPDATE banner'));
-    expect(touchedMediaTable).toBe(false);
-
+    expect(queryMock).not.toHaveBeenCalled();
     expect(result.icon_url).toBe('https://img.com/avatar123.jpg');
     expect(result.banner_url).toBe('https://img.com/banner123.jpg');
   });
@@ -83,32 +79,33 @@ describe('ProfileService updateProfile media preservation', () => {
     const intersectingKeys = setKeys.filter((k) => onInsertKeys.includes(k));
     expect(intersectingKeys).toEqual([]);
     expect(updateDoc.$set.name).toBe('My New Name');
+    expect(updateDoc.$set['icon.url']).toBe('https://imgbb.com/photo.jpg');
     expect(updateDoc.$setOnInsert.name).toBeUndefined();
   });
 
-  it('normalizes bare-domain profile links to https:// and rejects unsafe schemes', async () => {
+  it('normalizes bare-domain profile links to https:// in MongoDB without touching PostgreSQL and rejects unsafe schemes', async () => {
     const existingUser = {
       id: 'user-uuid-link',
       username: 'linkuser',
       name: 'Link User',
-      email: 'link@oomfy.online',
       role: 'member' as const,
-      status: 'active' as const,
       created_at: new Date().toISOString(),
       bio: null,
       location: null,
       link: null,
       icon_url: null,
       banner_url: null,
+      follower_count: 0,
+      followed_count: 0,
+      publication_count: 0,
     };
 
-    vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue(existingUser);
     const createOrUpdateSpy = vi.spyOn(MongoMemberRepository, 'createOrUpdate').mockResolvedValue();
     vi.spyOn(UserSyncService, 'enqueueProfileSync').mockImplementation(() => {});
-    vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue({
-      ...existingUser,
-      link: 'https://miweb.com',
-    });
+    vi.spyOn(MongoMemberRepository, 'findById')
+      .mockResolvedValueOnce(existingUser)
+      .mockResolvedValueOnce({ ...existingUser, link: 'https://miweb.com' })
+      .mockResolvedValueOnce(existingUser);
 
     const updated = await ProfileService.updateProfile('user-uuid-link', {
       link: 'miweb.com',
@@ -117,10 +114,7 @@ describe('ProfileService updateProfile media preservation', () => {
     });
 
     expect(createOrUpdateSpy.mock.calls[0][0].link).toBe('https://miweb.com');
-    expect(queryMock).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE members SET link = $1'),
-      ['https://miweb.com', 'user-uuid-link']
-    );
+    expect(queryMock).not.toHaveBeenCalled();
     expect(updated.link).toBe('https://miweb.com');
 
     await expect(

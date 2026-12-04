@@ -8,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export class PostgresMigrationRunner {
-  public static async run(): Promise<void> {
+  public static async run(options?: { maxFile?: string }): Promise<void> {
     const pool = PostgresPool.getInstance();
     const client: PoolClient = await pool.connect();
 
@@ -28,7 +28,10 @@ export class PostgresMigrationRunner {
         return;
       }
 
-      const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+      const files = fs
+        .readdirSync(migrationsDir)
+        .filter((f) => f.endsWith('.sql') && (!options?.maxFile || f <= options.maxFile))
+        .sort();
       for (const file of files) {
         const { rows } = await client.query('SELECT 1 FROM migrations WHERE name = $1', [file]);
         if (rows.length === 0) {

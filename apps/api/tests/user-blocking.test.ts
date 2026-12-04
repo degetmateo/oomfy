@@ -7,7 +7,6 @@ import { MongoIdHelper } from '../src/infrastructure/repositories/mongo/MongoIdH
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoFollowRepository } from '../src/infrastructure/repositories/mongo/MongoFollowRepository.js';
 import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
-import { PostgresUserRepository } from '../src/infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { AuthSessionValidator } from '../src/services/auth/AuthSessionValidator.js';
 import { ChatService } from '../src/services/chat/ChatService.js';
@@ -66,7 +65,6 @@ describe('User Blocking Enforcement & Endpoints', () => {
     expect((await request(server.app).post('/publications').set('Authorization', `Bearer ${blockedToken}`).field('target_id', blockerPubId).field('type', 'reply').field('content', 'blocked reply')).status).toBe(403);
     expect((await request(server.app).post('/publications').set('Authorization', `Bearer ${blockedToken}`).field('target_id', blockerPubId).field('type', 'quote').field('content', 'blocked quote')).status).toBe(403);
 
-    vi.spyOn(PostgresUserRepository, 'findByUsername').mockResolvedValue({ id: blocker.id, username: blocker.username, name: 'Block Owner', role: 'member', status: 'active' });
     await expect(ChatService.getOrCreatePrivateChat({ id: blocked.id, username: blocked.username, name: 'Blocked User' }, blocker.username)).rejects.toThrow('mensajes');
     await expect(MessageService.sendMessage(chatId, { id: blocked.id, username: blocked.username, name: 'Blocked User' }, 'hola')).rejects.toThrow('mensajes');
 

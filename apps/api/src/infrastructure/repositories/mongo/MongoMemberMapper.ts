@@ -1,5 +1,11 @@
-import { PublicUser } from '@oomfy/shared';
+import { PublicUser, UserStatus } from '@oomfy/shared';
 import { MongoIdHelper } from './MongoIdHelper.js';
+
+export type MemberUpsertInput = Partial<PublicUser> & {
+  id: string;
+  username: string;
+  status?: UserStatus;
+};
 
 export class MongoMemberMapper {
   public static toDomain(doc: any): PublicUser {
@@ -29,12 +35,12 @@ export class MongoMemberMapper {
     };
   }
 
-  public static buildUpsertOps(user: Partial<PublicUser> & { id: string; username: string }) {
+  public static buildUpsertOps(user: MemberUpsertInput) {
     const setFields: Record<string, any> = {
       id: String(user.id),
       username: user.username,
     };
-    for (const key of ['name', 'role', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'badges', 'invited_by_username', 'show_online_status'] as const) {
+    for (const key of ['name', 'role', 'status', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'badges', 'invited_by_username', 'show_online_status'] as const) {
       if (user[key] !== undefined) setFields[key] = user[key];
     }
     if (user.pinned_publication_id !== undefined) {
@@ -42,11 +48,13 @@ export class MongoMemberMapper {
     }
     if (user.icon_url !== undefined) {
       setFields.icon_url = user.icon_url;
-      setFields.icon = user.icon_url ? { url: user.icon_url } : null;
+      if (user.icon_url) setFields['icon.url'] = user.icon_url;
+      else setFields.icon = null;
     }
     if (user.banner_url !== undefined) {
       setFields.banner_url = user.banner_url;
-      setFields.banner = user.banner_url ? { url: user.banner_url } : null;
+      if (user.banner_url) setFields['banner.url'] = user.banner_url;
+      else setFields.banner = null;
     }
 
     const onInsertFields: Record<string, any> = {
@@ -57,6 +65,7 @@ export class MongoMemberMapper {
     };
     if (setFields.name === undefined) onInsertFields.name = user.name || user.username;
     if (setFields.role === undefined) onInsertFields.role = user.role || 'member';
+    if (setFields.status === undefined) onInsertFields.status = 'active';
     if (setFields.created_at === undefined) onInsertFields.created_at = new Date().toISOString();
     if (setFields.terms_accepted === undefined) onInsertFields.terms_accepted = false;
     if (setFields.badges === undefined) onInsertFields.badges = [];

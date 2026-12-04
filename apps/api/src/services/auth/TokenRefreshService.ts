@@ -1,6 +1,7 @@
 import { TokenService } from '../../infrastructure/adapters/TokenService.js';
 import { PostgresUserRepository } from '../../infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { PostgresSessionRepository } from '../../infrastructure/repositories/postgres/PostgresSessionRepository.js';
+import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { UnauthorizedError } from '../../errors/AppError.js';
 import { AuthSessionValidator } from './AuthSessionValidator.js';
 import { SocketGateway } from '../../socket/SocketGateway.js';
@@ -49,10 +50,11 @@ export class TokenRefreshService {
       throw new UnauthorizedError('Sesión expirada o usuario no válido.');
     }
 
+    const mongoProfile = await MongoMemberRepository.findRawById(user.id).catch(() => null);
     const tokenPayload = {
       id: user.id,
       username: user.username,
-      name: user.name,
+      name: mongoProfile?.name || payload.name || user.username,
       email: user.email,
       role: user.role,
       sessionId: session.id,

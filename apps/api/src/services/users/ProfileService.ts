@@ -1,6 +1,5 @@
-import { LIMITS, UpdateProfileInput, PublicUser, normalizeProfileLink } from '@oomfy/shared';
+import { LIMITS, UpdateProfileInput, PublicUser, Role, normalizeProfileLink } from '@oomfy/shared';
 import { PostgresPool } from '../../infrastructure/database/postgres/PostgresPool.js';
-import { PostgresUserRepository } from '../../infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoFollowRepository } from '../../infrastructure/repositories/mongo/MongoFollowRepository.js';
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
@@ -42,13 +41,15 @@ export class ProfileService {
   public static async updateProfile(
     userId: string,
     input: UpdateProfileInput,
-    files: { icon?: Express.Multer.File; banner?: Express.Multer.File } = {}
+    files: { icon?: Express.Multer.File; banner?: Express.Multer.File } = {},
+    actorRole?: Role
   ): Promise<PublicUser> {
-    const existingUser = await PostgresUserRepository.findById(userId);
-    if (!existingUser) throw new NotFoundError('Usuario no encontrado.');
+    const existingMember = await MongoMemberRepository.findById(userId);
+    if (!existingMember) throw new NotFoundError('Usuario no encontrado.');
 
     const settings = await SystemSettingsService.getSettings();
-    if (settings.disable_profile_editing && existingUser.role !== 'admin') {
+    const effectiveRole = actorRole || existingMember.role;
+    if (settings.disable_profile_editing && effectiveRole !== 'admin') {
       throw new ForbiddenError('La edición de perfiles está desactivada temporalmente por mantenimiento.');
     }
 
@@ -59,12 +60,8 @@ export class ProfileService {
         normalizedLink = null;
       } else {
         const parsedLink = normalizeProfileLink(trimmedLink);
-        if (!parsedLink) {
-          throw new BadRequestError('Ingresa un enlace válido (ej. ejemplo.com o https://ejemplo.com).');
-        }
-        if (parsedLink.length > LIMITS.LINK_MAX) {
-          throw new BadRequestError(`Máximo ${LIMITS.LINK_MAX} caracteres.`);
-        }
+        if (!parsedLink) throw new BadRequestError('Ingresa un enlace válido (ej. ejemplo.com o https://ejemplo.com).');
+        if (parsedLink.length > LIMITS.LINK_MAX) throw new BadRequestError(`Máximo ${LIMITS.LINK_MAX} caracteres.`);
         normalizedLink = parsedLink;
       }
     }
@@ -74,26 +71,11 @@ export class ProfileService {
       ProfileMediaService.applyMediaUpdate('banner', userId, input.banner_action, files.banner),
     ]);
 
-    const normalizedPronouns =
-      input.pronouns !== undefined
-        ? (typeof input.pronouns === 'string' ? (input.pronouns.trim() || null) : null)
-        : undefined;
+    const normalizedPronouns = input.pronouns !== undefined
+      ? (typeof input.pronouns === 'string' ? (input.pronouns.trim() || null) : null)
+      : undefined;
 
-    const pool = PostgresPool.getInstance();
-    const fields: string[] = [];
-    const values: any[] = [];
-    let idx = 1;
-    if (input.name !== undefined) { fields.push(`name = $${idx++}`); values.push(input.name); }
-    if (input.bio !== undefined) { fields.push(`bio = $${idx++}`); values.push(input.bio); }
-    if (normalizedPronouns !== undefined) { fields.push(`pronouns = $${idx++}`); values.push(normalizedPronouns); }
-    if (input.location !== undefined) { fields.push(`location = $${idx++}`); values.push(input.location); }
-    if (normalizedLink !== undefined) { fields.push(`link = $${idx++}`); values.push(normalizedLink); }
-    if (fields.length > 0) {
-      values.push(userId);
-      await pool.query(`UPDATE members SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${idx}`, values);
-    }
-
-    const mongoUpdates: Partial<PublicUser> & { id: string; username: string } = { id: userId, username: existingUser.username };
+    const mongoUpdates: Partial<PublicUser> & { id: string; username: string } = { id: userId, username: existingMember.username };
     if (input.name !== undefined) mongoUpdates.name = input.name;
     if (input.bio !== undefined) mongoUpdates.bio = input.bio;
     if (normalizedPronouns !== undefined) mongoUpdates.pronouns = normalizedPronouns;
@@ -103,8 +85,8 @@ export class ProfileService {
     if (bannerUrl !== undefined) mongoUpdates.banner_url = bannerUrl;
 
     await MongoMemberRepository.createOrUpdate(mongoUpdates);
-    if (iconUrl !== undefined || bannerUrl !== undefined) ProfileMediaService.invalidateCache(existingUser.username);
-    UserSyncService.enqueueProfileSync(userId, existingUser.username, { name: input.name, icon_url: iconUrl, banner_url: bannerUrl });
+    if (iconUrl !== undefined || bannerUrl !== undefined) ProfileMediaService.invalidateCache(existingMember.username);
+    UserSyncService.enqueueProfileSync(userId, existingMember.username, { name: input.name, icon_url: iconUrl, banner_url: bannerUrl });
     await BackgroundTaskDispatcher.waitForIdle();
 
     const updated = (await MongoMemberRepository.findById(userId))!;

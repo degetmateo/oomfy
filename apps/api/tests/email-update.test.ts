@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { EmailChangeService } from '../src/services/users/EmailChangeService.js';
 import { PostgresPool } from '../src/infrastructure/database/postgres/PostgresPool.js';
+import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { PasswordHasher } from '../src/infrastructure/adapters/PasswordHasher.js';
 import { ResendMailerAdapter } from '../src/infrastructure/adapters/ResendMailerAdapter.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
@@ -27,8 +28,8 @@ describe('EmailChangeService (Pre-checks, Verification Token & Post-checks)', ()
   it('stores hashed token, sends verification email, and commits email upon valid confirmation', async () => {
     let insertedHash = '';
     const queryMock = vi.fn().mockImplementation(async (sql: string, params?: any[]) => {
-      if (sql.includes('SELECT id, username, name, email, password')) {
-        return { rows: [{ id: 'u1', username: 'alice', name: 'Alice', email: 'old@oomfy.online', password: 'hash' }] };
+      if (sql.includes('SELECT id, username, email, password')) {
+        return { rows: [{ id: 'u1', username: 'alice', email: 'old@oomfy.online', password: 'hash' }] };
       }
       if (sql.includes('SELECT 1 FROM members WHERE LOWER(email)')) return { rowCount: 0, rows: [] };
       if (sql.startsWith('INSERT INTO email_change_token')) { insertedHash = params?.[3]; return { rowCount: 1 }; }
@@ -41,6 +42,7 @@ describe('EmailChangeService (Pre-checks, Verification Token & Post-checks)', ()
       return { rowCount: 0, rows: [] };
     });
     vi.spyOn(PostgresPool, 'getInstance').mockReturnValue({ query: queryMock } as any);
+    vi.spyOn(MongoMemberRepository, 'findRawById').mockResolvedValue({ id: 'u1', username: 'alice', name: 'Alice' } as any);
     vi.spyOn(PasswordHasher, 'compare').mockResolvedValue(true);
     const mailSpy = vi.spyOn(ResendMailerAdapter, 'send').mockResolvedValue();
 

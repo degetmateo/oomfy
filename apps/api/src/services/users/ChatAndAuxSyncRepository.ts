@@ -88,14 +88,6 @@ export class ChatAndAuxSyncRepository {
         { $or: [{ creator_id: { $in: variants } }, { creator_username: oldUsername }] },
         { $set: { creator_username: newUsername } }
       ),
-      db.collection('invite_codes').updateMany(
-        { $or: [{ created_by_id: { $in: variants } }, { created_by_username: oldUsername }] },
-        { $set: { created_by_username: newUsername } }
-      ),
-      db.collection('invite_codes').updateMany(
-        { $or: [{ used_by_id: { $in: variants } }, { used_by_username: oldUsername }] },
-        { $set: { used_by_username: newUsername } }
-      ),
       db.collection('push_subscriptions').updateMany(
         { $or: [{ user_id: { $in: variants } }, { username: oldUsername }] },
         { $set: { username: newUsername } }

@@ -2,7 +2,7 @@ import { PublicUser } from '@oomfy/shared';
 import { MongoDatabase } from '../../database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from './MongoIdHelper.js';
 import { MongoFollowRepository } from './MongoFollowRepository.js';
-import { MongoMemberMapper } from './MongoMemberMapper.js';
+import { MemberUpsertInput, MongoMemberMapper } from './MongoMemberMapper.js';
 
 const ACTIVE_MEMBER_FILTER = { status: { $nin: ['suspended', 'pending'] } };
 
@@ -11,7 +11,7 @@ export class MongoMemberRepository {
     return MongoDatabase.getDb().collection<any>('members');
   }
 
-  public static async createOrUpdate(user: Partial<PublicUser> & { id: string; username: string }): Promise<void> {
+  public static async createOrUpdate(user: MemberUpsertInput): Promise<void> {
     await this.getCollection().updateOne(MongoIdHelper.idFilter(user.id), MongoMemberMapper.buildUpsertOps(user), { upsert: true });
   }
 
@@ -55,11 +55,26 @@ export class MongoMemberRepository {
     return doc ? MongoMemberMapper.toDomain(doc) : null;
   }
 
+  public static async findRawById(id: string): Promise<PublicUser | null> {
+    const doc = await this.getCollection().findOne(MongoIdHelper.idFilter(id));
+    return doc ? MongoMemberMapper.toDomain(doc) : null;
+  }
+
   public static async findManyByIds(ids: string[]): Promise<PublicUser[]> {
     if (ids.length === 0) return [];
     const allFilters = ids.flatMap((id) => MongoIdHelper.idFilter(id).$or);
     const docs = await this.getCollection().find({ $or: allFilters }).toArray();
     return docs.map(MongoMemberMapper.toDomain);
+  }
+
+  public static async findRawByIds(ids: string[]): Promise<PublicUser[]> {
+    return this.findManyByIds(ids);
+  }
+
+  public static async findIdsByName(term: string, limit = 200): Promise<string[]> {
+    const regex = new RegExp(MongoIdHelper.escapeRegex(term), 'i');
+    const docs = await this.getCollection().find({ name: regex }, { projection: { _id: 1, id: 1 } }).limit(limit).toArray();
+    return docs.map((d) => (d._id ? d._id.toString() : String(d.id))).filter(Boolean);
   }
 
   public static async getRawMediaUrls(identifier: string): Promise<{ icon_url: string | null; banner_url: string | null }> {
@@ -93,10 +108,7 @@ export class MongoMemberRepository {
     return docs.map(MongoMemberMapper.toDomain);
   }
 
-  public static async incrementCounters(
-    id: string,
-    inc: Partial<Record<'follower_count' | 'followed_count' | 'publication_count', number>>
-  ): Promise<void> {
+  public static async incrementCounters(id: string, inc: Partial<Record<'follower_count' | 'followed_count' | 'publication_count', number>>): Promise<void> {
     const filter = MongoIdHelper.idFilter(id);
     await this.getCollection().updateOne(filter, { $inc: inc });
     if (Object.values(inc).some((v) => typeof v === 'number' && v < 0)) {

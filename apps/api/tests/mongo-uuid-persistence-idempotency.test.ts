@@ -16,7 +16,6 @@ import { MongoBlockRepository } from '../src/infrastructure/repositories/mongo/M
 import { MongoEmoteRepository } from '../src/infrastructure/repositories/mongo/MongoEmoteRepository.js';
 import { MongoBookmarkRepository } from '../src/infrastructure/repositories/mongo/MongoBookmarkRepository.js';
 import { MongoPollVoteRepository } from '../src/infrastructure/repositories/mongo/MongoPollVoteRepository.js';
-import { MongoInviteCodeRepository } from '../src/infrastructure/repositories/mongo/MongoInviteCodeRepository.js';
 import { MongoAffinityRepository } from '../src/infrastructure/repositories/mongo/MongoAffinityRepository.js';
 
 function assertDocNeedsZeroUuidMigration(colName: string, rawDoc: any): void {
@@ -44,7 +43,6 @@ describe('MongoDB Canonical UUID Persistence & Migration Idempotency', () => {
   const groupedNotifId = uuidv7();
   const reportId = uuidv7();
   const emoteId = uuidv7();
-  const inviteId = uuidv7();
   const endpoint = `https://push.example.test/${uuidv7()}`;
 
   beforeAll(async () => {
@@ -70,7 +68,6 @@ describe('MongoDB Canonical UUID Persistence & Migration Idempotency', () => {
       db.collection('bookmark_folders').deleteMany({ user_id: { $in: uVars } }),
       db.collection('bookmarks').deleteMany({ user_id: { $in: uVars } }),
       db.collection('poll_votes').deleteMany({ publication_id: { $in: pVars } }),
-      db.collection('invite_codes').deleteMany({ _id: { $in: MongoIdHelper.idVariants(inviteId) } }),
       db.collection('user_topic_affinity').deleteMany({ user_id: { $in: uVars } }),
       db.collection('user_author_affinity').deleteMany({ user_id: { $in: uVars } }),
     ]);
@@ -155,9 +152,6 @@ describe('MongoDB Canonical UUID Persistence & Migration Idempotency', () => {
 
     await MongoPollVoteRepository.insertVote(rootPubId, userB, 'opt-0');
     assertDocNeedsZeroUuidMigration('poll_votes', await db.collection('poll_votes').findOne({ publication_id: MongoIdHelper.toMongoId(rootPubId) }));
-
-    await MongoInviteCodeRepository.createMany([{ id: inviteId, code: `UUIDTEST-${inviteId.slice(0, 8)}`, created_by_id: userA, created_by_username: 'uuid_a', created_by_role: 'member', is_admin_created: false, created_at: new Date() }]);
-    assertDocNeedsZeroUuidMigration('invite_codes', await db.collection('invite_codes').findOne(MongoIdHelper.idFilter(inviteId)));
 
     await MongoAffinityRepository.incrementTopicAffinity(userA, topicId, 'gaming', 1);
     await MongoAffinityRepository.incrementAuthorAffinity(userA, userB, 1.5);

@@ -30,8 +30,8 @@ describe('Legal Documents Public Read & Admin Editor API', () => {
     prevPrivacyDoc = await db.collection('legal_documents').findOne({ _id: 'privacy' as any });
 
     await PostgresPool.getInstance().query(
-      `INSERT INTO members (id, username, name, email, password, role, status, terms_accepted, terms_accepted_at)
-       VALUES ($1, $2, 'Legal Member', $3, 'hashed', 'member', 'active', TRUE, NOW())`,
+      `INSERT INTO members (id, username, email, password, role, status, terms_accepted, terms_accepted_at)
+       VALUES ($1, $2, $3, 'hashed', 'member', 'active', TRUE, NOW())`,
       [memberId, memberUsername, `${memberUsername}@test.com`]
     );
     await MongoMemberRepository.createOrUpdate({ id: memberId, username: memberUsername, name: 'Legal Member', role: 'member', terms_accepted: true });

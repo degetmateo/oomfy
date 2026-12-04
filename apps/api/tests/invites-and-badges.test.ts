@@ -33,8 +33,8 @@ describe('Invite-Only Registration, Cooldowns & User Badges API', () => {
     await PlatformMigrationService.ensureIndexes(db, async (col, spec, opts) => { await col.createIndex(spec, opts).catch(() => {}); });
     savedSettings = await MongoSystemSettingsRepository.getSettings();
 
-    await PostgresUserRepository.create({ id: admin.id, username: admin.username, name: 'Admin Inv', email: admin.email, passwordHash: 'x', role: 'admin', status: 'active', acceptedTerms: true });
-    await PostgresUserRepository.create({ id: member.id, username: member.username, name: 'Member Inv', email: member.email, passwordHash: 'x', role: 'member', status: 'active', acceptedTerms: true });
+    await PostgresUserRepository.create({ id: admin.id, username: admin.username, email: admin.email, passwordHash: 'x', role: 'admin', status: 'active', acceptedTerms: true });
+    await PostgresUserRepository.create({ id: member.id, username: member.username, email: member.email, passwordHash: 'x', role: 'member', status: 'active', acceptedTerms: true });
     await MongoMemberRepository.createOrUpdate({ id: admin.id, username: admin.username, name: 'Admin Inv', role: 'admin' });
     await MongoMemberRepository.createOrUpdate({ id: member.id, username: member.username, name: 'Member Inv', role: 'member' });
   });
@@ -46,10 +46,10 @@ describe('Invite-Only Registration, Cooldowns & User Badges API', () => {
     const db = MongoDatabase.getDb();
     const uVars = createdUserIds.flatMap((id) => MongoIdHelper.idVariants(id));
     await Promise.all([
-      db.collection('invite_codes').deleteMany({ $or: [{ code: { $in: createdCodes } }, { created_by_id: { $in: uVars } }] }),
       db.collection('publications').deleteMany({ 'author.id': { $in: uVars } }),
-      db.collection('members').deleteMany({ id: { $in: createdUserIds } }),
+      db.collection('members').deleteMany({ _id: { $in: uVars } }),
     ]);
+    await PostgresPool.getInstance().query('DELETE FROM invite_codes WHERE code = ANY($1::text[]) OR created_by_id = ANY($2::uuid[])', [createdCodes, createdUserIds]);
     await PostgresPool.getInstance().query('DELETE FROM verification_token WHERE user_id = ANY($1::uuid[])', [createdUserIds]);
     await PostgresPool.getInstance().query('DELETE FROM members WHERE id = ANY($1::uuid[])', [createdUserIds]);
     await MongoDatabase.close();

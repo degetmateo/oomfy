@@ -1,11 +1,23 @@
-import { PoolClient } from 'pg';
-import { User, Role, UserStatus } from '@oomfy/shared';
-import { PostgresPool } from '../../database/postgres/PostgresPool.js';
+import { Role, UserStatus } from '@oomfy/shared';
+import { PgExecutor, PostgresPool } from '../../database/postgres/PostgresPool.js';
+
+export interface CoreUserIdentity {
+  id: string;
+  username: string;
+  email: string;
+  role: Role;
+  status: UserStatus;
+  terms_accepted?: boolean;
+  terms_accepted_at?: string | null;
+  invited_by_id?: string | null;
+  invited_by_username?: string | null;
+  invite_code_used?: string | null;
+  created_at: string;
+}
 
 export interface CreateUserData {
   id: string;
   username: string;
-  name: string;
   email: string;
   passwordHash: string;
   role?: Role;
@@ -16,29 +28,27 @@ export interface CreateUserData {
 }
 
 export class PostgresUserRepository {
-  public static async create(data: CreateUserData, client?: PoolClient): Promise<User> {
+  public static async create(data: CreateUserData, client?: PgExecutor): Promise<CoreUserIdentity> {
     const q = `
-      INSERT INTO members (id, username, name, email, password, role, status, terms_accepted, terms_accepted_at, invited_by_id, invite_code_used, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 THEN NOW() ELSE NULL END, $9, $10, NOW(), NOW())
-      RETURNING id, username, name, email, role, status, bio, pronouns, location, link, terms_accepted, terms_accepted_at, badges, invited_by_id, invite_code_used, created_at;
+      INSERT INTO members (id, username, email, password, role, status, terms_accepted, terms_accepted_at, invited_by_id, invite_code_used, created_at, updated_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN NOW() ELSE NULL END, $8, $9, NOW(), NOW())
+      RETURNING id, username, email, role, status, terms_accepted, terms_accepted_at, invited_by_id, invite_code_used, created_at;
     `;
     const executor = client || PostgresPool.getInstance();
     const { rows } = await executor.query(q, [
-      data.id, data.username.toLowerCase(), data.name, data.email.toLowerCase(),
+      data.id, data.username.toLowerCase(), data.email.toLowerCase(),
       data.passwordHash, data.role || 'member', data.status || 'pending', Boolean(data.acceptedTerms),
       data.invitedById || null, data.inviteCodeUsed || null,
     ]);
-    await executor.query('INSERT INTO icon (id) VALUES ($1) ON CONFLICT DO NOTHING', [data.id]);
-    await executor.query('INSERT INTO banner (id) VALUES ($1) ON CONFLICT DO NOTHING', [data.id]);
     return rows[0];
   }
 
-  public static async findByUsernameOrEmail(identifier: string): Promise<(User & { password: string }) | null> {
+  public static async findByUsernameOrEmail(identifier: string): Promise<(CoreUserIdentity & { password: string }) | null> {
     const { rows } = await PostgresPool.getInstance().query(
-      `SELECT u.id, u.username, u.name, u.email, u.password, u.role, u.status, u.bio, u.pronouns, u.location, u.link,
-              u.terms_accepted, u.terms_accepted_at, u.badges, u.invited_by_id, inv.username as invited_by_username,
-              u.created_at, i.url as icon_url, b.url as banner_url
-       FROM members u LEFT JOIN icon i ON i.id = u.id LEFT JOIN banner b ON b.id = u.id
+      `SELECT u.id, u.username, u.email, u.password, u.role, u.status,
+              u.terms_accepted, u.terms_accepted_at, u.invited_by_id, inv.username AS invited_by_username,
+              u.invite_code_used, u.created_at
+       FROM members u
        LEFT JOIN members inv ON inv.id = u.invited_by_id
        WHERE LOWER(u.username) = LOWER($1) OR LOWER(u.email) = LOWER($1);`,
       [identifier.toLowerCase()]
@@ -46,20 +56,20 @@ export class PostgresUserRepository {
     return rows[0] || null;
   }
 
-  public static async findByUsername(username: string): Promise<Pick<User, 'id' | 'username' | 'name' | 'role' | 'status'> | null> {
+  public static async findByUsername(username: string): Promise<Pick<CoreUserIdentity, 'id' | 'username' | 'role' | 'status'> | null> {
     const { rows } = await PostgresPool.getInstance().query(
-      `SELECT id, username, name, role, status FROM members WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+      `SELECT id, username, role, status FROM members WHERE LOWER(username) = LOWER($1) LIMIT 1`,
       [username.trim()]
     );
     return rows[0] || null;
   }
 
-  public static async findById(id: string): Promise<User | null> {
+  public static async findById(id: string): Promise<CoreUserIdentity | null> {
     const { rows } = await PostgresPool.getInstance().query(
-      `SELECT u.id, u.username, u.name, u.email, u.role, u.status, u.bio, u.pronouns, u.location, u.link,
-              u.terms_accepted, u.terms_accepted_at, u.badges, u.invited_by_id, inv.username as invited_by_username,
-              u.created_at, i.url as icon_url, b.url as banner_url
-       FROM members u LEFT JOIN icon i ON i.id = u.id LEFT JOIN banner b ON b.id = u.id
+      `SELECT u.id, u.username, u.email, u.role, u.status,
+              u.terms_accepted, u.terms_accepted_at, u.invited_by_id, inv.username AS invited_by_username,
+              u.invite_code_used, u.created_at
+       FROM members u
        LEFT JOIN members inv ON inv.id = u.invited_by_id
        WHERE u.id = $1;`,
       [id]

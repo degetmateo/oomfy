@@ -40,11 +40,28 @@ export class SigninService {
       throw new ForbiddenError('El inicio de sesión de usuarios está temporalmente deshabilitado por mantenimiento.');
     }
 
+    let publicProfile = await MongoMemberRepository.findById(user.id);
+    if (!publicProfile) {
+      const rawProfile = await MongoMemberRepository.findRawById(user.id).catch(() => null);
+      await MongoMemberRepository.createOrUpdate({
+        id: user.id,
+        username: user.username,
+        name: rawProfile?.name || user.username,
+        role: user.role,
+        status: 'active',
+        terms_accepted: Boolean(user.terms_accepted),
+        terms_accepted_at: user.terms_accepted_at || null,
+        badges: rawProfile?.badges || [],
+        invited_by_username: user.invited_by_username || null,
+      });
+      publicProfile = await MongoMemberRepository.findById(user.id);
+    }
+
     const sessionId = uuidv7();
     const tokenPayload = {
       id: user.id,
       username: user.username,
-      name: user.name,
+      name: publicProfile?.name || user.username,
       email: user.email,
       role: user.role,
       sessionId,
@@ -60,21 +77,6 @@ export class SigninService {
       platform: platform || 'Web',
       token: refreshToken,
     });
-
-    let publicProfile = await MongoMemberRepository.findById(user.id);
-    if (!publicProfile) {
-      await MongoMemberRepository.createOrUpdate({
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        role: user.role,
-        terms_accepted: Boolean(user.terms_accepted),
-        terms_accepted_at: user.terms_accepted_at || null,
-        badges: user.badges || [],
-        invited_by_username: user.invited_by_username || null,
-      });
-      publicProfile = await MongoMemberRepository.findById(user.id);
-    }
 
     return {
       accessToken,

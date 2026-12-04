@@ -10,6 +10,7 @@ import { TokenRefreshService } from '../src/services/auth/TokenRefreshService.js
 import { AccountLifecycleService } from '../src/services/users/AccountLifecycleService.js';
 import { PostgresPool } from '../src/infrastructure/database/postgres/PostgresPool.js';
 import { MongoDatabase } from '../src/infrastructure/database/mongo/MongoDatabase.js';
+import { MongoMemberMediaRepository } from '../src/infrastructure/repositories/mongo/MongoMemberMediaRepository.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { PasswordHasher } from '../src/infrastructure/adapters/PasswordHasher.js';
 import { UnauthorizedError } from '../src/errors/AppError.js';
@@ -88,6 +89,7 @@ describe('Hito 49 Hardening: EXIF Strip, CORS, SSRF, Cookies, Verify & Account L
         return sql.includes('SELECT id, username, password') ? { rows: [{ id: 'u-del', username: 'alice', password: passwordHash }] } : { rows: [] };
       }),
     } as any);
+    vi.spyOn(MongoMemberMediaRepository, 'getMediaMetadata').mockResolvedValue({ icon: null, banner: null });
     vi.spyOn(MongoDatabase, 'getDb').mockReturnValue({
       collection: () => ({ find: () => ({ toArray: async () => [] }), deleteMany: vi.fn().mockResolvedValue({ deletedCount: 1 }), updateMany: vi.fn(), deleteOne: vi.fn() }),
     } as any);

@@ -1,6 +1,7 @@
 import { v7 as uuidv7 } from 'uuid';
 import { PostgresPool } from '../../infrastructure/database/postgres/PostgresPool.js';
 import { PostgresUserRepository } from '../../infrastructure/repositories/postgres/PostgresUserRepository.js';
+import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { TokenService } from '../../infrastructure/adapters/TokenService.js';
 import { ResendMailerAdapter } from '../../infrastructure/adapters/ResendMailerAdapter.js';
 import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
@@ -21,8 +22,9 @@ export class ForgotPasswordService {
         [uuidv7(), user.id, tokenHash]
       );
 
+      const mongoProfile = await MongoMemberRepository.findRawById(user.id).catch(() => null);
       const resetUrl = `${Environment.FRONTEND_URL}/reset-password?token=${rawToken}`;
-      const safeName = escapeHtml(user.name);
+      const safeName = escapeHtml(mongoProfile?.name || user.username);
       BackgroundTaskDispatcher.dispatch(`forgot-pass-${user.id}`, async () => {
         await ResendMailerAdapter.send({
           to: user.email,
