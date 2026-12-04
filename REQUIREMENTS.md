@@ -1,8 +1,8 @@
 # Oomfy - Especificación de Requerimientos, Arquitectura y Análisis de Deuda Técnica
 
-> **Versión del Documento:** 2.0.0  
-> **Estado:** Fase de Reestructuración y Refactorización Integral  
-> **Última Actualización:** Octubre 2026  
+> **Versión del Documento:** 3.0.0  
+> **Estado:** Plataforma Moderna en Producción (Monorepo TypeScript + PostgreSQL + MongoDB + Upstash Redis)  
+> **Última Actualización:** Diciembre 2026  
 
 ---
 
@@ -69,7 +69,7 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 ## 3. Requerimientos Funcionales (RF)
 
 ### RF-01: Gestión de Identidad y Autenticación
-- **RF-01.1 (Registro de Usuario):** Registro con `email`, `username`, `name` y `password`. Se valida la unicidad de email y username mediante validación estricta y reCAPTCHA v3. La contraseña debe almacenarse hasheada con `bcrypt`.
+- **RF-01.1 (Registro de Usuario):** Registro con `email`, `username`, `name` y `password` (además de `invite_code` cuando `invite_only_signups` está activo y aceptación obligatoria de términos y privacidad). Validación estricta mediante Zod (`USERNAME_REGEX = /^[a-zA-Z0-9_]+$/`), unicidad en PostgreSQL y contraseña hasheada con `bcrypt` (coste 12).
 - **RF-01.2 (Verificación de Correo):** Envío automático de correo con enlace de activación firmado criptográficamente (JWT) usando el servicio **Resend**. La cuenta permanece en estado `pending` hasta que se valide el token.
 - **RF-01.3 (Inicio de Sesión):** Autenticación mediante credenciales (`username`/`password`). Generación de un par de tokens:
   - *Access Token:* JWT de corta duración (15 minutos) enviado en cabeceras o cuerpo para acceso a recursos.
@@ -90,7 +90,7 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 - **RF-03.3 (Actualización de Credenciales):** Modificación de nombre de usuario (previa verificación de unicidad) y actualización de contraseña (validando la contraseña actual).
 
 ### RF-04: Publicaciones (Timeline y Microblogging)
-- **RF-04.1 (Creación de Publicaciones):** Creación de posts con contenido de texto (hasta 1024 caracteres para usuarios estándar y sin límite para administradores autenticados), hasta 4 imágenes adjuntas, GIFs animados (vía API de Tenor) y previsualización de música/podcasts (vía Spotify oEmbed).
+- **RF-04.1 (Creación de Publicaciones):** Creación de posts con contenido de texto (hasta 1024 caracteres para usuarios estándar y sin límite para administradores autenticados), hasta 4 imágenes adjuntas (con limpieza binaria EXIF y advertencias visuales opcionales), encuestas interactivas, GIFs animados (vía API de Klipy) y previsualización automática de medios/enlaces (Spotify, YouTube, TikTok, Twitter/X, Wikipedia, AniList/MyAnimeList y Open Graph).
 - **RF-04.2 (Tipos de Publicación):**
   - *Default:* Publicación estándar en el timeline.
   - *Reply:* Respuesta a una publicación existente, manteniendo trazabilidad del `parent_publication_id`, `root_publication_id` y array de `thread_ids`.
@@ -139,6 +139,29 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 - **RF-12.2 (Zonas de Clic Precisas):** Avatar y nombres conducen al perfil del autor; imágenes abren exclusivamente el visor de medios; el resto de la tarjeta navega a los detalles del post.
 - **RF-12.3 (Auditoría de Sesiones):** Detección de IP real cliente (`trust proxy`) y desglose de Sistema Operativo y Navegador a partir de `User-Agent`.
 
+### RF-13: Timeline "Para ti" (Pipeline de Recomendación, Upstash Redis y Scroll Infinito)
+- **RF-13.1 (Orden y Selección por Defecto):** Pestañas de inicio ordenadas `Para ti | Global | Siguiendo` con selección inicial en **"Para ti"** (`oomfy_home_timeline_tab_v2`), conservando la preferencia del usuario entre sesiones.
+- **RF-13.2 (Patrón Strategy y Pipeline 4 Etapas):** Interfaz común `TimelineStrategy` con paginación basada en cursor (`getPosts`). `ForYouTimelineStrategy` ejecuta recall en 4 pools (temas afines, red cercana/2do grado, tendencias globales y exploración), filtrado duro (propios, vistos, cuentas bloqueadas), scoring con decaimiento temporal y diversidad por autor/tema.
+- **RF-13.3 (Caché Upstash Redis y Feedback Asíncrono):** Almacenamiento efímero en `fy_feed:{userId}`, `seen:{userId}`, `trending:global` y `trending:topic:{slug}`, tracking en lotes de publicaciones vistas (`POST /timeline/views`), actualización asíncrona de `user_topic_affinity` / `user_author_affinity` e onboarding inicial de 3–5 temas (`/topics`).
+- **RF-13.4 (Scroll Infinito Continuo):** Soporte `backfill` (`ForYouBackfillHelper`) en fases `unseen -> recycled` para que la timeline **"Para ti"** continúe paginando indefinidamente bajo demanda sin agotar el scroll.
+
+### RF-14: Control Estricto de Acceso para Usuarios Invitados
+- **RF-14.1 (Bloqueo de Timelines y Vistas Privadas):** Visitantes sin sesión reciben `401 Unauthorized` en timelines (`/timeline/*`, feeds globales/seguidos/búsqueda/likes), ancestros, subhilos e interacciones (`/interactions/*`). Al ingresar a `/` en web (`HomeView`), se presenta el acceso de inicio de sesión y registro (`GuestHomeAuthView`).
+- **RF-14.2 (Perfiles y Detalle Limitados para Invitados):** En `/:username`, los invitados solo acceden a datos básicos del perfil (sin publicación fijada ni pestañas) y un máximo de `LIMITS.GUEST_PROFILE_POSTS_LIMIT` (`5`) publicaciones recientes junto al aviso `"¿Querés ver el perfil completo de @usuario? Registrate"`. En `/publication/:id`, solo se entrega el contenido básico de esa publicación (`guest_limited: true`) sin ancestros ni respuestas.
+
+### RF-15: Registro por Invitación, Cooldowns y Vista Dedicada `/invites`
+- **RF-15.1 (Activación Admin y Códigos):** Parámetros en `system_settings` (`invite_only_signups`, `allow_member_invites`, `member_invite_cooldown_hours` con default `168h` / 1 por semana) administrados desde `/admin` (`Ajustes` e `Invitaciones`).
+- **RF-15.2 (Reclamo Atómico y Trazabilidad):** Validación y consumo atómico en `SignupService` (liberando el código ante fallo transaccional en Postgres), registrando `invited_by_id` / `used_by_id` para auditoría administrativa y consulta personal.
+- **RF-15.3 (Vista `/invites` y Cooldowns):** Vista dedicada `/invites` accesible desde navegación de escritorio (`Navbar`) y menú lateral móvil (`MobileSideDrawer`) para generar códigos respetando el cooldown configurado y consultar el historial/conteo de invitados, con soporte de reseteo de cooldown global o individual por administración.
+
+### RF-16: Sistema de Badges (Insignias) Estilo Discord
+- **RF-16.1 (Catálogo y Badges de Rol y Especiales):** Catálogo centralizado en `@oomfy/shared` con insignias de rol (`Administrador`, `Moderador`, `Miembro` sustituyendo etiquetas de texto plano) e insignias especiales otorgables por administración (`BETA TESTER`, `DE LOS PRIMEROS`).
+- **RF-16.2 (Despliegue, Tooltips Accesibles y Sincronización):** Visualización junto al nombre del autor y en perfiles (`UserBadges` con `popover="hint"`, `interestfor`, `popovertarget` y CSS Anchor Positioning con fallback), edición desde `AdminEditUserModal` y propagación cross-collection hacia publicaciones.
+
+### RF-17: Encuestas, Guardados, Emotes Personales, Temas, Advertencias y Portabilidad
+- **RF-17.1 (Interacciones y Contenido Avanzado):** Encuestas integradas con conteo único por usuario (`poll_votes`), carpetas privadas de guardados con reordenamiento (`bookmark_folders` / `bookmarks`), hasta 6 emotes personales con autocompletado `:emote:` e importación, advertencias visuales de medios (`spoiler`/`nsfw`) con pestaña `Multimedia` y personalización de tema visual.
+- **RF-17.2 (Modo Invisible, Bloqueos y Portabilidad):** Visibilidad de estado en línea configurable (`show_online_status`), bloqueo bidireccional (`blocks`), cambio de correo verificado y descarga JSON (`GET /members/me/export`) + eliminación irreversible en cascada (`DELETE /members/me`).
+
 ---
 
 ## 4. Requerimientos No Funcionales (RNF)
@@ -165,17 +188,17 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 Para aprovechar las fortalezas óptimas de cada motor de almacenamiento, se delimitan formalmente las responsabilidades:
 
 ```
-+---------------------------------------------------------------------------------------+
-|                                    SISTEMA OOMFY                                      |
-+------------------------------------------+--------------------------------------------+
-|        POSTGRESQL (Motor Relacional ACID)|       MONGODB (Motor Documental NoSQL)     |
-+------------------------------------------+--------------------------------------------+
-| - Usuarios y Credenciales (oomfy)        | - Publicaciones y Microblogging (posts)    |
-| - Sesiones Activas (session)             | - Medios, embeds e hilos anidados (embeds) |
-| - Tokens de Activación / Reseteo         | - Proyecciones públicas de perfiles        |
-| - Mensajes Privados de Chat (message)    | - Grafo social de seguimiento (follows)    |
-| - Salas y Participantes de Chat          | - Notificaciones de actividad              |
-+------------------------------------------+--------------------------------------------+
++-------------------------------------------------------------------------------------------------------------+
+|                                               SISTEMA OOMFY                                                 |
++---------------------------------+-----------------------------------+---------------------------------------+
+|   POSTGRESQL (Motor ACID)       |    MONGODB (Motor Documental)     |    UPSTASH REDIS (Caché Efímera)      |
++---------------------------------+-----------------------------------+---------------------------------------+
+| - Usuarios y Roles/Badges       | - Publicaciones, Hilos y Encuestas| - fy_feed:{userId} (ZSET, 10-15m)     |
+| - Credenciales y Auth           | - Perfiles Públicos y Guardados   | - seen:{userId} (SET, 7d)             |
+| - Sesiones Activas (session)    | - Afinidades, Temas y Rankings    | - trending:global (ZSET, 5m)          |
+| - Tokens Verificación/Reseteo   | - Invitaciones, Bloqs y Reportes  | - trending:topic:{slug} (ZSET, 5m)    |
+| - Cambio de Email e Inviter ID  | - Chats, Mensajes y Notificaciones|                                       |
++---------------------------------+-----------------------------------+---------------------------------------+
 ```
 
 1. **PostgreSQL:**
@@ -984,6 +1007,19 @@ Para asegurar la robustez de la aplicación y evitar regresiones:
   - *Verificación y Calidad de Código (`notification-icon-helper.test.ts`, `web-push-ios-and-icons.test.ts`, `service-worker-push-icons.test.ts`):*
     - Nuevas pruebas unitarias en backend y frontend verificando la resolución de avatar, fallback al logo de la app ante ausencia de avatar y notificaciones sin usuario.
     - 61 suites en `@oomfy/web` (176 tests) y 47 suites en `@oomfy/api` (158 tests) en verde al 100%, con estricto cumplimiento de **RNF-01** (< 100 LOC) y **RNF-08**.
+
+- **Hito 72: Encuestas, Guardados con Carpetas, Temas Personalizados, Pestaña Multimedia, Embeds Ampliados y Menú Móvil Unificado (Completado):**
+  - Encuestas integradas (`poll_votes`, resultados tras voto/expiración), carpetas privadas de guardados con drag & drop (`BookmarksView`), editor de temas personalizados (`ThemeSettingsSection`), advertencias multimedia (`spoiler`/`nsfw`) y pestaña `Multimedia` en perfiles, pronombres, notificaciones agrupadas, menú lateral móvil unificado (`MobileSideDrawer`) con navegación persistente (`PersistentViewHost`), embeds de Wikipedia, AniList/MyAnimeList y embeds en chats.
+- **Hito 73: Timeline "Para ti" (Fase 1 + Fase 2 con Upstash Redis) y Scroll Infinito Continuo (Completado):**
+  - Patrón `TimelineStrategy` con orden `Para ti | Global | Siguiendo` por defecto, catálogo e onboarding de temas (`/topics`), clasificación automática (`PublicationTopicClassifier`), afinidades dinámicas en MongoDB (`user_topic_affinity`, `user_author_affinity`), caché REST Upstash Redis (`UpstashForYouCacheAdapter`), tracking en lotes de lecturas (`POST /timeline/views`) y paginación infinita continua con reciclaje elegante (`ForYouBackfillHelper`).
+- **Hito 74: Restricciones Estrictas para Invitados, Registro por Invitación (`/invites`), y Badges Estilo Discord (Completado):**
+  - Bloqueo en API y web para invitados en feeds globales/personales, búsqueda, hilos e interacciones; acceso de login/registro directo en `/` (`GuestHomeAuthView`) y previsualización acotada en perfiles (máx. 5 posts básicos) y detalle de publicación sin respuestas (`GuestSignupPromptCard`).
+  - Sistema de códigos de invitación configurable (`invite_only_signups`, `allow_member_invites`, `member_invite_cooldown_hours`), reclamo atómico en registro, gestión en `/admin` y vista dedicada `/invites` (`InvitesView`) en `Navbar` y `MobileSideDrawer`.
+  - Badges estilo Discord (`Administrador`, `Moderador`, `Miembro`, `BETA TESTER`, `DE LOS PRIMEROS`) con tooltips accesibles (`popover="hint"`, `interestfor`, CSS Anchor Positioning), asignación administrativa y sincronización cross-collection.
+- **Hito 75: Persistencia Canónica BSON UUID, Idempotencia de Migraciones MongoDB y Consistencia de Sincronización (Completado):**
+  - Alineación estricta de todos los mappers y repositorios de MongoDB (`PublicationMapper` con recursión en `target_publication` y `Date`, `MongoMemberMapper`, `MongoMemberRepository`, `MongoFollowRepository`, `MongoChatRepository`, `MongoMessageRepository`, `MongoNotificationRepository`, `MongoBookmarkRepository`, `MongoEmoteRepository`, `MongoPollVoteRepository` y `ForYouMigrationService`) con `UuidFieldConverter`: `_id` y toda referencia UUID como BSON `UUID`, claves literales `id` como `string`.
+  - Expansión de `UuidMigrationService` a las 18 colecciones con protección ante colisión de `_id`, corrección de sincronización de `username` sobre `reports`/`emotes`/`invite_codes` en `ChatAndAuxSyncRepository` y cobertura de regresión en `apps/api/tests/mongo-uuid-persistence-idempotency.test.ts`.
+  - Verificación integral: `pnpm build` en verde, `4/4` archivos (`19/19` tests) en `@oomfy/shared` y `70/70` archivos (`239/239` tests) en `@oomfy/api` pasando al 100%.
 
 
 

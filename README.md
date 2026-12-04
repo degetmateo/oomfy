@@ -26,16 +26,14 @@
 Oomfy permite a los usuarios compartir pensamientos, participar en debates mediante hilos anidados, reaccionar a publicaciones, subir medios visuales y chatear privadamente de forma instantánea.
 
 ### Características Principales
-- 💬 **Timeline y Microblogging:** Publicaciones de texto (hasta 500 caracteres), imágenes múltiples (hasta 4) con visor interactivo (zoom in/out y arrastre táctil/mouse), GIFs animados integrados (Klipy API) y previsualización automática de enlaces externos e internos (citas al estilo Twitter / X).
-- 🧵 **Hilos Jerárquicos y Citas:** Conversaciones anidadas organizadas con referencias a publicaciones raíz (`root`), padre (`parent`) y citas con comentarios (`quotes`).
-- ❤️ **Interacciones Sociales:** Upvotes atómicos, retweets/republicaciones directas con persistencia y reconocimiento del estado de interacción por usuario, y seguimiento mutuo con métricas en tiempo real.
-- 👤 **Perfiles de Usuario:** Biografías, ubicaciones, enlaces personales, avatares recortados y banners de perfil personalizables mediante modal retro pixel.
-- 🔔 **Notificaciones en Vivo & Web Push Móvil:** Alertas en tiempo real sobre likes, respuestas, citas y seguidores vía WebSockets, complementadas con Web Push (VAPID) en segundo plano para navegadores y móviles PWA, con desvinculación estricta al cerrar sesión (evitando alertas cruzadas entre cuentas), re-sincronización automática al iniciar sesión, popup de activación para PWAs instaladas, formato semántico de títulos (`@usuario hizo tal cosa`) y herramienta de difusión masiva/selectiva en el panel de administrador.
-- ✉️ **Mensajería Directa Privada (DM Estilo Discord):** Chats 1 a 1 en MongoDB de alta velocidad ordenados por actividad reciente, mensajes continuos agrupados sin espaciados artificiales, indicador de escritura continuo ("usuario está escribiendo..."), sistema de respuestas citadas, adjuntos multimedia (imágenes y GIFs de Klipy), visor interactivo con zoom, atajos de teclado inteligentes (PC vs móvil) y prevención de auto-zoom en smartphones.
-- 🛡️ **Moderación y Reportes de Staff:** Sistema transversal de reportes de publicaciones, perfiles de usuario y mensajes directos (`ReportModal`), con panel exclusivo de Moderación (`/moderation`) para Staff (`mod` y `admin`), integrado en el panel de control administrativo.
-- 🔍 **Exploración y Búsqueda Avanzada:** Pestañas de publicaciones y usuarios con filtros de contenido, autor, rango de fechas y multimedia.
-- 📱 **Mobile-First & Botón Flotante:** Experiencia optimizada para smartphones con barra de navegación inferior, modal de publicación rápida y botón flotante contextual (oculto en chats y configuraciones).
-- 🔐 **Seguridad y Control de Sesiones:** Autenticación JWT con Refresh Tokens en cookies `HttpOnly`, activación por correo mediante **Resend**, auditoría precisa de sesiones activas por IP real y dispositivo/navegador, y protección reCAPTCHA v3.
+- ✨ **Timeline "Para ti", Global y Siguiendo:** Feed personalizado **"Para ti"** activado por defecto (orden `Para ti | Global | Siguiendo` con persistencia de pestaña), pipeline de recomendación de 4 etapas (recall, filtrado duro, scoring y re-ranking), caché efímera en **Upstash Redis** (`fy_feed`, `seen`, `trending:*`), tracking de lecturas y scroll infinito continuo con reciclaje inteligente.
+- 💬 **Microblogging, Encuestas y Contenido Enriquecido:** Publicaciones de hasta **1.024 caracteres** (sin límite para administradores autenticados), respuestas anidadas, citas, compartidos, encuestas interactivas (`poll_votes`), hasta 4 imágenes con advertencias visuales opcionales (`spoiler`/`nsfw`), eliminación automática de metadatos EXIF, GIFs vía **Klipy API**, Markdown en línea y previsualizaciones automáticas de **Spotify, YouTube, TikTok, Twitter/X, Wikipedia y AniList/MyAnimeList**.
+- 🔖 **Guardados, Carpetas, Emotes y Temas:** Carpetas privadas de marcadores con reordenamiento drag & drop, colección personal de hasta 6 emotes personalizados con autocompletado `:emote:` e importación desde otros perfiles, y personalización de tema visual de la app.
+- 🪪 **Badges Estilo Discord y Perfiles:** Insignias visuales con tooltips accesibles junto a nombres y en perfiles (`Administrador`, `Moderador`, `Miembro` y asignables `BETA TESTER` y `DE LOS PRIMEROS`), pronombres, publicación fijada, "Modo invisible" (`show_online_status`) y bloqueo bidireccional entre usuarios.
+- 🎟️ **Registro por Invitación y Acceso para Invitados:** Modo opcional solo por invitación (`invite_only_signups`), vista dedicada `/invites` accesible desde barra lateral y menú móvil con generación por cooldown configurable, panel admin de gestión y reseteo de cooldown; visitantes sin sesión solo acceden al formulario de acceso en `/` y vistas limitadas en perfiles (datos básicos + últimas 5 publicaciones) y detalle básico de post sin respuestas.
+- 🔔 **Notificaciones en Vivo & Web Push Móvil:** Notificaciones agrupadas en tiempo real vía Socket.IO y Web Push (VAPID) con categorías configurables (incluyendo menciones y alertas silenciosas).
+- ✉️ **Mensajería Directa Privada (DM Estilo Discord):** Chats 1 a 1 persistidos en MongoDB con respuestas citadas, multimedia, embeds, estado de escritura y sincronización multidispositivo.
+- 🔐 **Seguridad, Portabilidad y Moderación:** Tokens JWT (Access Token en memoria y Refresh Token rotativo en cookie `HttpOnly; Secure; SameSite=None`), verificación y cambio de correo con **Resend**, exportación portátil en JSON, borrado irreversible de cuenta, y paneles dedicados de Moderación (`/moderation`) y Administración (`/admin`).
 
 ---
 
@@ -44,7 +42,7 @@ Oomfy permite a los usuarios compartir pensamientos, participar en debates media
 ```mermaid
 flowchart TD
     subgraph Cliente ["Frontend (SPA React + Vite + TS)"]
-        UI["Interfaz de Usuario"]
+        UI["Interfaz Retro Pixel + PWA + IndexedDB SWR"]
         StateStore["Estado Global & React Query"]
         WSClient["Cliente Socket.IO"]
     end
@@ -52,20 +50,21 @@ flowchart TD
     subgraph API ["Backend (Express + TypeScript)"]
         GW["API Gateway / Routers"]
         AuthMid["Middlewares (Auth, Zod, RateLimit)"]
-        Services["Capa de Servicios de Aplicación"]
+        Services["Capa de Servicios & TimelineStrategy"]
         WSServer["Servidor WebSocket (Socket.IO)"]
     end
 
     subgraph Persistencia ["Almacenamiento Híbrido"]
-        PG[("PostgreSQL: Usuarios, Sesiones, DMs, ACID")]
-        Mongo[("MongoDB: Publicaciones, Hilos, Feeds, Notificaciones")]
+        PG[("PostgreSQL: Usuarios, Roles/Badges, Sesiones, ACID")]
+        Mongo[("MongoDB: Posts, Chats, Afinidades, Invitaciones, Notificaciones")]
+        Redis[("Upstash Redis: fy_feed, seen, trending:*")]
     end
 
     subgraph Terceros ["Servicios Externos"]
         Resend["Resend: Correos Transaccionales"]
-        ImgBB["ImgBB: Hosting de Imágenes"]
+        ImgBB["ImgBB: Hosting de Imágenes y Emotes"]
         Klipy["Klipy API: GIFs Animados"]
-        Spotify["Spotify: oEmbed & Previsualizaciones"]
+        Embeds["Embeds: Spotify, YouTube, TikTok, X, Wikipedia, AniList/MAL"]
     end
 
     UI --> StateStore
@@ -78,16 +77,17 @@ flowchart TD
 
     Services -->|Consultas Transaccionales| PG
     Services -->|Lecturas y Escrituras NoSQL| Mongo
+    Services -->|Caché Efímera Para ti| Redis
 
     Services -->|Emails| Resend
     Services -->|Subida de Medios| ImgBB
     Services -->|GIFs| Klipy
-    Services -->|Embeds| Spotify
+    Services -->|oEmbed / Metadata| Embeds
 ```
 
-1. **Carga y Autenticación:** El cliente carga la SPA y valida su sesión mediante un par de tokens (Access Token de 15 min y Refresh Token de 30 días persistido en cookies seguras). Si requiere activación, se envía un correo firmado mediante **Resend**.
-2. **Navegación e Interacción:** El usuario consume el timeline obtenido mediante paginación basada en cursor desde MongoDB. Al crear un post con imágenes, estas se envían a ImgBB y se guardan junto con los metadatos en MongoDB.
-3. **Tiempo Real:** Se establece un canal WebSocket con Socket.IO para recibir notificaciones instantáneas de interacciones (upvotes, respuestas) y mensajes de chat privado.
+1. **Carga y Autenticación:** Los visitantes no autenticados ven el acceso de inicio/registro en `/` y solo previsualizaciones limitadas en perfiles o posts directos. Tras iniciar sesión, el cliente valida tokens (Access Token de 15 min en memoria y Refresh Token rotativo de 30 días en cookie segura) y rehidrata snapshots locales desde IndexedDB (SWR).
+2. **Navegación, Recomendaciones e Interacción:** En Inicio, la estrategia **"Para ti"** consulta **Upstash Redis** (`fy_feed`, `seen`, `trending:*`) con respaldo paginado e infinito en MongoDB (`ForYouBackfillHelper`), actualizando afinidades de temas y autores de forma asíncrona ante lecturas e interacciones.
+3. **Tiempo Real:** Socket.IO entrega notificaciones agrupadas, indicadores de escritura y mensajes directos en MongoDB entre sesiones y dispositivos conectados.
 
 ---
 
@@ -162,8 +162,9 @@ Una revisión exhaustiva del código existente reveló los siguientes puntos cr�
 - **Backend (`apps/api`):**
   - **Node.js** + **Express** modularizado en clases controladoras.
   - **Socket.IO** para orquestación de WebSockets bidireccionales.
-  - **PostgreSQL** para datos transaccionales, usuarios, sesiones y mensajería.
-  - **MongoDB** para publicaciones, hilos, medios y grafo social.
+  - **PostgreSQL** para identidad transaccional, credenciales, tokens de verificación/reseteo, badges y sesiones activas.
+  - **MongoDB** para publicaciones, hilos, encuestas, guardados, emotes, códigos de invitación, afinidades, chats, notificaciones y grafo social.
+  - **Upstash Redis** (`@upstash/redis`) para caché de feeds rankeados, posts vistos y tendencias de la timeline **"Para ti"**.
   - **Resend** para envío confiable de correos transaccionales.
   - **Zod** para validación de esquemas en tiempo de compilación y ejecución.
 - **Paquete Compartido (`packages/shared`):**
@@ -186,7 +187,7 @@ Una revisión exhaustiva del código existente reveló los siguientes puntos cr�
    - **Factory Method:** Creación estructurada de respuestas estandarizadas y adaptadores.
    - **Observer:** Manejo de eventos del sistema y emisión hacia clientes Socket.IO.
    - **Strategy:** Variantes para procesamiento de archivos multimedia y validaciones.
-   - **Adapter:** Envolturas desacopladas para Resend, ImgBB, Spotify y Tenor.
+   - **Adapter:** Envolturas desacopladas para Resend, ImgBB, Klipy, Upstash Redis y adaptadores oEmbed (Spotify, YouTube, TikTok, Twitter/X, Wikipedia, AniList/MyAnimeList).
 3. **POSAD / POSA (Pattern-Oriented Software Architecture):**
    - **Layers:** Separación estricta entre Presentación, Aplicación, Dominio e Infraestructura.
    - **Broker:** Intermediario de mensajes para sincronizar eventos en tiempo real entre sesiones.
@@ -253,52 +254,55 @@ Copia el archivo `.env.example` en la raíz (y en `apps/api`) y completa los sig
 NODE_ENV=development
 PORT=4000
 FRONTEND_URL=http://localhost:5173
-# En producción:
-# FRONTEND_URL=https://oomfy.online
-# BACKEND_URL=https://api.oomfy.online
+ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 
-# Seguridad y Criptografía
-JWT_SECRET=tu_clave_secreta_jwt_muy_segura
-JWT_REFRESH_SECRET=tu_clave_secreta_refresh_token
+# Seguridad y Criptografía (obligatorias y distintas en producción)
+JWT_SECRET=tu_clave_secreta_jwt_muy_segura_min_32
+JWT_REFRESH_SECRET=tu_clave_secreta_refresh_token_min_32
 
 # Base de Datos PostgreSQL
-PG_HOST=localhost
-PG_PORT=5432
-PG_DATABASE=oomfy
-PG_USER=postgres
-PG_PASSWORD=tu_contraseña
-PG_SSL=false
+POSTGRES_URL=localhost
+POSTGRES_PORT=5432
+POSTGRES_DB_NAME=oomfy
+POSTGRES_USERNAME=postgres
+POSTGRES_PASSWORD=tu_contraseña
+PG_DATABASE_URI=postgresql://postgres:postgres@localhost:5432/oomfy
+PG_DATABASE_CA=
 
 # Base de Datos MongoDB
-MONGODB_URI=mongodb://localhost:27017/oomfy
-MONGODB_DB_NAME=oomfy
+MONGODB_DATABASE_KEY=mongodb://localhost:27017
+MONGODB_DATABASE_NAME=oomfy
 
-# Servicios Externos
-RESEND_API_KEY=re_123456789
+# Servicios Externos y Web Push
+RESEND_KEY=re_123456789
 IMGBB_KEY=tu_api_key_imgbb
-TENOR_KEY=tu_api_key_tenor
-RECAPTCHA_SECRET_KEY=tu_secret_key_recaptcha
+KLIPY_KEY=tu_api_key_klipy
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:soporte@oomfy.online
+
+# Caché Redis (Upstash REST)
+REDIS_ENDPOINT=
+REDIS_PORT=6379
+REDIS_TOKEN=
+REDIS_READONLY_TOKEN=
 ```
 
 ---
 
 ## 🗄️ Bases de Datos y Migraciones
 
-El proyecto cuenta con un sistema de migraciones automatizadas para garantizar que los cambios de esquema sean incrementales, seguros y reproducibles:
+El proyecto cuenta con un sistema de migraciones automatizadas e idempotentes para garantizar que los cambios de esquema en PostgreSQL (`001`–`008_member_badges_and_invites.sql`) y colecciones/índices en MongoDB (`ForYouMigrationService`, `PlatformMigrationService` y `UuidMigrationService`) se ejecuten en orden y de forma reproducible:
 
 ```bash
-# Ejecutar migraciones de PostgreSQL
-pnpm --filter @oomfy/api migrate:pg:up
-
-# Revertir última migración de PostgreSQL
-pnpm --filter @oomfy/api migrate:pg:down
-
-# Ejecutar migraciones de MongoDB
-pnpm --filter @oomfy/api migrate:mongo:up
+# Ejecutar migraciones completas (PostgreSQL + MongoDB)
+pnpm db:migrate
 ```
 
-### Estandarización Universal de Identificadores y Relaciones BSON UUID en MongoDB
-Todas las colecciones de MongoDB (`members`, `publications`, `upvotes`, `reports`, `push_subscriptions`, `notifications`, `messages`, `chats`, `follows`) utilizan de forma homogénea identificadores nativos BSON `UUID("...")` (Subtipo 4) tanto en el identificador primario `_id` como en todas las referencias y claves foráneas (`publication_id`, `user_id`, `follower_id`, `followed_id`, `chat_id`, `sender_id`, `recipient_id`, `target_publication_id`, `parent_publication_id`, `participant_ids`). El runner de migraciones (`MongoMigrationRunner`) integra `UuidMigrationService` y `UuidFieldConverter` para migrar y validar automáticamente cualquier registro histórico a BSON `UUID`.
+### Estandarización Canónica e Idempotente de UUIDs en MongoDB
+Todas las colecciones UUID de MongoDB (`upvotes`, `chats`, `messages`, `push_subscriptions`, `notifications`, `follows`, `reports`, `publications`, `members`, `blocks`, `emotes`, `bookmark_folders`, `bookmarks`, `poll_votes`, `topics`, `user_topic_affinity`, `user_author_affinity`, `invite_codes`) siguen una invariante estricta validada de raíz en los mappers y por `UuidMigrationService`:
+- `_id` (raíz y embebidos `._id`) y toda referencia UUID (`user_id`, `publication_id`, `follower_id`, `followed_id`, `chat_id`, `sender_id`, `recipient_id`, `parent_publication_id`, `root_publication_id`, `target_publication_id`, `thread_ids`, `participant_ids`, `pinned_publication_id`, `topic_id`, `creator_id`, `created_by_id`, `used_by_id`, etc.) se persisten nativamente como **BSON `UUID` (Subtipo 4)**.
+- Toda clave llamada literalmente `id` (`id`, `author.id`, `sender.id`, `reply_to.id`, `last_message.id`, `target_publication.id`) se conserva en **cadena de texto UUID**, permitiendo que re-ejecutar `pnpm db:migrate` sea estrictamente idempotente sin reescrituras innecesarias.
 
 ---
 
@@ -497,10 +501,7 @@ pnpm test:coverage
   - Redirección dinámica de fotos de perfil y portadas (`/api/members/:username/icon` y `/api/members/:username/banner` con HTTP 302 y `Cache-Control: public, max-age=300`) con caché en memoria e invalidación reactiva en `ProfileService`, desacoplando las publicaciones históricas de mutaciones en los avatares.
   - Utilidad cliente `resolveMediaUrl` con reglas de reescritura en `_redirects` para consumo homogéneo tanto en desarrollo como en despliegues sobre Render.
 - [x] **Fase 18: Sincronización Cross-Collection de Datos de Usuario, Aislamiento del Modal de Edición y Avatar en Citas:**
-  - Creación del servicio desacoplado `UserSyncService` para propagar atómicamente actualizaciones de nombre, avatar y portada en todas las colecciones donde se desnormalizan datos de usuario (`publications`, `follows`, `notifications`), garantizando que al cambiar de nombre se actualicen todos los posts históricos.
-  - Aislamiento del modal de edición de perfil (`EditProfileModal`): renderizado condicional exclusivo para el perfil propio (`isOwnProfile && isEditOpen`), clave única por ID de usuario (`key={user.id}`) y sincronización reactiva en `useEffect` al abrir el modal, erradicando la persistencia de datos del perfil visitado previamente.
-  - Refresco reactivo global tras editar el perfil: invalidación simultánea de consultas en React Query (`profile`, `user-posts`, `publications`) para actualización visual instantánea en el timeline.
-  - Adopción del componente resiliente `<PixelAvatar />` en `LinkPreviewCard`, permitiendo la resolución y despliegue correcto de la foto de perfil en publicaciones citadas (quotes).
+  - Servicio desacoplado `UserSyncService`, aislamiento de `EditProfileModal`, invalidación reactiva tras editar y `<PixelAvatar />` en citas.
 - [x] **Fase 19: Unificación de Esquema 'members', Preservación de Medios, Recortador Universal, Cierre de Sesión Móvil y Gestión de Roles:**
   - **Sincronización de esquema PostgreSQL & MongoDB a `members`:** Migración formal `003_rename_oomfy_to_members.sql` para renombrar la tabla `oomfy` e índices a `members`, con vista de compatibilidad retro `CREATE OR REPLACE VIEW oomfy AS SELECT * FROM members;` y actualización de todas las consultas SQL en repositorios y servicios.
   - **Corrección de preservación de medios y conflicto de rutas en perfil:** Solución del borrado involuntario de avatar y banner al guardar datos no relacionados, y erradicación del error `Updating the path 'name' would create a conflict at 'name'` en MongoDB asegurando exclusión mutua estricta entre `$set` y `$setOnInsert` en `MongoMemberRepository.createOrUpdate`. Construcción dinámica y parametrizada en SQL en `ProfileService`.
@@ -514,3 +515,12 @@ pnpm test:coverage
   - **Caché y navegación instantánea a detalle de publicación (PEAA Identity Map):** Servicio `PublicationCacheService` con mapa de previsualización desacoplado y datos provisionales (`placeholderData`) en `PublicationDetailView`. Al hacer clic en un post del feed, la publicación y su ancestro directo se muestran inmediatamente con 0 ms de retraso, disparando automáticamente la carga de respuestas e hilos en segundo plano sin requerir ninguna acción ni clic adicional del usuario.
   - **Carga de hilo y paginación ascendente (Scroll Up Thread Pagination):** Integración del componente modular `<ThreadAncestorsList />` y endpoints en backend (`GET /publications/:id` con `ancestors_limit` y `GET /publications/:id/ancestors?before_id=...`). Al ingresar a una publicación de un hilo se cargan los ancestros inmediatos superiores; si el hilo es largo, se muestra el indicador y botón retro pixel *"Mostrar publicaciones anteriores del hilo (quedan X)"*, con soporte de auto-carga mediante `IntersectionObserver` al hacer scroll hacia arriba y preservación precisa de la posición de scroll (`scrollBy`).
   - **Pull-to-Refresh móvil y botón de refresco en PC:** Hook gestual con física elástica `usePullToRefresh`, indicador visual retro pixel `<PullToRefresh />` y botón de actualización en cabecera `<Header />` con icono giratorio animado integrado en `HomeView`, `ProfileView`, `NotificationsView` y `PublicationDetailView`.
+- [x] **Fase 21: Encuestas, Guardados con Carpetas, Emotes Personales, Temas, Multimedia, Notificaciones Agrupadas y Portabilidad:**
+  - Límite de 1.024 caracteres (sin límite para admins autenticados), encuestas (`poll_votes`), guardados privados con carpetas (`BookmarksView`), colección personal de hasta 6 emotes + importación (`EmoteService`), temas personalizados (`ThemeSettingsSection`), advertencias multimedia + pestaña `Multimedia`, pronombres, modo invisible, bloqueo bidireccional, portabilidad/borrado de cuenta y embeds de Wikipedia y AniList/MyAnimeList.
+- [x] **Fase 22: Timeline "Para ti" (Fase 1 + Fase 2 con Upstash Redis) y Scroll Infinito:**
+  - Patrón `TimelineStrategy` con orden `Para ti | Global | Siguiendo` por defecto, onboarding de 3–5 temas, clasificación automática, `UpstashForYouCacheAdapter`, tracking de vistos en lotes (`POST /timeline/views`) y paginación infinita continua (`ForYouBackfillHelper`).
+- [x] **Fase 23: Restricciones para Invitados, Registro por Invitación (`/invites`), Badges Estilo Discord e Idempotencia UUID:**
+  - Bloqueo de timelines e interacciones para invitados, formulario de acceso en `/` y vistas acotadas en perfiles (5 posts) y publicaciones sin respuestas.
+  - Registro por invitación (`invite_only_signups`), vista dedicada `/invites` en `Navbar` y `MobileSideDrawer`, cooldown configurable y trazabilidad invitador/invitado.
+  - Badges estilo Discord (`Administrador`, `Moderador`, `Miembro`, `BETA TESTER`, `DE LOS PRIMEROS`) con tooltips accesibles (`popover="hint"`, `interestfor`, CSS Anchor Positioning).
+  - Persistencia canónica BSON UUID en las 18 colecciones MongoDB y sincronización completa de cambios de username (`mongo-uuid-persistence-idempotency.test.ts`).

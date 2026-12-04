@@ -15,6 +15,7 @@ import reportRoutes from './report.routes.js';
 import timelineRoutes from './timeline.routes.js';
 import topicRoutes from './topic.routes.js';
 import inviteRoutes from './invite.routes.js';
+import legalRoutes from './legal.routes.js';
 import { adminRouter } from './admin.routes.js';
 import seoRoutes from './seo.routes.js';
 
@@ -28,6 +29,7 @@ apiRouter.use('/publications', publicationRoutes);
 apiRouter.use('/timeline', timelineRoutes);
 apiRouter.use('/topics', topicRoutes);
 apiRouter.use('/invites', inviteRoutes);
+apiRouter.use('/legal', legalRoutes);
 apiRouter.use('/interactions', interactionRoutes);
 apiRouter.use('/bookmarks', bookmarkRoutes);
 apiRouter.use('/follows', followRoutes);

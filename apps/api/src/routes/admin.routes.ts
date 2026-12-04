@@ -10,12 +10,15 @@ import {
   AdminInviteQuerySchema,
   AdminResetCooldownSchema,
   AdminUpdateUserBadgesSchema,
+  AdminUpdateLegalDocSchema,
+  LegalDocKeyParamSchema,
   EntityIdParamSchema,
 } from '@oomfy/shared';
 import { AdminController } from '../controllers/AdminController.js';
 import { AdminUserController } from '../controllers/AdminUserController.js';
 import { AdminPushController } from '../controllers/AdminPushController.js';
 import { AdminInviteController } from '../controllers/AdminInviteController.js';
+import { LegalDocumentController } from '../controllers/LegalDocumentController.js';
 import { AuthGuard } from '../middlewares/AuthGuard.js';
 import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
@@ -43,5 +46,12 @@ adminRouter.post('/invites/cooldown/reset', ValidateRequest.body(AdminResetCoold
 adminRouter.delete('/publications/:id', ValidateRequest.params(EntityIdParamSchema), AdminController.deletePublication);
 adminRouter.get('/stats', AdminController.getStats);
 adminRouter.post('/sessions/revoke-all', AdminController.revokeAllSessions);
+
+adminRouter.put(
+  '/legal/:key',
+  ValidateRequest.params(LegalDocKeyParamSchema),
+  ValidateRequest.body(AdminUpdateLegalDocSchema),
+  LegalDocumentController.updateAdmin
+);
 
 adminRouter.post('/notifications/push/broadcast', ValidateRequest.body(AdminPushBroadcastSchema), AdminPushController.sendPush);
