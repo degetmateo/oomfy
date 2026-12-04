@@ -2,6 +2,7 @@ import { Db, Collection, IndexSpecification, CreateIndexesOptions } from 'mongod
 import { MongoDatabase } from './MongoDatabase.js';
 import { UuidMigrationService } from './UuidMigrationService.js';
 import { ForYouMigrationService } from './ForYouMigrationService.js';
+import { PlatformMigrationService } from './PlatformMigrationService.js';
 
 export class MongoMigrationRunner {
   private static async safeCreateIndex(col: Collection, spec: IndexSpecification, options?: CreateIndexesOptions): Promise<void> {
@@ -74,6 +75,7 @@ export class MongoMigrationRunner {
     await this.safeCreateIndex(pollVotes, { publication_id: 1 });
 
     await ForYouMigrationService.ensureIndexes(db, this.safeCreateIndex.bind(this));
+    await PlatformMigrationService.ensureIndexes(db, this.safeCreateIndex.bind(this));
   }
 
   public static async run(): Promise<void> {
@@ -101,5 +103,6 @@ export class MongoMigrationRunner {
 
     await UuidMigrationService.migrateAll();
     await ForYouMigrationService.runVersionedBackfill(db);
+    await PlatformMigrationService.runVersionedBackfill(db);
   }
 }

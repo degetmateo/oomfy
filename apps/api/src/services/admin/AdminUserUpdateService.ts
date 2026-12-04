@@ -1,4 +1,4 @@
-import { LIMITS, Role } from '@oomfy/shared';
+import { GrantableBadgeId, LIMITS, Role } from '@oomfy/shared';
 import { PostgresPool } from '../../infrastructure/database/postgres/PostgresPool.js';
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
@@ -14,6 +14,7 @@ export interface AdminUserUpdateInput {
   password?: string;
   status?: 'active' | 'pending' | 'suspended';
   role?: Role;
+  badges?: GrantableBadgeId[];
 }
 
 const USERNAME_RE = new RegExp(`^[a-zA-Z0-9_]{${LIMITS.USERNAME_MIN},${LIMITS.USERNAME_MAX}}$`);
@@ -65,12 +66,17 @@ export class AdminUserUpdateService {
       updates.role = input.role;
       mongoUpdates.role = input.role;
     }
+    if (input.badges !== undefined) {
+      const cleanBadges = Array.from(new Set(input.badges));
+      updates.badges = cleanBadges;
+      mongoUpdates.badges = cleanBadges;
+    }
 
     if (Object.keys(updates).length === 0) return { message: 'Sin cambios.', user: current };
     const keys = Object.keys(updates);
     const setSql = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
     const { rows } = await pool.query(
-      `UPDATE members SET ${setSql}, updated_at = NOW() WHERE id = $1 RETURNING id, username, name, role, status`,
+      `UPDATE members SET ${setSql}, updated_at = NOW() WHERE id = $1 RETURNING id, username, name, role, status, badges`,
       [userId, ...keys.map((k) => updates[k])]
     );
 
@@ -87,8 +93,8 @@ export class AdminUserUpdateService {
       await UserStatusEnforcementHelper.revokeForSecurityChange(userId);
     }
     if (updates.username && updates.username !== current.username) UserSyncService.enqueueUsernameSync(userId, current.username, updates.username);
-    if ((updates.name && updates.name !== current.name) || (updates.role && updates.role !== current.role)) {
-      UserSyncService.enqueueProfileSync(userId, updatedUser.username, { name: updates.name, role: updates.role });
+    if ((updates.name && updates.name !== current.name) || (updates.role && updates.role !== current.role) || updates.badges !== undefined) {
+      UserSyncService.enqueueProfileSync(userId, updatedUser.username, { name: updates.name, role: updates.role, badges: updates.badges });
     }
     return { message: 'Usuario actualizado correctamente.', user: updatedUser };
   }

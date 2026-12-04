@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Bookmark, Home, Mail, Search, Settings, Shield, User } from 'lucide-react';
+import { Bell, Bookmark, Home, Mail, Search, Settings, Shield, Ticket, User } from 'lucide-react';
 
 export type NavIconType =
   | 'home'
@@ -7,6 +7,7 @@ export type NavIconType =
   | 'notifications'
   | 'messages'
   | 'bookmarks'
+  | 'invites'
   | 'member'
   | 'settings'
   | 'admin'
@@ -25,6 +26,7 @@ const ICONS: Record<NavIconType, React.ComponentType<any>> = {
   notifications: Bell,
   messages: Mail,
   bookmarks: Bookmark,
+  invites: Ticket,
   member: User,
   settings: Settings,
   admin: Shield,

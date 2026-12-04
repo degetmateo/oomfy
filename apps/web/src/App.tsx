@@ -17,6 +17,7 @@ import { QueryPersistenceService } from './services/QueryPersistenceService.js';
 
 const TopicHubView = lazy(() => import('./views/TopicHubView.js').then((m) => ({ default: m.TopicHubView })));
 const BookmarksView = lazy(() => import('./views/BookmarksView.js').then((m) => ({ default: m.BookmarksView })));
+const InvitesView = lazy(() => import('./views/InvitesView.js').then((m) => ({ default: m.InvitesView })));
 const SettingsView = lazy(() => import('./views/SettingsView.js').then((m) => ({ default: m.SettingsView })));
 const AdminView = lazy(() => import('./views/AdminView.js').then((m) => ({ default: m.AdminView })));
 const ModerationView = lazy(() => import('./views/ModerationView.js').then((m) => ({ default: m.ModerationView })));
@@ -89,6 +90,7 @@ export const App: React.FC = () => {
                   <Route path="/notifications" element={<ProtectedRoute><NotificationsView /></ProtectedRoute>} />
                   <Route path="/chats" element={<ProtectedRoute><ChatsView /></ProtectedRoute>} />
                   <Route path="/bookmarks" element={<ProtectedRoute><BookmarksView /></ProtectedRoute>} />
+                  <Route path="/invites" element={<ProtectedRoute><InvitesView /></ProtectedRoute>} />
                   <Route path="/settings" element={<ProtectedRoute><SettingsView /></ProtectedRoute>} />
                   <Route path="/admin" element={<ProtectedRoute requiredRole="admin"><AdminView /></ProtectedRoute>} />
                   <Route path="/moderation" element={<ProtectedRoute requiredRole={['admin', 'mod']}><ModerationView /></ProtectedRoute>} />

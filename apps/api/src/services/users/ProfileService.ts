@@ -28,9 +28,12 @@ export class ProfileService {
       profile.has_blocked_viewer = blockStatus.hasBlockedViewer;
     }
 
-    if (profile.pinned_publication_id) {
+    if (viewerId && profile.pinned_publication_id) {
       profile.pinned_publication = await MongoPublicationRepository.findById(profile.pinned_publication_id, viewerId);
       if (!profile.pinned_publication) profile.pinned_publication_id = null;
+    } else if (!viewerId) {
+      profile.pinned_publication = null;
+      profile.pinned_publication_id = null;
     }
 
     return profile;

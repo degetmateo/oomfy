@@ -9,6 +9,7 @@ import { ReplyThreadGroup } from '../src/components/publication/ReplyThreadGroup
 import { ThreadAncestorsList } from '../src/components/publication/ThreadAncestorsList.js';
 import { RouteErrorBoundary } from '../src/components/common/RouteErrorBoundary.js';
 import { ApiClient } from '../src/services/api.js';
+import { useAuthStore } from '../src/stores/authStore.js';
 import { publicationIdentityMap } from '../src/models/PublicationIdentityMap.js';
 import { userIdentityMap } from '../src/models/UserIdentityMap.js';
 
@@ -41,6 +42,7 @@ describe('Thread Navigation & Subthread Stability', () => {
     vi.restoreAllMocks();
     publicationIdentityMap.clear();
     userIdentityMap.clear();
+    useAuthStore.setState({ isAuthenticated: true, user: mkAuthor('u-viewer', 'viewer') as any, isLoading: false });
   });
 
   afterEach(() => {

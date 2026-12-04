@@ -339,7 +339,8 @@ describe('Frontend 8 Updates Verification Suite', () => {
         </QueryClientProvider>
       </MemoryRouter>
     );
-    expect(screen.getByText('[ADMIN]')).toBeInTheDocument();
+    expect(screen.queryByText('[ADMIN]')).toBeNull();
+    expect(screen.getByRole('button', { name: /Administrador/i })).toBeInTheDocument();
     expect(screen.getByText('he/him')).toBeInTheDocument();
 
     const putSpy = vi.spyOn(ApiClient, 'put').mockResolvedValue({

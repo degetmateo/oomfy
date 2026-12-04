@@ -76,6 +76,7 @@ const PublicationCardBase: React.FC<Props> = ({
           name={post.author.name}
           username={post.author.username}
           role={post.author.role}
+          badges={post.author.badges}
           createdAt={post.created_at}
           rightSlot={<PublicationMenu postId={post.id} authorId={post.author.id} authorUsername={post.author.username} content={post.content} canDelete={canDelete} onDelete={handleDelete} />}
         />

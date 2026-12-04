@@ -1,9 +1,32 @@
-import { QueryPublicationInput, Publication } from '@oomfy/shared';
+import { LIMITS, QueryPublicationInput, Publication } from '@oomfy/shared';
 import { MongoPublicationRepository, FeedParams } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
-import { NotFoundError } from '../../errors/AppError.js';
+import { NotFoundError, UnauthorizedError } from '../../errors/AppError.js';
 
 export class QueryPublicationService {
-  public static async getFeed(input: QueryPublicationInput & { query?: string; since?: string; until?: string; has_media?: boolean; liked_by?: string }, userId?: string): Promise<Publication[]> {
+  public static async getFeed(
+    input: QueryPublicationInput & { query?: string; since?: string; until?: string; has_media?: boolean; liked_by?: string },
+    userId?: string
+  ): Promise<Publication[]> {
+    if (!userId) {
+      const hasDisallowed =
+        !input.author_username ||
+        Boolean(input.older_id) ||
+        Boolean(input.liked_by) ||
+        Boolean(input.query) ||
+        Boolean(input.feed) ||
+        Boolean(input.has_media) ||
+        input.type === 'reply';
+      if (hasDisallowed) {
+        throw new UnauthorizedError('Inicia sesión para explorar publicaciones y timelines.');
+      }
+      return MongoPublicationRepository.findFeed({
+        authorUsername: input.author_username,
+        type: 'posts',
+        limit: Math.min(Number(input.limit) || LIMITS.GUEST_PROFILE_POSTS_LIMIT, LIMITS.GUEST_PROFILE_POSTS_LIMIT),
+        skipThreadPreviews: true,
+      });
+    }
+
     const params: FeedParams = {
       olderId: input.older_id,
       authorUsername: input.author_username,
@@ -22,14 +45,25 @@ export class QueryPublicationService {
 
   public static async getById(id: string, userId?: string, ancestorsLimit: number = 4): Promise<{
     publication: Publication; ancestors: Publication[]; total_ancestors: number;
-    has_more_ancestors: boolean; replies: Publication[]; thread: Publication[];
+    has_more_ancestors: boolean; replies: Publication[]; thread: Publication[]; guest_limited?: boolean;
   }> {
     const publication = await MongoPublicationRepository.findById(id, userId);
     if (!publication) throw new NotFoundError('Publicación no encontrada.');
 
+    if (!userId) {
+      return {
+        publication,
+        ancestors: [],
+        total_ancestors: 0,
+        has_more_ancestors: false,
+        replies: [],
+        thread: [],
+        guest_limited: true,
+      };
+    }
+
     const allAncestors = await MongoPublicationRepository.findAncestors(publication, userId);
     const replies = await MongoPublicationRepository.findReplies(publication.id, userId, 50, publication);
-
     const totalAncestors = allAncestors.length;
     const hasMoreAncestors = totalAncestors > ancestorsLimit;
     const initialAncestors = hasMoreAncestors ? allAncestors.slice(-ancestorsLimit) : allAncestors;
@@ -46,7 +80,6 @@ export class QueryPublicationService {
   public static async getAncestors(id: string, userId?: string, beforeId?: string, limit: number = 4) {
     const publication = await MongoPublicationRepository.findById(id, userId);
     if (!publication) throw new NotFoundError('Publicación no encontrada.');
-
     const allAncestors = await MongoPublicationRepository.findAncestors(publication, userId);
     if (!beforeId) {
       const slice = allAncestors.slice(-limit);

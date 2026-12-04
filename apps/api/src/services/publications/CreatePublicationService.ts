@@ -61,7 +61,7 @@ export class CreatePublicationService {
       pubType = 'quote';
     }
 
-    const [limitedMedia, { iconUrl, bannerUrl }, catalog] = await Promise.all([
+    const [limitedMedia, { iconUrl, bannerUrl, badges }, catalog] = await Promise.all([
       PublicationMediaHelper.buildMediaItems(imageFiles, tenorList, imageWarnings),
       AuthorProfileResolver.resolve(user),
       MongoTopicRepository.listActive().catch(() => []),
@@ -84,7 +84,7 @@ export class CreatePublicationService {
 
     const newPublication: Publication = {
       id: uuidv7(),
-      author: { id: user.id, username: user.username, name: user.name, role: user.role, icon_url: iconUrl, banner_url: bannerUrl },
+      author: { id: user.id, username: user.username, name: user.name, role: user.role, icon_url: iconUrl, banner_url: bannerUrl, badges },
       type: pubType as any, content: content || null, created_at: new Date().toISOString(),
       parent_publication_id: targetPublication?.id || input.target_id || null,
       root_publication_id: rootPublicationId, thread_ids: threadIds, images: limitedMedia, embeds, poll, topics, views_count: 0,

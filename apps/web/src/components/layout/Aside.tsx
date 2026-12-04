@@ -49,7 +49,7 @@ const AsideBase: React.FC = () => {
       if (res?.data?.length) userIdentityMap.ingest(res.data, Date.now());
       return res;
     },
-    enabled: isDesktop,
+    enabled: isDesktop && isAuthenticated,
     staleTime: 2 * 60 * 1000,
   });
 

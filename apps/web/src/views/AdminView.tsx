@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
-import { BarChart3, Settings, Users, ShieldAlert, Bell } from 'lucide-react';
+import { BarChart3, Settings, Users, ShieldAlert, Bell, Ticket } from 'lucide-react';
 import { Header } from '../components/layout/Header.js';
 import { PullToRefresh } from '../components/common/PullToRefresh.js';
 import { CachedTabPanel } from '../components/common/CachedTabPanel.js';
@@ -9,14 +9,15 @@ import { AdminSettingsTab } from '../components/admin/AdminSettingsTab.js';
 import { AdminUsersTab } from '../components/admin/AdminUsersTab.js';
 import { AdminModerationTab } from '../components/admin/AdminModerationTab.js';
 import { AdminPushTab } from '../components/admin/AdminPushTab.js';
+import { AdminInvitesTab } from '../components/admin/AdminInvitesTab.js';
 import { useTabSwipe } from '../hooks/useTabSwipe.js';
 import { useViewActive } from '../contexts/ViewActivityContext.js';
 
-type Tab = 'stats' | 'settings' | 'users' | 'moderation' | 'push';
+type Tab = 'stats' | 'settings' | 'users' | 'invites' | 'moderation' | 'push';
 
-const ADMIN_TABS: readonly Tab[] = ['stats', 'settings', 'users', 'moderation', 'push'];
+const ADMIN_TABS: readonly Tab[] = ['stats', 'settings', 'users', 'invites', 'moderation', 'push'];
 
-const ADMIN_KEYS = new Set(['admin-stats', 'admin-settings', 'admin-users', 'staff-reports']);
+const ADMIN_KEYS = new Set(['admin-stats', 'admin-settings', 'admin-users', 'admin-invites', 'staff-reports']);
 
 export const AdminView: React.FC = () => {
   const queryClient = useQueryClient();
@@ -40,6 +41,7 @@ export const AdminView: React.FC = () => {
     { key: 'stats', label: 'Métricas', icon: BarChart3 },
     { key: 'settings', label: 'Ajustes', icon: Settings },
     { key: 'users', label: 'Usuarios', icon: Users },
+    { key: 'invites', label: 'Invitaciones', icon: Ticket },
     { key: 'moderation', label: 'Moderación', icon: ShieldAlert },
     { key: 'push', label: 'Notificaciones', icon: Bell },
   ];
@@ -65,6 +67,7 @@ export const AdminView: React.FC = () => {
           <CachedTabPanel active={activeTab === 'stats'}><AdminStatsTab /></CachedTabPanel>
           <CachedTabPanel active={activeTab === 'settings'}><AdminSettingsTab /></CachedTabPanel>
           <CachedTabPanel active={activeTab === 'users'}><AdminUsersTab /></CachedTabPanel>
+          <CachedTabPanel active={activeTab === 'invites'}><AdminInvitesTab /></CachedTabPanel>
           <CachedTabPanel active={activeTab === 'moderation'}><AdminModerationTab /></CachedTabPanel>
           <CachedTabPanel active={activeTab === 'push'}><AdminPushTab /></CachedTabPanel>
         </div>

@@ -18,7 +18,7 @@ function toDomainActor(raw: any): AuthorSnapshot {
 
 function toPersistenceActor(actor: AuthorSnapshot) {
   const actorUuid = actor?.id ? MongoIdHelper.toMongoId(actor.id) : null;
-  return { ...actor, id: actorUuid || actor.id };
+  return { ...actor, ...(actorUuid ? { _id: actorUuid } : {}), id: String(actor?.id || '') };
 }
 
 function mapNotificationDoc(doc: any): Notification {
@@ -98,7 +98,7 @@ export class MongoNotificationRepository {
     await col.insertOne({
       ...notification,
       _id: notifUuid,
-      id: notifUuid,
+      id: String(notification.id),
       recipient_id: recipientUuid,
       target_publication_id: targetPubUuid,
       sender: notification.sender ? toPersistenceActor(notification.sender) : notification.sender,
@@ -139,7 +139,7 @@ export class MongoNotificationRepository {
       await col.insertOne({
         ...grouped,
         _id: notifUuid,
-        id: notifUuid,
+        id: String(grouped.id),
         recipient_id: MongoIdHelper.toMongoId(grouped.recipient_id),
         target_publication_id: MongoIdHelper.toMongoId(targetPubId),
         sender: toPersistenceActor(senderDomain),

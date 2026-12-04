@@ -112,11 +112,12 @@ describe('ForYou Timeline Integration & Redis Cache', () => {
     await MongoDatabase.close();
   });
 
-  it('serves cold start for guests and personalized ranked feed excluding own/blocked posts, then paginates via cursor', async () => {
-    const guestRes = await request(server.app).get('/timeline/for-you?limit=5');
-    expect(guestRes.status).toBe(200);
-    expect(guestRes.body.success).toBe(true);
-    expect(Array.isArray(guestRes.body.data)).toBe(true);
+  it('requires authentication on all timelines, serves personalized ranked feed excluding own/blocked posts, and paginates infinitely', async () => {
+    const guestForYou = await request(server.app).get('/timeline/for-you?limit=5');
+    expect(guestForYou.status).toBe(401);
+
+    const guestGlobal = await request(server.app).get('/timeline/global?limit=5');
+    expect(guestGlobal.status).toBe(401);
 
     await request(server.app)
       .put('/topics/me/interests')
@@ -134,7 +135,7 @@ describe('ForYou Timeline Integration & Redis Cache', () => {
     expect(firstIds[0]).toBe(gamingPubId);
     expect(typeof page1.body.next_cursor).toBe('string');
 
-    // Second page serves from fy_feed cache without duplicates
+    // Second page serves from fy_feed cache without duplicates and exposes backfill cursor for infinite scroll
     expect(fakeCache.feeds.has(viewer.id)).toBe(true);
     const page2 = await request(server.app)
       .get(`/timeline/for-you?limit=10&cursor=${encodeURIComponent(page1.body.next_cursor)}`)
@@ -145,6 +146,17 @@ describe('ForYou Timeline Integration & Redis Cache', () => {
     expect(secondIds).not.toContain(blockedPubId);
     expect(secondIds).not.toContain(ownPubId);
     expect(secondIds).toContain(retroPubId);
+    expect(typeof page2.body.next_cursor).toBe('string');
+
+    // Mark everything seen and follow backfill cursor -> seamlessly recycles eligible posts without ending scroll
+    await fakeCache.markSeen(viewer.id, [gamingPubId, retroPubId]);
+    const page3 = await request(server.app)
+      .get(`/timeline/for-you?limit=5&cursor=${encodeURIComponent(page2.body.next_cursor)}`)
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(page3.status).toBe(200);
+    expect(page3.body.data.length).toBeGreaterThan(0);
+    expect(page3.body.data.every((p: any) => p.author?.id !== viewer.id && p.author?.id !== blocked.id)).toBe(true);
+    expect(typeof page3.body.next_cursor).toBe('string');
   });
 
   it('records batch views, marks posts as seen, and updates dwell affinity asynchronously', async () => {
@@ -169,8 +181,8 @@ describe('ForYou Timeline Integration & Redis Cache', () => {
     expect(ids).not.toContain(retroPubId);
   });
 
-  it('supports /timeline/global and enforces auth on /timeline/following', async () => {
-    const globalRes = await request(server.app).get('/timeline/global?limit=5');
+  it('enforces auth on /timeline/global and /timeline/following', async () => {
+    const globalRes = await request(server.app).get('/timeline/global?limit=5').set('Authorization', `Bearer ${viewerToken}`);
     expect(globalRes.status).toBe(200);
     expect(globalRes.body.success).toBe(true);
 

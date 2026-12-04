@@ -24,7 +24,7 @@ export const UserSearchCard: React.FC<Props> = ({ user: rawUser }) => {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-bold text-sm text-white hover:text-brand-400 truncate">{user.name}</span>
-            <PixelBadge role={user.role} />
+            <PixelBadge role={user.role} badges={user.badges} />
             <span className="text-xs text-dark-muted truncate">@{user.username}</span>
           </div>
           {user.bio && <p className="text-xs text-dark-muted line-clamp-1 mt-0.5 font-sans">{user.bio}</p>}

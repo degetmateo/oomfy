@@ -18,12 +18,12 @@ const router = Router();
 const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 25, prefix: 'pub-write' });
 
 router.get('/', AuthGuard.optionalAuth, ValidateRequest.query(QueryPublicationSchema), PublicationController.getFeed);
-router.get('/:id/interactions/quotes', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getQuotes);
-router.get('/:id/interactions/shares', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getShares);
-router.get('/:id/interactions/likes', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getLikes);
-router.get('/:id/interactions/upvotes', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getLikes);
-router.get('/:id/ancestors', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), PublicationController.getAncestors);
-router.get('/:id/subthread', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(SubthreadQuerySchema), PublicationController.getSubthread);
+router.get('/:id/interactions/quotes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getQuotes);
+router.get('/:id/interactions/shares', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getShares);
+router.get('/:id/interactions/likes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getLikes);
+router.get('/:id/interactions/upvotes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getLikes);
+router.get('/:id/ancestors', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), PublicationController.getAncestors);
+router.get('/:id/subthread', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(SubthreadQuerySchema), PublicationController.getSubthread);
 router.get('/:id', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), PublicationController.getById);
 router.post('/:id/pin', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationPinController.pin);
 router.delete('/:id/pin', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationPinController.unpin);

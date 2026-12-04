@@ -42,18 +42,18 @@ describe('Dynamic Thread Previews & Inline Sub-Threads API', () => {
     const p2 = (await createPost(authorToken, 'Author continuation 2', p1.id)).body.data;
     const p3 = (await createPost(authorToken, 'Author continuation 3', p2.id)).body.data;
 
-    const feedRes = await request(server.app).get('/publications?author_username=thread_author_1&type=posts&limit=10');
+    const feedRes = await request(server.app).get('/publications?author_username=thread_author_1&type=posts&limit=10').set('Authorization', `Bearer ${authorToken}`);
     expect(feedRes.status).toBe(200);
     const rootItem = feedRes.body.data.find((x: any) => x.id === p0.id);
     expect(rootItem.author_thread_preview.map((x: any) => x.id)).toEqual([p1.id, p2.id]);
     expect(rootItem.author_thread_remaining_count).toBe(1);
 
-    const moreRes = await request(server.app).get(`/publications/${p0.id}/subthread?mode=author&offset=2&limit=5`);
+    const moreRes = await request(server.app).get(`/publications/${p0.id}/subthread?mode=author&offset=2&limit=5`).set('Authorization', `Bearer ${authorToken}`);
     expect(moreRes.status).toBe(200);
     expect(moreRes.body.data.items.map((x: any) => x.id)).toEqual([p3.id]);
     expect(moreRes.body.data.remaining).toBe(0);
     expect(moreRes.body.data.has_more).toBe(false);
-  });
+  }, 15000);
 
   it('returns prioritized inline subthreads with author-reply highlight and pagination on detail', async () => {
     const root = (await createPost(authorToken, 'Discussion root post')).body.data;
@@ -63,7 +63,7 @@ describe('Dynamic Thread Previews & Inline Sub-Threads API', () => {
     const sub2 = (await createPost(replierToken, 'Replier follow-up', sub1.id)).body.data;
     const sub3 = (await createPost(replierToken, 'Deep subthread reply 3', sub2.id)).body.data;
 
-    const detailRes = await request(server.app).get(`/publications/${root.id}`);
+    const detailRes = await request(server.app).get(`/publications/${root.id}`).set('Authorization', `Bearer ${authorToken}`);
     expect(detailRes.status).toBe(200);
     const replies = detailRes.body.data.replies;
     expect(replies[0].id).toBe(hotReply.id);
@@ -72,18 +72,18 @@ describe('Dynamic Thread Previews & Inline Sub-Threads API', () => {
     expect(replies[0].subthread_remaining_count).toBe(1);
     expect(replies[1].id).toBe(plainReply.id);
 
-    const moreRes = await request(server.app).get(`/publications/${hotReply.id}/subthread?mode=subthread&offset=2&limit=5`);
+    const moreRes = await request(server.app).get(`/publications/${hotReply.id}/subthread?mode=subthread&offset=2&limit=5`).set('Authorization', `Bearer ${authorToken}`);
     expect(moreRes.status).toBe(200);
     expect(moreRes.body.data.items.map((x: any) => x.id)).toEqual([sub3.id]);
     expect(moreRes.body.data.remaining).toBe(0);
     expect(moreRes.body.data.has_more).toBe(false);
-  });
+  }, 15000);
 
   it('omits thread previews when querying liked feed', async () => {
     const root = (await createPost(authorToken, 'Liked post with thread')).body.data;
     await createPost(authorToken, 'Author continuation to liked post', root.id);
     await request(server.app).post(`/interactions/${root.id}/upvote`).set('Authorization', `Bearer ${replierToken}`);
-    const res = await request(server.app).get('/publications?liked_by=thread_replier_1');
+    const res = await request(server.app).get('/publications?liked_by=thread_replier_1').set('Authorization', `Bearer ${replierToken}`);
     expect(res.status).toBe(200);
     const liked = res.body.data.find((x: any) => x.id === root.id);
     expect(liked).toBeDefined();

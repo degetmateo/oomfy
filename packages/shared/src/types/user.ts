@@ -1,4 +1,5 @@
 import type { Publication } from './publication.js';
+import type { GrantableBadgeId } from './badge.js';
 
 export type Role = 'member' | 'tester' | 'mod' | 'admin';
 
@@ -33,6 +34,8 @@ export interface User {
   pinned_publication_id?: string | null;
   show_online_status?: boolean;
   reports_count?: number;
+  badges?: GrantableBadgeId[];
+  invited_by_username?: string | null;
 }
 
 export interface PublicUser {
@@ -61,4 +64,6 @@ export interface PublicUser {
   pinned_publication?: Publication | null;
   show_online_status?: boolean;
   reports_count?: number;
+  badges?: GrantableBadgeId[];
+  invited_by_username?: string | null;
 }

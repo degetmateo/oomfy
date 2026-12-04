@@ -61,6 +61,7 @@ export class MongoPublicationFeedHelper {
     const docs = await col.find(query).sort({ created_at: -1, _id: -1 }).limit(limit).toArray();
     const populated = await PublicationTargetPopulator.populate(docs.map(PublicationMapper.toDomain));
     const decorated = await PublicationInteractionDecorator.decorate(populated, params.userId);
+    if (params.skipThreadPreviews) return decorated;
     return PublicationSubthreadResolver.attachAuthorThreadPreviews(col, decorated, params.userId);
   }
 }

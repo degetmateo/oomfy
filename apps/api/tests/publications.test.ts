@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { Server } from '../src/Server.js';
 import { MongoDatabase } from '../src/infrastructure/database/mongo/MongoDatabase.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
+import { AuthSessionValidator } from '../src/services/auth/AuthSessionValidator.js';
 
 describe('Publications Endpoints', () => {
   const server = new Server(5002);
@@ -14,17 +15,18 @@ describe('Publications Endpoints', () => {
   });
 
   beforeAll(async () => {
+    vi.spyOn(AuthSessionValidator, 'validate').mockImplementation(async (payload) => payload);
     await MongoDatabase.connect();
   });
 
   afterAll(async () => {
+    vi.restoreAllMocks();
     await MongoDatabase.close();
   });
 
-  it('allows public GET /publications for SEO and rejects unauthenticated POST /publications with 401', async () => {
+  it('rejects unauthenticated global feed & ancestors, allows limited guest profile/detail preview, and rejects unauthenticated POST /publications with 401', async () => {
     const getRes = await request(server.app).get('/publications?limit=5');
-    expect(getRes.status).toBe(200);
-    expect(getRes.body.success).toBe(true);
+    expect(getRes.status).toBe(401);
 
     const postRes = await request(server.app).post('/publications').send({ content: 'Unauthorized post' });
     expect(postRes.status).toBe(401);
@@ -63,9 +65,16 @@ describe('Publications Endpoints', () => {
     expect(Array.isArray(res.body.data.ancestors)).toBe(true);
     expect(Array.isArray(res.body.data.replies)).toBe(true);
 
-    const ancRes = await request(server.app).get(`/publications/${pubId}/ancestors`);
+    const ancRes = await request(server.app).get(`/publications/${pubId}/ancestors`).set('Authorization', `Bearer ${authToken}`);
     expect(ancRes.status).toBe(200);
     expect(Array.isArray(ancRes.body.data.ancestors)).toBe(true);
+
+    const guestDetail = await request(server.app).get(`/publications/${pubId}`);
+    expect(guestDetail.status).toBe(200);
+    expect(guestDetail.body.data.publication.id).toBe(pubId);
+    expect(guestDetail.body.data.replies).toEqual([]);
+    expect(guestDetail.body.data.ancestors).toEqual([]);
+    expect(guestDetail.body.data.guest_limited).toBe(true);
   });
 
   it('UrlPreviewAdapter should correctly extract and identify URLs', async () => {
@@ -74,13 +83,20 @@ describe('Publications Endpoints', () => {
     expect(UrlPreviewAdapter.extractFirstUrl(textWithUrl)).toBe('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
   });
 
-  it('GET /publications supports type=posts and liked_by filters', async () => {
-    const res = await request(server.app).get('/publications?type=posts&limit=5');
+  it('GET /publications supports type=posts and liked_by filters for authenticated users and caps guest profile posts at 5', async () => {
+    const res = await request(server.app).get('/publications?type=posts&limit=5').set('Authorization', `Bearer ${authToken}`);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data)).toBe(true);
 
-    const likedRes = await request(server.app).get('/publications?liked_by=buenardo_bro&limit=5');
+    const likedRes = await request(server.app).get('/publications?liked_by=buenardo_bro&limit=5').set('Authorization', `Bearer ${authToken}`);
     expect(likedRes.status).toBe(200);
     expect(Array.isArray(likedRes.body.data)).toBe(true);
+
+    const guestProfileFeed = await request(server.app).get('/publications?author_username=buenardo_bro&type=posts&limit=20');
+    expect(guestProfileFeed.status).toBe(200);
+    expect(guestProfileFeed.body.data.length).toBeLessThanOrEqual(5);
+
+    const guestLikedBlocked = await request(server.app).get('/publications?liked_by=buenardo_bro&limit=5');
+    expect(guestLikedBlocked.status).toBe(401);
   });
 });

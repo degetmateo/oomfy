@@ -11,6 +11,7 @@ import { PublicationDetailSeo } from '../components/publication/PublicationDetai
 import { ThreadAncestorsList } from '../components/publication/ThreadAncestorsList.js';
 import { PublicationDetailArticle } from '../components/publication/PublicationDetailArticle.js';
 import { ReplyComposer } from '../components/publication/ReplyComposer.js';
+import { GuestSignupPromptCard } from '../components/common/GuestSignupPromptCard.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useUIStore } from '../stores/uiStore.js';
 import { useDialogStore } from '../stores/dialogStore.js';
@@ -85,17 +86,28 @@ const PublicationDetailContent: React.FC<{ id: string }> = ({ id }) => {
   return (
     <PullToRefresh onRefresh={() => refetch()}>
       <div className="font-mono">
-        <PublicationDetailSeo publication={publication} repliesCount={replies.length} />
+        <PublicationDetailSeo publication={publication} repliesCount={isAuthenticated ? replies.length : 0} />
         <Header title="Publicación" onRefresh={() => refetch()} isRefreshing={isFetching} />
-        <ThreadAncestorsList publicationId={publication.id} initialAncestors={ancestors} hasMoreInitial={Boolean(data?.has_more_ancestors)} totalAncestors={data?.total_ancestors || ancestors.length} />
-        <PublicationDetailArticle publication={publication} repliesCount={replies.length} canDelete={canDelete} isAuthenticated={isAuthenticated} articleRef={targetArticleRef} onDelete={handleDelete} onQuote={() => (isAuthenticated ? openPostModal(publication) : navigate('/signin'))} />
-        {isAuthenticated && <ReplyComposer targetId={id} onSubmit={(fd, meta) => submitOptimisticReply(queryClient, fd, user, publication, meta)} />}
-        <div>
-          {replies.length > 0 ? replies.map((c) => <ReplyThreadGroup key={c.id} reply={c} rootAuthorId={publication.author.id} rootAuthorUsername={publication.author.username} />) : isFetching ? (
-            <div className="p-8 text-center text-xs text-dark-muted flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin text-brand-400" /><span>Cargando respuestas...</span></div>
-          ) : <div className="p-8 text-center text-xs text-dark-muted">No hay respuestas todavía. ¡Sé el primero en responder!</div>}
-          <div className="pb-12" />
-        </div>
+        {isAuthenticated && (
+          <ThreadAncestorsList publicationId={publication.id} initialAncestors={ancestors} hasMoreInitial={Boolean(data?.has_more_ancestors)} totalAncestors={data?.total_ancestors || ancestors.length} />
+        )}
+        <PublicationDetailArticle publication={publication} repliesCount={isAuthenticated ? replies.length : 0} canDelete={canDelete} isAuthenticated={isAuthenticated} articleRef={targetArticleRef} onDelete={handleDelete} onQuote={() => (isAuthenticated ? openPostModal(publication) : navigate('/signin'))} />
+        {isAuthenticated ? (
+          <>
+            <ReplyComposer targetId={id} onSubmit={(fd, meta) => submitOptimisticReply(queryClient, fd, user, publication, meta)} />
+            <div>
+              {replies.length > 0 ? replies.map((c) => <ReplyThreadGroup key={c.id} reply={c} rootAuthorId={publication.author.id} rootAuthorUsername={publication.author.username} />) : isFetching ? (
+                <div className="p-8 text-center text-xs text-dark-muted flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin text-brand-400" /><span>Cargando respuestas...</span></div>
+              ) : <div className="p-8 text-center text-xs text-dark-muted">No hay respuestas todavía. ¡Sé el primero en responder!</div>}
+              <div className="pb-12" />
+            </div>
+          </>
+        ) : (
+          <GuestSignupPromptCard
+            message="¿Querés ver las respuestas y participar en esta conversación? Registrate"
+            subtitle="Crea una cuenta o inicia sesión para leer el hilo completo y responder."
+          />
+        )}
       </div>
     </PullToRefresh>
   );

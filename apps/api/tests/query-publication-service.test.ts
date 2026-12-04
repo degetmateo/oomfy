@@ -59,7 +59,7 @@ describe('QueryPublicationService Unit Tests', () => {
     (MongoPublicationRepository.findAncestors as any).mockResolvedValue(ancestors);
     (MongoPublicationRepository.findReplies as any).mockResolvedValue([]);
 
-    const result = await QueryPublicationService.getById('pub-leaf', undefined, 4);
+    const result = await QueryPublicationService.getById('pub-leaf', 'viewer-1', 4);
 
     expect(result.publication.id).toBe('pub-leaf');
     expect(result.total_ancestors).toBe(6);
@@ -74,7 +74,7 @@ describe('QueryPublicationService Unit Tests', () => {
     (MongoPublicationRepository.findAncestors as any).mockResolvedValue(ancestors);
     (MongoPublicationRepository.findReplies as any).mockResolvedValue([]);
 
-    const result = await QueryPublicationService.getById('pub-leaf', undefined, 4);
+    const result = await QueryPublicationService.getById('pub-leaf', 'viewer-1', 4);
 
     expect(result.total_ancestors).toBe(2);
     expect(result.has_more_ancestors).toBe(false);
@@ -82,12 +82,25 @@ describe('QueryPublicationService Unit Tests', () => {
     expect(result.ancestors.map((a) => a.id)).toEqual(['pub-0', 'pub-1']);
   });
 
+  it('omits ancestors and replies for unauthenticated guests with guest_limited flag', async () => {
+    (MongoPublicationRepository.findById as any).mockResolvedValue(samplePub);
+
+    const result = await QueryPublicationService.getById('pub-leaf', undefined, 4);
+
+    expect(result.publication.id).toBe('pub-leaf');
+    expect(result.guest_limited).toBe(true);
+    expect(result.ancestors).toEqual([]);
+    expect(result.replies).toEqual([]);
+    expect(MongoPublicationRepository.findAncestors).not.toHaveBeenCalled();
+    expect(MongoPublicationRepository.findReplies).not.toHaveBeenCalled();
+  });
+
   it('paginates earlier ancestors backwards from before_id', async () => {
     const ancestors = createAncestors(6);
     (MongoPublicationRepository.findById as any).mockResolvedValue(samplePub);
     (MongoPublicationRepository.findAncestors as any).mockResolvedValue(ancestors);
 
-    const result = await QueryPublicationService.getAncestors('pub-leaf', undefined, 'pub-2', 2);
+    const result = await QueryPublicationService.getAncestors('pub-leaf', 'viewer-1', 'pub-2', 2);
 
     expect(result.ancestors.map((a) => a.id)).toEqual(['pub-0', 'pub-1']);
     expect(result.has_more).toBe(false);

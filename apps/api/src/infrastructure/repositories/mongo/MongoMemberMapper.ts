@@ -14,13 +14,15 @@ export class MongoMemberMapper {
       link: doc.link || null,
       icon_url: doc.icon?.url || doc.icon_url || null,
       banner_url: doc.banner?.url || doc.banner_url || null,
-      created_at: doc.created_at || new Date().toISOString(),
+      created_at: doc.created_at instanceof Date ? doc.created_at.toISOString() : doc.created_at || new Date().toISOString(),
       follower_count: Math.max(0, doc.follower_count || 0),
       followed_count: Math.max(0, doc.followed_count || 0),
       publication_count: Math.max(0, doc.publication_count || 0),
       terms_accepted: doc.terms_accepted === true,
       terms_accepted_at: doc.terms_accepted_at || null,
       topics_onboarded_at: doc.topics_onboarded_at || null,
+      badges: Array.isArray(doc.badges) ? doc.badges : [],
+      invited_by_username: doc.invited_by_username || null,
       pinned_publication_id: doc.pinned_publication_id ? String(doc.pinned_publication_id) : null,
       pinned_publication: null,
       show_online_status: doc.show_online_status !== false,
@@ -29,12 +31,14 @@ export class MongoMemberMapper {
 
   public static buildUpsertOps(user: Partial<PublicUser> & { id: string; username: string }) {
     const setFields: Record<string, any> = {
-      _id: MongoIdHelper.toMongoId(user.id),
-      id: user.id,
+      id: String(user.id),
       username: user.username,
     };
-    for (const key of ['name', 'role', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'pinned_publication_id', 'show_online_status'] as const) {
+    for (const key of ['name', 'role', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'badges', 'invited_by_username', 'show_online_status'] as const) {
       if (user[key] !== undefined) setFields[key] = user[key];
+    }
+    if (user.pinned_publication_id !== undefined) {
+      setFields.pinned_publication_id = user.pinned_publication_id ? MongoIdHelper.toMongoId(user.pinned_publication_id) : null;
     }
     if (user.icon_url !== undefined) {
       setFields.icon_url = user.icon_url;
@@ -45,11 +49,17 @@ export class MongoMemberMapper {
       setFields.banner = user.banner_url ? { url: user.banner_url } : null;
     }
 
-    const onInsertFields: Record<string, any> = { follower_count: 0, followed_count: 0, publication_count: 0 };
+    const onInsertFields: Record<string, any> = {
+      _id: MongoIdHelper.toMongoId(user.id),
+      follower_count: 0,
+      followed_count: 0,
+      publication_count: 0,
+    };
     if (setFields.name === undefined) onInsertFields.name = user.name || user.username;
     if (setFields.role === undefined) onInsertFields.role = user.role || 'member';
     if (setFields.created_at === undefined) onInsertFields.created_at = new Date().toISOString();
     if (setFields.terms_accepted === undefined) onInsertFields.terms_accepted = false;
+    if (setFields.badges === undefined) onInsertFields.badges = [];
     if (setFields.show_online_status === undefined) onInsertFields.show_online_status = true;
 
     return { $set: setFields, $setOnInsert: onInsertFields };

@@ -39,34 +39,37 @@ describe('Publication Interactions Endpoints', () => {
     await MongoDatabase.close();
   });
 
-  it('returns 404 when querying interactions of a non-existent publication', async () => {
+  it('requires authentication and returns 404 when querying interactions of a non-existent publication', async () => {
     const invalidId = '00000000-0000-0000-0000-000000000000';
-    const resLikes = await request(server.app).get(`/publications/${invalidId}/interactions/likes`);
-    const resShares = await request(server.app).get(`/publications/${invalidId}/interactions/shares`);
-    const resQuotes = await request(server.app).get(`/publications/${invalidId}/interactions/quotes`);
+    const guestRes = await request(server.app).get(`/publications/${invalidId}/interactions/likes`);
+    expect(guestRes.status).toBe(401);
+
+    const resLikes = await request(server.app).get(`/publications/${invalidId}/interactions/likes`).set('Authorization', `Bearer ${token}`);
+    const resShares = await request(server.app).get(`/publications/${invalidId}/interactions/shares`).set('Authorization', `Bearer ${token}`);
+    const resQuotes = await request(server.app).get(`/publications/${invalidId}/interactions/quotes`).set('Authorization', `Bearer ${token}`);
 
     expect(resLikes.status).toBe(404);
     expect(resShares.status).toBe(404);
     expect(resQuotes.status).toBe(404);
   });
 
-  it('allows unauthenticated and paginated interaction queries on an existing post', async () => {
-    const feedRes = await request(server.app).get('/publications?limit=1');
+  it('allows authenticated paginated interaction queries on an existing post', async () => {
+    const feedRes = await request(server.app).get('/publications?limit=1').set('Authorization', `Bearer ${token}`);
     expect(feedRes.status).toBe(200);
     const pubId = feedRes.body.data[0]?.id;
     if (!pubId) return;
 
-    const likesRes = await request(server.app).get(`/publications/${pubId}/interactions/likes?limit=5&offset=0`);
+    const likesRes = await request(server.app).get(`/publications/${pubId}/interactions/likes?limit=5&offset=0`).set('Authorization', `Bearer ${token}`);
     expect(likesRes.status).toBe(200);
     expect(likesRes.body.success).toBe(true);
     expect(Array.isArray(likesRes.body.data)).toBe(true);
 
-    const sharesRes = await request(server.app).get(`/publications/${pubId}/interactions/shares?limit=5&offset=0`);
+    const sharesRes = await request(server.app).get(`/publications/${pubId}/interactions/shares?limit=5&offset=0`).set('Authorization', `Bearer ${token}`);
     expect(sharesRes.status).toBe(200);
     expect(sharesRes.body.success).toBe(true);
     expect(Array.isArray(sharesRes.body.data)).toBe(true);
 
-    const quotesRes = await request(server.app).get(`/publications/${pubId}/interactions/quotes?limit=5&offset=0`);
+    const quotesRes = await request(server.app).get(`/publications/${pubId}/interactions/quotes?limit=5&offset=0`).set('Authorization', `Bearer ${token}`);
     expect(quotesRes.status).toBe(200);
     expect(quotesRes.body.success).toBe(true);
     expect(Array.isArray(quotesRes.body.data)).toBe(true);
@@ -84,7 +87,7 @@ describe('Publication Interactions Endpoints', () => {
       .post(`/interactions/${pubId}/upvote`)
       .set('Authorization', `Bearer ${token}`);
 
-    const likesRes = await request(server.app).get(`/publications/${pubId}/interactions/likes`);
+    const likesRes = await request(server.app).get(`/publications/${pubId}/interactions/likes`).set('Authorization', `Bearer ${token}`);
     expect(likesRes.status).toBe(200);
     expect(likesRes.body.data.some((u: any) => u.username === user.username)).toBe(true);
 
@@ -92,7 +95,7 @@ describe('Publication Interactions Endpoints', () => {
       .post(`/interactions/${pubId}/share`)
       .set('Authorization', `Bearer ${token}`);
 
-    const sharesRes = await request(server.app).get(`/publications/${pubId}/interactions/shares`);
+    const sharesRes = await request(server.app).get(`/publications/${pubId}/interactions/shares`).set('Authorization', `Bearer ${token}`);
     expect(sharesRes.status).toBe(200);
     expect(sharesRes.body.data.some((u: any) => u.username === user.username)).toBe(true);
   });

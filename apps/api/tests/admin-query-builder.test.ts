@@ -4,8 +4,10 @@ import { AdminUserQueryBuilder } from '../src/services/admin/AdminUserQueryBuild
 describe('AdminUserQueryBuilder', () => {
   it('builds basic select query without filters', () => {
     const { sql, params } = AdminUserQueryBuilder.build({});
-    expect(sql).toContain('FROM members');
-    expect(sql).toContain('ORDER BY created_at DESC');
+    expect(sql).toContain('FROM members m LEFT JOIN members inv ON inv.id = m.invited_by_id');
+    expect(sql).toContain('m.badges');
+    expect(sql).toContain('inv.username AS invited_by_username');
+    expect(sql).toContain('ORDER BY m.created_at DESC');
     expect(params).toEqual([30, 0]);
   });
 
@@ -20,13 +22,13 @@ describe('AdminUserQueryBuilder', () => {
       offset: 5,
     });
 
-    expect(sql).toContain('FROM members WHERE');
-    expect(sql).toContain('username ILIKE $1 OR name ILIKE $1');
+    expect(sql).toContain('WHERE');
+    expect(sql).toContain('m.username ILIKE $1 OR m.name ILIKE $1');
     expect(sql).not.toContain('email');
-    expect(sql).toContain('role = $2');
-    expect(sql).toContain('status = $3');
-    expect(sql).toContain('created_at >= $4::timestamptz');
-    expect(sql).toContain('created_at <= $5::timestamptz');
+    expect(sql).toContain('m.role = $2');
+    expect(sql).toContain('m.status = $3');
+    expect(sql).toContain('m.created_at >= $4::timestamptz');
+    expect(sql).toContain('m.created_at <= $5::timestamptz');
     expect(sql).toContain('LIMIT $6 OFFSET $7');
     expect(params).toEqual(['%alice%', 'admin', 'active', '2026-01-01', '2026-12-31', 15, 5]);
   });

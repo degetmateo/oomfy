@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { LIMITS } from '../constants/limits.js';
 import { UsernameSchema, USERNAME_REGEX } from './user.schemas.js';
 import { emptyToNull } from './url.schemas.js';
+import { GrantableBadgeIdSchema } from './invite.schemas.js';
 
 export const SystemSettingsUpdateSchema = z
   .object({
@@ -9,6 +10,14 @@ export const SystemSettingsUpdateSchema = z
     disable_profile_editing: z.boolean().optional(),
     disable_signups: z.boolean().optional(),
     disable_signins: z.boolean().optional(),
+    invite_only_signups: z.boolean().optional(),
+    allow_member_invites: z.boolean().optional(),
+    member_invite_cooldown_hours: z.coerce
+      .number()
+      .int()
+      .min(LIMITS.INVITE_COOLDOWN_HOURS_MIN)
+      .max(LIMITS.INVITE_COOLDOWN_HOURS_MAX)
+      .optional(),
   })
   .strict();
 
@@ -19,6 +28,7 @@ export const AdminUserUpdateSchema = z.object({
   password: z.string().min(LIMITS.PASSWORD_MIN).max(LIMITS.PASSWORD_MAX).optional(),
   status: z.enum(['pending', 'active', 'suspended']).optional(),
   role: z.enum(['member', 'tester', 'mod', 'admin']).optional(),
+  badges: z.array(GrantableBadgeIdSchema).max(10).optional(),
 });
 
 export const AdminUserStatusSchema = z.object({

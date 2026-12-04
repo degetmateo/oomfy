@@ -28,7 +28,7 @@ export const AdminUserRow: React.FC<AdminUserRowProps> = ({
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-xs font-bold text-white truncate">{user.name}</span>
           <span className="text-[11px] text-dark-muted">@{user.username}</span>
-          <PixelBadge role={user.role} />
+          <PixelBadge role={user.role} badges={user.badges} />
           {isSuspended && (
             <span className="px-1 text-[9px] bg-red-500/20 text-red-400 border border-red-500/40">
               SUSPENDIDO
@@ -40,8 +40,12 @@ export const AdminUserRow: React.FC<AdminUserRowProps> = ({
             </span>
           )}
         </div>
-        <p className="text-[10px] text-dark-muted truncate mt-0.5">
+        <p className="text-[10px] text-dark-muted truncate mt-0.5 flex flex-wrap gap-2">
           {formattedDate && <time dateTime={user.created_at}>Creado: {formattedDate}</time>}
+          {user.invited_by_username && <span>• Invitado por @{user.invited_by_username}</span>}
+          {typeof user.invited_count === 'number' && user.invited_count > 0 && (
+            <span>• Invitaciones usadas: {user.invited_count}</span>
+          )}
         </p>
       </div>
 

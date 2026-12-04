@@ -47,6 +47,7 @@ export const SubthreadPreviewItem: React.FC<Props> = ({
           name={item.author.name}
           username={item.author.username}
           role={item.author.role}
+          badges={item.author.badges}
           createdAt={item.created_at}
           compact
           badgeSlot={authorBadge}

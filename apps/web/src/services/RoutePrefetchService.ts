@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { Publication, PublicUser } from '@oomfy/shared';
 import { ApiClient } from './api.js';
 import { NotificationController } from '../controllers/NotificationController.js';
+import { useAuthStore } from '../stores/authStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
@@ -12,7 +13,7 @@ import { loadSavedTimelineTab } from '../components/publication/HomeTimelineTabs
 const PREFETCH_STALE_MS = 2 * 60 * 1000;
 const STATIC_TOP_ROUTES = new Set([
   'signin', 'signup', 'verify', 'reset-password', 'explore', 'notifications',
-  'chats', 'bookmarks', 'settings', 'admin', 'moderation', 'terms', 'privacy', 'external',
+  'chats', 'bookmarks', 'invites', 'settings', 'admin', 'moderation', 'terms', 'privacy', 'external',
 ]);
 const nextCursorParam = (lastPage: { data?: Publication[]; next_cursor?: string | null }) => {
   if (lastPage && 'next_cursor' in lastPage) return lastPage.next_cursor || undefined;
@@ -61,6 +62,19 @@ export class RoutePrefetchService {
 
   public static prefetchRouteData(queryClient: QueryClient, path: string): void {
     const cleanPath = path.split('?')[0];
+    const isAuthenticated = useAuthStore.getState().isAuthenticated;
+    if (!isAuthenticated) {
+      const profileMatch = cleanPath.match(/^\/([a-zA-Z0-9_]{3,30})$/);
+      if (profileMatch && !STATIC_TOP_ROUTES.has(profileMatch[1].toLowerCase())) {
+        const username = profileMatch[1].toLowerCase();
+        queryClient.prefetchQuery({
+          queryKey: ['profile', username],
+          queryFn: () => ApiClient.get<{ success: boolean; data: PublicUser }>(`/members/${username}`),
+          staleTime: PREFETCH_STALE_MS,
+        }).catch(() => {});
+      }
+      return;
+    }
     if (cleanPath === '/') {
       const tab = loadSavedTimelineTab();
       if (tab === 'foryou') {

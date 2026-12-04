@@ -32,6 +32,7 @@ export const ThreadAncestorCard: React.FC<Props> = ({ post: rawPost, showTopLine
           name={post.author.name}
           username={post.author.username}
           role={post.author.role}
+          badges={post.author.badges}
           createdAt={post.created_at}
           compact
         />

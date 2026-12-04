@@ -20,6 +20,7 @@ export interface FeedParams {
   hasMedia?: boolean | null;
   limit?: number;
   userId?: string;
+  skipThreadPreviews?: boolean;
 }
 
 export class MongoPublicationRepository {

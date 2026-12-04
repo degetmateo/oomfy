@@ -43,7 +43,13 @@ export const SharedPublicationCard: React.FC<Props> = ({ post: rawPost, canDelet
             <PixelAvatar src={original.author.icon_url} username={original.author.username} sizeClass="w-12 h-12" />
           </div>
           <div className="flex-1 min-w-0 flex flex-col gap-2.5">
-            <PublicationHeader name={original.author.name} username={original.author.username} role={original.author.role} createdAt={original.created_at} />
+            <PublicationHeader
+              name={original.author.name}
+              username={original.author.username}
+              role={original.author.role}
+              badges={original.author.badges}
+              createdAt={original.created_at}
+            />
             <PublicationContentBlocks post={original} variant="feed" />
           </div>
         </div>

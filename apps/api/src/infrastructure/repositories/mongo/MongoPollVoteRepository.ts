@@ -56,11 +56,12 @@ export class MongoPollVoteRepository {
     userId: string,
     optionId: string
   ): Promise<'inserted' | 'duplicate'> {
-    const id = MongoIdHelper.toMongoId(uuidv7());
+    const rawId = uuidv7();
+    const id = MongoIdHelper.toMongoId(rawId);
     try {
       await this.votesCol().insertOne({
         _id: id,
-        id,
+        id: rawId,
         publication_id: MongoIdHelper.toMongoId(pubId),
         user_id: MongoIdHelper.toMongoId(userId),
         option_id: optionId,

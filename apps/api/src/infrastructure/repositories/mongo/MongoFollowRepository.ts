@@ -23,11 +23,11 @@ export class MongoFollowRepository {
         $setOnInsert: {
           ...relation,
           _id: MongoIdHelper.toMongoId(idVal),
-          id: idVal,
+          id: String(idVal),
           follower_id: followerUuid,
           followed_id: followedUuid,
-          follower: relation.follower ? { ...relation.follower, id: followerUuid } : relation.follower,
-          followed: relation.followed ? { ...relation.followed, id: followedUuid } : relation.followed,
+          follower: relation.follower ? { ...relation.follower, _id: followerUuid, id: String(relation.follower_id) } : relation.follower,
+          followed: relation.followed ? { ...relation.followed, _id: followedUuid, id: String(relation.followed_id) } : relation.followed,
         },
       },
       { upsert: true }

@@ -70,11 +70,19 @@ export const TimelineFeedList: React.FC<{
   return (
     <>
       <div ref={listContainerRef} tabIndex={-1} className="divide-y divide-dark-border outline-none">
-        {posts.map((post, idx) => (
-          <div key={post.id} data-feed-post-id={post.id}>
-            <PublicationCard post={post} index={idx} />
-          </div>
-        ))}
+        {(() => {
+          const seen = new Map<string, number>();
+          return posts.map((post, idx) => {
+            const count = seen.get(post.id) || 0;
+            seen.set(post.id, count + 1);
+            const rowKey = count === 0 ? post.id : `${post.id}-dup-${count}`;
+            return (
+              <div key={rowKey} data-feed-post-id={post.id}>
+                <PublicationCard post={post} index={idx} />
+              </div>
+            );
+          });
+        })()}
       </div>
       <div ref={loadMoreRef} className="py-4 text-center text-xs text-dark-muted">
         {isFetchingNextPage && <span>Cargando más publicaciones...</span>}

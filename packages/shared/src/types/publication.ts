@@ -1,5 +1,6 @@
 import { Role } from './user.js';
 import { PublicationPoll } from './poll.js';
+import type { GrantableBadgeId } from './badge.js';
 import type { PublicationTopic, PublicationMetrics } from './topic.js';
 
 export type PublicationType = 'default' | 'reply' | 'quote' | 'shared';
@@ -11,6 +12,7 @@ export interface AuthorSnapshot {
   role: Role;
   icon_url: string | null;
   banner_url: string | null;
+  badges?: GrantableBadgeId[];
 }
 
 export type MediaWarning = 'spoiler' | 'sensitive';

@@ -40,3 +40,9 @@ export class ConflictError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message: string = 'Demasiadas solicitudes. Intenta más tarde.') {
+    super(message, 429);
+  }
+}
+

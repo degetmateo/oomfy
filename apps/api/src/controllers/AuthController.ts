@@ -6,6 +6,7 @@ import { TokenRefreshService } from '../services/auth/TokenRefreshService.js';
 import { ForgotPasswordService } from '../services/auth/ForgotPasswordService.js';
 import { ForgotUsernameService } from '../services/auth/ForgotUsernameService.js';
 import { ResetPasswordService } from '../services/auth/ResetPasswordService.js';
+import { InviteCodeService } from '../services/invites/InviteCodeService.js';
 import { ClientInfoParser } from '../infrastructure/adapters/ClientInfoParser.js';
 import { TokenService } from '../infrastructure/adapters/TokenService.js';
 import { PostgresSessionRepository } from '../infrastructure/repositories/postgres/PostgresSessionRepository.js';
@@ -85,5 +86,8 @@ export class AuthController {
   }
   public static async resetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
     try { res.status(200).json({ success: true, ...(await ResetPasswordService.execute(req.body.token, req.body.new_password)) }); } catch (err) { next(err); }
+  }
+  public static async signupConfig(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try { res.status(200).json({ success: true, data: await InviteCodeService.getPublicSignupConfig() }); } catch (err) { next(err); }
   }
 }

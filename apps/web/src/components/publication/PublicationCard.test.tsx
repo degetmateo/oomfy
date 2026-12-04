@@ -28,7 +28,7 @@ describe('PublicationCard Component', () => {
     comments_count: 3,
   };
 
-  it('renders author information and content without role badge on publications', () => {
+  it('renders author information, Discord badge button, and content without legacy [ADMIN] text', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
@@ -40,6 +40,7 @@ describe('PublicationCard Component', () => {
     expect(screen.getByText('Pixel Master')).toBeInTheDocument();
     expect(screen.getByText('@pixeldev')).toBeInTheDocument();
     expect(screen.queryByText('[ADMIN]')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Administrador/i })).toBeInTheDocument();
     expect(screen.getByText('Probando el diseño retro pixel de oomfy!')).toBeInTheDocument();
     expect(screen.getByText('42')).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();

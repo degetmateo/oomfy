@@ -26,6 +26,7 @@ export function buildNavItems(
     { to: '/notifications', label: 'Notificaciones', icon: 'notifications', badge: badges.pendingNotifs },
     { to: '/chats', label: 'Mensajes', icon: 'messages', badge: badges.unreadMessages },
     { to: '/bookmarks', label: 'Guardados', icon: 'bookmarks' },
+    { to: '/invites', label: 'Invitaciones', icon: 'invites' },
     { to: `/${user.username}`, label: 'Perfil', icon: 'member' },
     { to: '/settings', label: 'Configuración', icon: 'settings' },
     ...(user.role === 'admin' ? [{ to: '/admin', label: 'Administración', icon: 'admin' as const }] : []),
@@ -49,6 +50,7 @@ export function buildMobileDrawerNavItems(user: PublicUser | null): NavItemConfi
   return [
     { to: `/${user.username}`, label: 'Perfil', icon: 'member' },
     { to: '/bookmarks', label: 'Guardados', icon: 'bookmarks' },
+    { to: '/invites', label: 'Invitaciones', icon: 'invites' },
     { to: '/settings', label: 'Configuración', icon: 'settings' },
     ...(user.role === 'admin' ? [{ to: '/admin', label: 'Administración', icon: 'admin' as const }] : []),
     ...(user.role === 'mod' || user.role === 'admin'

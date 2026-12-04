@@ -42,7 +42,7 @@ export class MongoEmoteRepository {
       name_lower: emote.name.toLowerCase(),
       image_url: emote.image_url,
       delete_url: emote.delete_url || null,
-      creator_id: String(emote.creator_id),
+      creator_id: MongoIdHelper.toMongoId(emote.creator_id),
       creator_username: emote.creator_username,
       created_at: emote.created_at,
     };

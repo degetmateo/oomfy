@@ -53,6 +53,7 @@ export class PublicationMapper {
       author: {
         id: authorRawId || '', username: authorUsername, name: doc.author?.name || doc.author?.username || 'Anonymous',
         role: doc.author?.role || 'member', icon_url: storedIcon || (hasExplicitNullIcon ? null : dynamicIcon), banner_url: storedBanner || null,
+        badges: Array.isArray(doc.author?.badges) ? doc.author.badges : [],
       },
       type: doc.type || 'default', content: doc.content || null,
       created_at: doc.created_at ? new Date(doc.created_at).toISOString() : new Date().toISOString(),
@@ -75,19 +76,31 @@ export class PublicationMapper {
   public static sanitizeEmbeds = (rawEmbeds?: any[]): any[] => PublicationMediaSanitizer.sanitizeEmbeds(rawEmbeds);
   public static sanitizeImages = (images?: any[]): MediaItem[] => PublicationMediaSanitizer.sanitizeImages(images);
 
-  public static toPersistence(publication: Publication): Record<string, any> {
+  public static toPersistence(publication: Publication, depth: number = 0): Record<string, any> {
     const clean = PublicationMapper.stripViewerFlags(publication);
     const pubMongoId = MongoIdHelper.toMongoId(publication.id);
     const parentMongoId = publication.parent_publication_id ? MongoIdHelper.toMongoId(publication.parent_publication_id) : null;
     const rootMongoId = publication.root_publication_id ? MongoIdHelper.toMongoId(publication.root_publication_id) : null;
     const authorMongoId = publication.author?.id ? MongoIdHelper.toMongoId(publication.author.id) : null;
     return {
-      ...clean, _id: pubMongoId, id: pubMongoId,
-      parent_publication_id: parentMongoId, target_publication_id: parentMongoId, root_publication_id: rootMongoId,
+      ...clean,
+      _id: pubMongoId,
+      id: String(publication.id),
+      parent_publication_id: parentMongoId,
+      target_publication_id: parentMongoId,
+      root_publication_id: rootMongoId,
       thread_ids: publication.thread_ids?.map((t) => MongoIdHelper.toMongoId(t)) || [],
-      author: { ...publication.author, _id: authorMongoId, id: authorMongoId },
+      author: { ...publication.author, _id: authorMongoId, id: String(publication.author?.id || '') },
       poll: PollMapper.toPersistence(publication.poll),
-      topics: (publication.topics || []).map((t) => ({ topic_id: MongoIdHelper.toMongoId(t.topic_id), slug: t.slug, confidence: t.confidence })),
+      topics: (publication.topics || []).map((t) => ({
+        topic_id: t.topic_id ? MongoIdHelper.toMongoId(t.topic_id) : '',
+        slug: t.slug,
+        confidence: t.confidence,
+      })),
+      target_publication:
+        clean.target_publication && depth < 1
+          ? PublicationMapper.toPersistence(clean.target_publication, depth + 1)
+          : null,
       views_count: Math.max(0, publication.views_count || 0),
       created_at: publication.created_at ? new Date(publication.created_at) : new Date(),
       upvote_count: Math.max(0, publication.upvotes_count || 0),

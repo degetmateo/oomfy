@@ -1,4 +1,4 @@
-import { Role } from '@oomfy/shared';
+import { GrantableBadgeId, Role } from '@oomfy/shared';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
 import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
 import { CrossCollectionSyncRepository } from './CrossCollectionSyncRepository.js';
@@ -9,6 +9,7 @@ export interface UserProfileSyncInput {
   icon_url?: string | null;
   banner_url?: string | null;
   role?: Role;
+  badges?: GrantableBadgeId[];
 }
 
 export class UserSyncService {
@@ -46,6 +47,11 @@ export class UserSyncService {
       pubSet['author.role'] = input.role;
       targetPubSet['target_publication.author.role'] = input.role;
       senderSet['sender.role'] = input.role;
+    }
+    if (input.badges !== undefined) {
+      pubSet['author.badges'] = input.badges;
+      targetPubSet['target_publication.author.badges'] = input.badges;
+      senderSet['sender.badges'] = input.badges;
     }
     return { pubSet, targetPubSet, followerSet, followedSet, senderSet };
   }

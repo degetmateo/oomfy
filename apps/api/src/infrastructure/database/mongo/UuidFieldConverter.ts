@@ -30,10 +30,20 @@ export class UuidFieldConverter {
     return val;
   }
 
+  private static bsonToString(val: any): string {
+    if (val instanceof UUID) return val.toString();
+    if (val?._bsontype === 'Binary' && typeof val.toUUID === 'function') {
+      try {
+        return val.toUUID().toString();
+      } catch {}
+    }
+    return String(val);
+  }
+
   public static convertDeep(obj: any, keyName?: string): any {
-    if (!obj) return obj;
+    if (!obj || obj instanceof Date) return obj;
     if (this.isBsonUuid(obj)) {
-      if (keyName === 'id') return obj.toString();
+      if (keyName === 'id') return this.bsonToString(obj);
       return obj;
     }
     if (keyName === 'id') return obj;
@@ -59,10 +69,14 @@ export class UuidFieldConverter {
 
   public static hasChanged(a: any, b: any): boolean {
     if (a === b) return false;
-    if (a instanceof UUID || a?._bsontype === 'Binary') {
-      if (!(b instanceof UUID || b?._bsontype === 'Binary')) return true;
-      return a.toString() !== b.toString();
+    if (a instanceof Date || b instanceof Date) {
+      return !(a instanceof Date && b instanceof Date && a.getTime() === b.getTime());
     }
+    if (this.isBsonUuid(a)) {
+      if (!this.isBsonUuid(b)) return true;
+      return this.bsonToString(a) !== this.bsonToString(b);
+    }
+    if (this.isBsonUuid(b)) return true;
     if (Array.isArray(a)) {
       if (!Array.isArray(b) || a.length !== b.length) return true;
       return a.some((item, idx) => this.hasChanged(item, b[idx]));

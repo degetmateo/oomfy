@@ -84,7 +84,7 @@ export const ProfileInfo: React.FC<Props> = ({ user: rawUser, isOwnProfile = fal
       <div className="mt-2">
         <div className="flex items-center gap-2 flex-wrap">
           <h2 className="text-lg font-bold text-white">{user.name}</h2>
-          <PixelBadge role={user.role} />
+          <PixelBadge role={user.role} badges={user.badges} variant="profile" />
           {user.follows_you && !isOwnProfile && (
             <span className="text-[10px] bg-dark-card border border-dark-border text-brand-400 px-1.5 py-0.5 rounded font-mono uppercase">
               Te sigue

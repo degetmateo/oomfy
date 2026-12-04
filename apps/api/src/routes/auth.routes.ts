@@ -16,6 +16,7 @@ const strictLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20, pre
 const recoveryLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, prefix: 'auth-recovery' });
 const refreshLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60, prefix: 'auth-refresh' });
 
+router.get('/signup-config', AuthController.signupConfig);
 router.post('/signup', strictLimiter, ValidateRequest.body(SignupSchema), AuthController.signup);
 router.post('/verify', strictLimiter, ValidateRequest.body(VerifyAccountSchema), AuthController.verify);
 router.post('/signin', strictLimiter, ValidateRequest.body(SigninSchema), AuthController.signin);

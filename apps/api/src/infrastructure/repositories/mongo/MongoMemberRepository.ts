@@ -16,7 +16,8 @@ export class MongoMemberRepository {
   }
 
   public static async setPinnedPublication(id: string, publicationId: string | null): Promise<void> {
-    await this.getCollection().updateOne(MongoIdHelper.idFilter(id), { $set: { pinned_publication_id: publicationId } });
+    const pinnedVal = publicationId ? MongoIdHelper.toMongoId(publicationId) : null;
+    await this.getCollection().updateOne(MongoIdHelper.idFilter(id), { $set: { pinned_publication_id: pinnedVal } });
   }
 
   public static async setOnlineStatusVisibility(id: string, showOnlineStatus: boolean): Promise<void> {
@@ -30,6 +31,18 @@ export class MongoMemberRepository {
 
   public static async setTopicsOnboardedAt(userId: string, iso: string): Promise<void> {
     await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { topics_onboarded_at: iso } });
+  }
+
+  public static async setInviteCooldownResetAt(userId: string, iso: string): Promise<void> {
+    await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { invite_cooldown_reset_at: iso } });
+  }
+
+  public static async setBadges(userId: string, badges: string[]): Promise<void> {
+    await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { badges } });
+  }
+
+  public static async getRawInviteMeta(userId: string): Promise<{ invite_cooldown_reset_at?: string | null } | null> {
+    return this.getCollection().findOne(MongoIdHelper.idFilter(userId), { projection: { invite_cooldown_reset_at: 1 } });
   }
 
   public static async findByUsername(username: string): Promise<PublicUser | null> {

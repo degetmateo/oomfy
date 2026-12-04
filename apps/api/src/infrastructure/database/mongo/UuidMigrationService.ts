@@ -13,6 +13,15 @@ export class UuidMigrationService {
     'reports',
     'publications',
     'members',
+    'blocks',
+    'emotes',
+    'bookmark_folders',
+    'bookmarks',
+    'poll_votes',
+    'topics',
+    'user_topic_affinity',
+    'user_author_affinity',
+    'invite_codes',
   ];
 
   public static async migrateCollection(colName: string): Promise<number> {
@@ -30,10 +39,18 @@ export class UuidMigrationService {
         if (UuidFieldConverter.isUuidString(rawId)) {
           try {
             const bsonUuid = new UUID(rawId);
-            await col.deleteOne({ _id: doc._id } as any);
-            currentDoc = { ...doc, _id: bsonUuid as any, id: rawId };
-            await col.insertOne(currentDoc as any);
-            updatedCount++;
+            const collision = await col.findOne({ _id: bsonUuid } as any, { projection: { _id: 1 } });
+            if (!collision) {
+              const replacement = { ...doc, _id: bsonUuid as any, id: rawId };
+              await col.deleteOne({ _id: doc._id } as any);
+              try {
+                await col.insertOne(replacement as any);
+                currentDoc = replacement;
+                updatedCount++;
+              } catch {
+                await col.insertOne(doc as any).catch(() => {});
+              }
+            }
           } catch {}
         }
       }

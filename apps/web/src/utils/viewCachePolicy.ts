@@ -8,6 +8,7 @@ const STATIC_ROUTES = new Set([
   '/notifications',
   '/chats',
   '/bookmarks',
+  '/invites',
   '/settings',
   '/admin',
   '/moderation',
@@ -58,6 +59,7 @@ export function shouldCacheViewRoute(
     '/notifications',
     '/chats',
     '/bookmarks',
+    '/invites',
     '/settings',
   ]);
   if (authOnlyStatic.has(key) || key.startsWith('/t/')) {

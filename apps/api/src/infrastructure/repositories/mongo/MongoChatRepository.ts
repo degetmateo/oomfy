@@ -58,11 +58,11 @@ export class MongoChatRepository {
     const userBUuid = MongoIdHelper.toMongoId(userB.id);
 
     const doc: any = {
-      _id: chatUuid, id: chatUuid, type: 'private',
+      _id: chatUuid, id: String(chatId), type: 'private',
       participant_ids: [userAUuid, userBUuid],
       participants: [
-        { ...userA, id: userAUuid, user_id: userAUuid },
-        { ...userB, id: userBUuid, user_id: userBUuid },
+        { ...userA, id: String(userA.id), user_id: userAUuid },
+        { ...userB, id: String(userB.id), user_id: userBUuid },
       ],
       last_message: null, created_at: now, updated_at: now,
     };
@@ -82,7 +82,7 @@ export class MongoChatRepository {
   }
 
   public static async updateLastMessage(chatId: string, lastMessage: { id: string; content: string; sender_id: string; created_at: string }): Promise<void> {
-    const lastMsgDoc = { ...lastMessage, id: MongoIdHelper.toMongoId(lastMessage.id), sender_id: MongoIdHelper.toMongoId(lastMessage.sender_id) };
+    const lastMsgDoc = { ...lastMessage, id: String(lastMessage.id), sender_id: MongoIdHelper.toMongoId(lastMessage.sender_id) };
     await this.getCollection().updateOne(
       MongoIdHelper.idFilter(chatId) as any,
       { $set: { last_message: lastMsgDoc, updated_at: lastMessage.created_at } }

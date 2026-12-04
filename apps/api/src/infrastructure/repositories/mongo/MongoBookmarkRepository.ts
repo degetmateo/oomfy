@@ -109,7 +109,7 @@ export class MongoBookmarkRepository {
     const userUuid = MongoIdHelper.toMongoId(userId);
     const doc = {
       _id: uuidId,
-      id: uuidId,
+      id,
       user_id: userUuid,
       name,
       name_lower: name.toLowerCase(),
@@ -173,7 +173,7 @@ export class MongoBookmarkRepository {
     const id = uuidv7();
     const doc = {
       _id: MongoIdHelper.toMongoId(id),
-      id: MongoIdHelper.toMongoId(id),
+      id,
       user_id: MongoIdHelper.toMongoId(userId),
       publication_id: MongoIdHelper.toMongoId(publicationId),
       folder_id: normalizedFolder ? MongoIdHelper.toMongoId(normalizedFolder) : null,

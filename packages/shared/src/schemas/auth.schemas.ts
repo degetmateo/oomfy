@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { LIMITS } from '../constants/limits.js';
 import { UsernameSchema } from './user.schemas.js';
+import { emptyToNull } from './url.schemas.js';
+import { InviteCodeStringSchema } from './invite.schemas.js';
 
 export const SignupSchema = z.object({
   email: z
@@ -21,6 +23,7 @@ export const SignupSchema = z.object({
   accepted_terms: z.literal(true, {
     error: 'Debes aceptar la Política de Privacidad y los Términos y Condiciones para crear una cuenta.',
   }),
+  invite_code: z.preprocess(emptyToNull, InviteCodeStringSchema.nullable().optional()),
 });
 
 export const SigninSchema = z.object({

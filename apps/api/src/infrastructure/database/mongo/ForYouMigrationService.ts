@@ -81,7 +81,12 @@ export class ForYouMigrationService {
     );
     let batch: Array<{ updateOne: { filter: any; update: any } }> = [];
     for await (const doc of cursor) {
-      const topics = PublicationTopicClassifier.classify(doc.content, doc.embeds, catalog);
+      const classified = PublicationTopicClassifier.classify(doc.content, doc.embeds, catalog);
+      const topics = classified.map((t) => ({
+        topic_id: t.topic_id ? MongoIdHelper.toMongoId(t.topic_id) : '',
+        slug: t.slug,
+        confidence: t.confidence,
+      }));
       batch.push({ updateOne: { filter: { _id: doc._id }, update: { $set: { topics } } } });
       if (batch.length >= 200) {
         await publications.bulkWrite(batch, { ordered: false });

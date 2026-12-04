@@ -44,9 +44,9 @@ export class MongoMessageRepository {
     const persistedQuote = data.quoted_publication ? PublicationMapper.toPersistence(data.quoted_publication) : null;
     const domainQuote = persistedQuote ? PublicationMapper.toDomain(persistedQuote) : null;
     const doc: any = {
-      _id: messageUuid, id: messageUuid, chat_id: MongoIdHelper.toMongoId(data.chat_id!), sender_id: senderUuid,
-      sender: { ...data.sender!, id: senderUuid }, content: data.content || '',
-      reply_to: data.reply_to ? { ...data.reply_to, id: MongoIdHelper.toMongoId(data.reply_to.id) } : null,
+      _id: messageUuid, id: String(id), chat_id: MongoIdHelper.toMongoId(data.chat_id!), sender_id: senderUuid,
+      sender: { ...data.sender!, _id: senderUuid, id: String(data.sender_id) }, content: data.content || '',
+      reply_to: data.reply_to ? { ...data.reply_to, id: String(data.reply_to.id) } : null,
       reply_to_id: data.reply_to_id ? MongoIdHelper.toMongoId(data.reply_to_id) : null,
       media_urls: data.media_urls || [], gif_url: data.gif_url || null,
       embeds: sanitizedEmbeds,

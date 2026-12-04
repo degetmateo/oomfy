@@ -45,6 +45,15 @@ export class AdminUserController {
     }
   }
 
+  public static async setUserBadges(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await AdminUserService.setUserBadges(req.params.id, req.body.badges);
+      res.status(200).json({ success: true, ...result });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   public static async revokeUserSessions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await AdminSessionService.revokeUserSessions(req.params.id);

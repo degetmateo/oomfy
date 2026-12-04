@@ -39,6 +39,8 @@ export class VerifyService {
       role: user.role,
       terms_accepted: Boolean(user.terms_accepted),
       terms_accepted_at: user.terms_accepted_at || null,
+      badges: user.badges || [],
+      invited_by_username: user.invited_by_username || null,
     });
 
     const sessionId = uuidv7();

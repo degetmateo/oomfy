@@ -49,16 +49,21 @@ describe('Publication Pin Endpoints', () => {
     expect(pin1Res.status).toBe(200);
     expect(pin1Res.body.pinned_publication_id).toBe(pubId1);
 
-    let profileRes = await request(server.app).get(`/members/${user.username}`);
+    let profileRes = await request(server.app).get(`/members/${user.username}`).set('Authorization', `Bearer ${token}`);
     expect(profileRes.status).toBe(200);
     expect(profileRes.body.data.pinned_publication_id).toBe(pubId1);
     expect(profileRes.body.data.pinned_publication?.id).toBe(pubId1);
+
+    const guestProfileRes = await request(server.app).get(`/members/${user.username}`);
+    expect(guestProfileRes.status).toBe(200);
+    expect(guestProfileRes.body.data.pinned_publication_id).toBeNull();
+    expect(guestProfileRes.body.data.pinned_publication).toBeNull();
 
     const pin2Res = await request(server.app).post(`/publications/${pubId2}/pin`).set('Authorization', `Bearer ${token}`);
     expect(pin2Res.status).toBe(200);
     expect(pin2Res.body.pinned_publication_id).toBe(pubId2);
 
-    profileRes = await request(server.app).get(`/members/${user.username}`);
+    profileRes = await request(server.app).get(`/members/${user.username}`).set('Authorization', `Bearer ${token}`);
     expect(profileRes.body.data.pinned_publication_id).toBe(pubId2);
     expect(profileRes.body.data.pinned_publication?.id).toBe(pubId2);
 

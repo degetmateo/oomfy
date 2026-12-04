@@ -11,6 +11,7 @@ import { ProfileInfoSkeleton } from '../components/profile/ProfileInfoSkeleton.j
 import { ProfileTabs, ProfileTab } from '../components/profile/ProfileTabs.js';
 import { ProfileFeed } from '../components/profile/ProfileFeed.js';
 import { ProfileMediaGrid } from '../components/profile/ProfileMediaGrid.js';
+import { GuestProfilePostsPreview } from '../components/profile/GuestProfilePostsPreview.js';
 import { EditProfileModal } from '../components/profile/EditProfileModal.js';
 import { ImageViewerModal } from '../components/common/ImageViewerModal.js';
 import { resolveMediaUrl } from '../utils/mediaUrl.js';
@@ -93,7 +94,8 @@ interface ContentProps {
 
 const ProfileViewContent: React.FC<ContentProps> = ({ username, displayUsername }) => {
   const [searchParams, setSearchParams] = useViewSearchParams();
-  const { user: currentUser } = useAuthStore();
+  const currentUser = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const queryClient = useQueryClient();
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
@@ -134,20 +136,22 @@ const ProfileViewContent: React.FC<ContentProps> = ({ username, displayUsername 
     enabled: Boolean(username),
   });
 
-  const isFetchingPosts = useIsFetching({ queryKey: ['user-posts', username] }) > 0;
+  const isFetchingPosts = useIsFetching({ queryKey: [isAuthenticated ? 'user-posts' : 'guest-user-posts', username] }) > 0;
   const handleRefresh = useCallback(async () => {
     await Promise.all([
       refetchProfile(),
-      queryClient.refetchQueries({ queryKey: ['user-posts', username, activeTab] }),
+      queryClient.refetchQueries({
+        queryKey: isAuthenticated ? ['user-posts', username, activeTab] : ['guest-user-posts', username],
+      }),
     ]);
-  }, [refetchProfile, queryClient, username, activeTab]);
+  }, [refetchProfile, queryClient, username, activeTab, isAuthenticated]);
 
   useRevalidateOnViewResume(handleRefresh, 60_000);
 
   const candidateUser = useUserModel(profile?.data || username) || profile?.data;
   const user =
     candidateUser && candidateUser.username?.toLowerCase() === username ? candidateUser : undefined;
-  const pinnedSource = user?.pinned_publication || user?.pinned_publication_id || null;
+  const pinnedSource = isAuthenticated ? (user?.pinned_publication || user?.pinned_publication_id || null) : null;
   const resolvedPinned = usePublicationModel(pinnedSource);
   const pinnedPublication = pinnedSource
     ? (resolvedPinned || user?.pinned_publication || null)
@@ -164,7 +168,7 @@ const ProfileViewContent: React.FC<ContentProps> = ({ username, displayUsername 
 
   return (
     <PullToRefresh onRefresh={handleRefresh} disabled={isEditOpen || Boolean(zoomedImage)}>
-      <div {...touchHandlers} className="flex flex-col min-h-screen font-mono">
+      <div {...(isAuthenticated ? touchHandlers : {})} className="flex flex-col min-h-screen font-mono">
         {user && (
           <SeoHead
             title={`${user.name} (@${user.username}) — Perfil y Publicaciones | Oomfy`}
@@ -215,26 +219,30 @@ const ProfileViewContent: React.FC<ContentProps> = ({ username, displayUsername 
           />
         )}
         {(!isProfileError || Boolean(user)) && (
-          <>
-            <ProfileTabs
-              activeTab={activeTab}
-              onTabChange={handleTabChange}
-              onPrefetchTab={(tab) => username && RoutePrefetchService.prefetchProfileTab(queryClient, username, tab)}
-            />
-            <div className="relative flex-1">
-              {PROFILE_TABS.map((tab) => (
-                <CachedTabPanel key={tab} active={activeTab === tab}>
-                  <ProfileTabFeed
-                    tab={tab}
-                    username={username}
-                    displayUsername={displayUsername}
-                    pinnedPublication={pinnedPublication}
-                    pinnedByName={user?.name}
-                  />
-                </CachedTabPanel>
-              ))}
-            </div>
-          </>
+          isAuthenticated ? (
+            <>
+              <ProfileTabs
+                activeTab={activeTab}
+                onTabChange={handleTabChange}
+                onPrefetchTab={(tab) => username && RoutePrefetchService.prefetchProfileTab(queryClient, username, tab)}
+              />
+              <div className="relative flex-1">
+                {PROFILE_TABS.map((tab) => (
+                  <CachedTabPanel key={tab} active={activeTab === tab}>
+                    <ProfileTabFeed
+                      tab={tab}
+                      username={username}
+                      displayUsername={displayUsername}
+                      pinnedPublication={pinnedPublication}
+                      pinnedByName={user?.name}
+                    />
+                  </CachedTabPanel>
+                ))}
+              </div>
+            </>
+          ) : (
+            <GuestProfilePostsPreview username={username} displayUsername={displayUsername} />
+          )
         )}
         {isOwnProfile && isEditOpen && user && (
           <EditProfileModal key={`edit-profile-${user.id}`} user={user} isOpen={isEditOpen} onClose={() => setIsEditOpen(false)} onUpdated={() => { queryClient.invalidateQueries({ queryKey: ['profile'] }); PublicationCacheService.invalidatePublicationLists(queryClient); }} />
