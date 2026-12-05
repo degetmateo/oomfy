@@ -11,10 +11,12 @@ import {
   AdminResetCooldownSchema,
   AdminUpdateUserBadgesSchema,
   AdminUpdateLegalDocSchema,
+  AdminMediaJobsQuerySchema,
   LegalDocKeyParamSchema,
   EntityIdParamSchema,
 } from '@oomfy/shared';
 import { AdminController } from '../controllers/AdminController.js';
+import { AdminMediaController } from '../controllers/AdminMediaController.js';
 import { AdminUserController } from '../controllers/AdminUserController.js';
 import { AdminPushController } from '../controllers/AdminPushController.js';
 import { AdminInviteController } from '../controllers/AdminInviteController.js';
@@ -46,6 +48,12 @@ adminRouter.post('/invites/cooldown/reset', ValidateRequest.body(AdminResetCoold
 adminRouter.delete('/publications/:id', ValidateRequest.params(EntityIdParamSchema), AdminController.deletePublication);
 adminRouter.get('/stats', AdminController.getStats);
 adminRouter.post('/sessions/revoke-all', AdminController.revokeAllSessions);
+
+adminRouter.get('/media-migration/stats', AdminMediaController.getStats);
+adminRouter.get('/media-migration/jobs', ValidateRequest.query(AdminMediaJobsQuerySchema), AdminMediaController.listJobs);
+adminRouter.post('/media-migration/retry-failed', AdminMediaController.retryFailed);
+adminRouter.post('/media-migration/jobs/:id/retry', ValidateRequest.params(EntityIdParamSchema), AdminMediaController.retryJob);
+adminRouter.post('/media-migration/run-now', AdminMediaController.runNow);
 
 adminRouter.put(
   '/legal/:key',

@@ -13,6 +13,7 @@ export * from './types/notification.js';
 export * from './types/chat.js';
 export * from './types/session.js';
 export * from './types/admin.js';
+export * from './types/media.js';
 export * from './types/report.js';
 export * from './types/emote.js';
 export * from './types/bookmark.js';

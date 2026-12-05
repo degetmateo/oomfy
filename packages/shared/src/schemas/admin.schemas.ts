@@ -72,3 +72,16 @@ export const AdminPushBroadcastSchema = z.object({
   ),
 });
 
+export const AdminMediaJobsQuerySchema = z.object({
+  status: z.preprocess(
+    emptyToNull,
+    z.enum(['pending_migration', 'migrating', 'migrated_grace', 'completed', 'failed', 'cancelled']).nullable().optional()
+  ),
+  kind: z.preprocess(
+    emptyToNull,
+    z.enum(['publication_image', 'member_icon', 'member_banner', 'chat_media', 'emote']).nullable().optional()
+  ),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+

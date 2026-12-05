@@ -17,22 +17,36 @@ export class MongoMemberMediaRepository {
     const icon = doc?.icon?.url || doc?.icon_url
       ? {
           url: doc?.icon?.url || doc?.icon_url || null,
-          delete_url: doc?.icon?.delete_url || null,
           source: doc?.icon?.source || null,
+          cloudinary_public_id: doc?.icon?.cloudinary_public_id || null,
+          delete_url: doc?.icon?.delete_url || null,
           imgbb_id: doc?.icon?.imgbb_id || null,
         }
-      : doc?.icon?.delete_url
-        ? { url: null, delete_url: doc.icon.delete_url, source: doc.icon.source || null, imgbb_id: doc.icon.imgbb_id || null }
+      : doc?.icon?.delete_url || doc?.icon?.cloudinary_public_id
+        ? {
+            url: null,
+            source: doc.icon.source || null,
+            cloudinary_public_id: doc.icon.cloudinary_public_id || null,
+            delete_url: doc.icon.delete_url || null,
+            imgbb_id: doc.icon.imgbb_id || null,
+          }
         : null;
     const banner = doc?.banner?.url || doc?.banner_url
       ? {
           url: doc?.banner?.url || doc?.banner_url || null,
-          delete_url: doc?.banner?.delete_url || null,
           source: doc?.banner?.source || null,
+          cloudinary_public_id: doc?.banner?.cloudinary_public_id || null,
+          delete_url: doc?.banner?.delete_url || null,
           imgbb_id: doc?.banner?.imgbb_id || null,
         }
-      : doc?.banner?.delete_url
-        ? { url: null, delete_url: doc.banner.delete_url, source: doc.banner.source || null, imgbb_id: doc.banner.imgbb_id || null }
+      : doc?.banner?.delete_url || doc?.banner?.cloudinary_public_id
+        ? {
+            url: null,
+            source: doc.banner.source || null,
+            cloudinary_public_id: doc.banner.cloudinary_public_id || null,
+            delete_url: doc.banner.delete_url || null,
+            imgbb_id: doc.banner.imgbb_id || null,
+          }
         : null;
     return { icon, banner };
   }

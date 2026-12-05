@@ -19,12 +19,14 @@ export type MediaWarning = 'spoiler' | 'sensitive';
 
 export interface MediaItem {
   url: string;
-  source: 'imgbb' | 'tenor' | 'other';
+  source: 'imgbb' | 'cloudinary' | 'tenor' | 'other';
   index: number;
   warning?: MediaWarning | null;
   is_gif?: boolean;
+  cloudinary_public_id?: string | null;
   delete_url?: string | null;
   imgbb_id?: string | null;
+  bytes?: number | null;
 }
 
 export interface SpotifyEmbed {

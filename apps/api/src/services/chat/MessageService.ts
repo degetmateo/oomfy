@@ -11,6 +11,8 @@ import { WebPushService } from '../notifications/WebPushService.js';
 import { NotificationIconHelper } from '../notifications/NotificationIconHelper.js';
 import { MentionNotificationHelper } from '../publications/MentionNotificationHelper.js';
 import { ContentEmbedResolver } from '../publications/ContentEmbedResolver.js';
+import { MediaStorageService, StoredMediaResult } from '../media/MediaStorageService.js';
+import { MongoMediaMigrationRepository } from '../../infrastructure/repositories/mongo/MongoMediaMigrationRepository.js';
 import { SocketGateway } from '../../socket/SocketGateway.js';
 import { BadRequestError, NotFoundError, ForbiddenError } from '../../errors/AppError.js';
 
@@ -20,6 +22,7 @@ export interface SendMessagePayload {
   shared_publication_id?: string | null;
   gif_url?: string | null;
   media_urls?: string[];
+  media_meta?: StoredMediaResult[];
 }
 
 export class MessageService {
@@ -82,9 +85,20 @@ export class MessageService {
     const message = await MongoMessageRepository.insertMessage({
       id: messageId, chat_id: chatId, sender_id: sender.id, sender: senderObj,
       content, reply_to: replyTo, reply_to_id: data.reply_to_id || null,
-      media_urls: data.media_urls || [], gif_url: data.gif_url || null,
+      media_urls: data.media_urls || [], media_meta: data.media_meta || [], gif_url: data.gif_url || null,
       embeds, quoted_publication: quotedPublication,
     });
+    for (const meta of data.media_meta || []) {
+      if (meta.source === 'cloudinary' && meta.cloudinary_public_id) {
+        MongoMediaMigrationRepository.enqueue({
+          kind: 'chat_media',
+          entityId: messageId,
+          cloudinaryPublicId: meta.cloudinary_public_id,
+          cloudinaryUrl: meta.url,
+          sizeBytes: meta.bytes,
+        }).catch(() => {});
+      }
+    }
     const hasVideoEmbed = embeds.some((e) => e.type === 'video');
     const snippet =
       content ||
@@ -167,14 +181,23 @@ export class MessageService {
 
   public static async deleteMessage(id: string, requesterId: string, requesterRole?: string): Promise<boolean> {
     if (!requesterId) throw new ForbiddenError('Autenticación requerida.');
-    const msg = await MongoMessageRepository.findById(id);
+    const msg = await MongoMessageRepository.findRawById(id);
     if (!msg) throw new NotFoundError('Mensaje no encontrado.');
-    const isOwner = msg.sender_id === requesterId || (msg.sender as any)?.id === requesterId;
+    const senderId = String(msg.sender_id || (msg.sender as any)?.id || '');
+    const isOwner = senderId === requesterId;
     if (!isOwner && requesterRole !== 'admin' && requesterRole !== 'mod') throw new ForbiddenError('No tienes permisos.');
     const deleted = await MongoMessageRepository.deleteMessage(id);
-    if (deleted && msg.chat_id) {
-      const participants = await MongoChatRepository.getChatParticipants(msg.chat_id).catch(() => []);
-      SocketGateway.broadcastDeleteMessage(msg.chat_id, id, participants);
+    if (deleted) {
+      for (const meta of msg.media_meta || []) {
+        if (meta?.cloudinary_public_id || meta?.delete_url) {
+          MediaStorageService.delete(meta).catch(() => {});
+        }
+      }
+      if (msg.chat_id) {
+        const chatId = String(msg.chat_id);
+        const participants = await MongoChatRepository.getChatParticipants(chatId).catch(() => []);
+        SocketGateway.broadcastDeleteMessage(chatId, id, participants);
+      }
     }
     return deleted;
   }

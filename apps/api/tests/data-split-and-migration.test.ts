@@ -9,6 +9,7 @@ import { PostgresSessionRepository } from '../src/infrastructure/repositories/po
 import { PushSubscriptionRepository } from '../src/infrastructure/repositories/mongo/PushSubscriptionRepository.js';
 import { MongoAffinityRepository } from '../src/infrastructure/repositories/mongo/MongoAffinityRepository.js';
 import { ImgBBStorageAdapter } from '../src/infrastructure/adapters/ImgBBStorageAdapter.js';
+import { CloudinaryStorageAdapter } from '../src/infrastructure/adapters/CloudinaryStorageAdapter.js';
 import { SystemSettingsService } from '../src/services/admin/SystemSettingsService.js';
 import { ProfileService } from '../src/services/users/ProfileService.js';
 import { ProfileMediaService } from '../src/services/users/ProfileMediaService.js';
@@ -29,6 +30,7 @@ describe('Hito 76: Critical PG vs Non-Critical MongoDB Data Split & Migration', 
     const pgQuery = vi.fn();
     vi.spyOn(PostgresPool, 'getInstance').mockReturnValue({ query: pgQuery } as any);
     vi.spyOn(SystemSettingsService, 'getSettings').mockResolvedValue({ disable_profile_editing: false } as any);
+    vi.spyOn(CloudinaryStorageAdapter, 'isConfigured').mockReturnValue(false);
     vi.spyOn(ImgBBStorageAdapter, 'upload').mockResolvedValue({
       url: 'https://i.ibb.co/new-icon.png',
       delete_url: 'https://ibb.co/delete/secret-hash',
@@ -64,8 +66,9 @@ describe('Hito 76: Critical PG vs Non-Critical MongoDB Data Split & Migration', 
     expect(pgQuery).not.toHaveBeenCalled();
     expect(setMediaSpy).toHaveBeenCalledWith('u-split-1', 'icon', {
       url: 'https://i.ibb.co/new-icon.png',
-      delete_url: 'https://ibb.co/delete/secret-hash',
       source: 'imgbb',
+      cloudinary_public_id: null,
+      delete_url: 'https://ibb.co/delete/secret-hash',
       imgbb_id: 'imgbb-secret-99',
     });
     expect(upsertSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'New Display', bio: 'Bio', pronouns: 'elle', location: 'MVD' }));

@@ -14,6 +14,7 @@ import { MongoTopicRepository } from '../../infrastructure/repositories/mongo/Mo
 import { PollMapper } from '../../infrastructure/repositories/mongo/PollMapper.js';
 import { PublicationTopicClassifier } from '../topics/PublicationTopicClassifier.js';
 import { AffinityUpdateService } from '../topics/AffinityUpdateService.js';
+import { MongoMediaMigrationRepository } from '../../infrastructure/repositories/mongo/MongoMediaMigrationRepository.js';
 
 export class CreatePublicationService {
   public static async execute(
@@ -92,6 +93,17 @@ export class CreatePublicationService {
     };
 
     await MongoPublicationRepository.create(newPublication);
+    for (const img of limitedMedia) {
+      if (img.source === 'cloudinary' && img.cloudinary_public_id) {
+        MongoMediaMigrationRepository.enqueue({
+          kind: 'publication_image',
+          entityId: newPublication.id,
+          cloudinaryPublicId: img.cloudinary_public_id,
+          cloudinaryUrl: img.url,
+          sizeBytes: img.bytes || 0,
+        }).catch(() => {});
+      }
+    }
     await MongoMemberRepository.incrementCounters(user.id, { publication_count: 1 });
     await MentionNotificationHelper.notifyPublicationCreated(newPublication, targetPublication, pubType, user);
     if (targetPublication && (pubType === 'reply' || pubType === 'quote')) {

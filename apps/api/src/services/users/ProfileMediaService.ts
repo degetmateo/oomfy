@@ -1,6 +1,7 @@
-import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
+import { MediaStorageService } from '../media/MediaStorageService.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoMemberMediaRepository } from '../../infrastructure/repositories/mongo/MongoMemberMediaRepository.js';
+import { MongoMediaMigrationRepository } from '../../infrastructure/repositories/mongo/MongoMediaMigrationRepository.js';
 
 export class ProfileMediaService {
   private static mediaCache = new Map<string, { icon_url: string | null; banner_url: string | null; cachedAt: number }>();
@@ -42,23 +43,33 @@ export class ProfileMediaService {
   ): Promise<string | null | undefined> {
     if (!action || action === 'none') return undefined;
     const existing = await MongoMemberMediaRepository.getMediaMetadata(userId);
-    const oldDeleteUrl = existing[field]?.delete_url;
+    const oldMeta = existing[field];
 
     if (action === 'update' && file) {
-      const upload = await ImgBBStorageAdapter.upload(file.buffer);
+      const upload = await MediaStorageService.upload(file.buffer, 'oomfy/profiles');
       await MongoMemberMediaRepository.setMediaMetadata(userId, field, {
         url: upload.url,
+        source: upload.source,
+        cloudinary_public_id: upload.cloudinary_public_id,
         delete_url: upload.delete_url,
-        source: 'imgbb',
         imgbb_id: upload.imgbb_id,
       });
-      if (oldDeleteUrl) ImgBBStorageAdapter.delete(oldDeleteUrl).catch(() => {});
+      if (upload.source === 'cloudinary' && upload.cloudinary_public_id) {
+        MongoMediaMigrationRepository.enqueue({
+          kind: field === 'icon' ? 'member_icon' : 'member_banner',
+          entityId: userId,
+          cloudinaryPublicId: upload.cloudinary_public_id,
+          cloudinaryUrl: upload.url,
+          sizeBytes: upload.bytes,
+        }).catch(() => {});
+      }
+      if (oldMeta) MediaStorageService.delete(oldMeta).catch(() => {});
       return upload.url;
     }
 
     if (action === 'delete') {
       await MongoMemberMediaRepository.setMediaMetadata(userId, field, null);
-      if (oldDeleteUrl) ImgBBStorageAdapter.delete(oldDeleteUrl).catch(() => {});
+      if (oldMeta) MediaStorageService.delete(oldMeta).catch(() => {});
       return null;
     }
 

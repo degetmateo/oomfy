@@ -2,7 +2,11 @@ import { CustomEmote } from '@oomfy/shared';
 import { MongoDatabase } from '../../database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from './MongoIdHelper.js';
 
-export type StoredEmote = CustomEmote & { delete_url?: string | null };
+export type StoredEmote = CustomEmote & {
+  source?: 'cloudinary' | 'imgbb' | 'other' | null;
+  cloudinary_public_id?: string | null;
+  delete_url?: string | null;
+};
 
 export class MongoEmoteRepository {
   private static indexesSynced = false;
@@ -41,6 +45,8 @@ export class MongoEmoteRepository {
       name: emote.name,
       name_lower: emote.name.toLowerCase(),
       image_url: emote.image_url,
+      source: emote.source || null,
+      cloudinary_public_id: emote.cloudinary_public_id || null,
       delete_url: emote.delete_url || null,
       creator_id: MongoIdHelper.toMongoId(emote.creator_id),
       creator_username: emote.creator_username,
@@ -50,22 +56,35 @@ export class MongoEmoteRepository {
     return this.toDomain(doc);
   }
 
+  private static toStored(doc: any): StoredEmote {
+    return {
+      ...this.toDomain(doc),
+      source: doc.source || null,
+      cloudinary_public_id: doc.cloudinary_public_id || null,
+      delete_url: doc.delete_url || null,
+    };
+  }
+
   public static async findByCreatorAndName(creatorId: string, name: string): Promise<StoredEmote | null> {
     const doc = await this.getCollection().findOne({
       ...MongoIdHelper.fieldFilter('creator_id', creatorId),
       name_lower: name.trim().toLowerCase(),
     });
-    return doc ? { ...this.toDomain(doc), delete_url: doc.delete_url || null } : null;
+    return doc ? this.toStored(doc) : null;
   }
 
   public static async findByName(name: string): Promise<StoredEmote | null> {
     const doc = await this.getCollection().findOne({ name_lower: name.trim().toLowerCase() });
-    return doc ? { ...this.toDomain(doc), delete_url: doc.delete_url || null } : null;
+    return doc ? this.toStored(doc) : null;
   }
 
   public static async findById(id: string): Promise<StoredEmote | null> {
     const doc = await this.getCollection().findOne(MongoIdHelper.idFilter(id));
-    return doc ? { ...this.toDomain(doc), delete_url: doc.delete_url || null } : null;
+    return doc ? this.toStored(doc) : null;
+  }
+
+  public static async countByImageUrl(imageUrl: string): Promise<number> {
+    return this.getCollection().countDocuments({ image_url: imageUrl });
   }
 
   public static async search(query?: string, limit = 200, creatorId?: string): Promise<CustomEmote[]> {

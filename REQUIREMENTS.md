@@ -86,7 +86,7 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 
 ### RF-03: Perfiles de Usuario y Configuración
 - **RF-03.1 (Datos de Perfil):** Lectura rápida de perfiles por `username` directamente desde MongoDB (`members`) incluyendo: nombre, nombre de usuario, biografía (máx. 500 caracteres), pronombres, ubicación, enlace web, publicación fijada, badges, rol y contadores de seguidores, seguidos y publicaciones.
-- **RF-03.2 (Personalización Visual):** Actualización de avatar (icono) y portada (banner) con soporte para recorte y carga en servicio de almacenamiento de imágenes (ImgBB), persistiendo URLs y metadatos internos exclusivamente en MongoDB (`members`).
+- **RF-03.2 (Personalización Visual):** Actualización de avatar (icono) y portada (banner) con soporte para recorte y carga en almacenamiento híbrido (**Cloudinary** primario con migración diferida automática hacia **ImgBB** tras 5 minutos y borrado en Cloudinary tras 24 horas de gracia), persistiendo URLs y metadatos internos exclusivamente en MongoDB (`members`).
 - **RF-03.3 (Actualización de Credenciales):** Modificación de nombre de usuario (`@`) en PostgreSQL bajo transacción `SERIALIZABLE` (con unicidad estricta case-insensitive) y propagación hacia MongoDB, y actualización de contraseña/correo electrónico en PostgreSQL.
 
 ### RF-04: Publicaciones (Timeline y Microblogging)
@@ -198,10 +198,11 @@ Para aprovechar las fortalezas óptimas de cada motor de almacenamiento, se deli
 |   email, password, role, status,|   location, link, badges, icon,   | - trending:global (ZSET, 5m)          |
 |   terms_accepted, invited_by_id |   banner, pinned_publication_id)| - trending:topic:{slug} (ZSET, 5m)    |
 | - Códigos de Invitación         | - Publicaciones, Hilos y Encuestas|                                       |
-|   (invite_codes con FOR UPDATE) | - Guardados, Emotes, Afinidades   |                                       |
-| - Sesiones Activas (session)    | - Bloqueos, Reportes y Temas      |                                       |
-| - Tokens Verificación/Reseteo/  | - Chats, Mensajes y Notificaciones|                                       |
-|   Cambio de Email               | - Config. Global y Docs Legales   |                                       |
+|   (invite_codes con FOR UPDATE) | - Guardados, Emotes, Afinidades   | - Almacenamiento Híbrido de Medios:   |
+| - Sesiones Activas (session)    | - Bloqueos, Reportes y Temas      |   Cloudinary (primario) -> ImgBB      |
+| - Tokens Verificación/Reseteo/  | - Chats, Mensajes y Notificaciones|   (cola media_migration_jobs, 5m min, |
+|   Cambio de Email               | - Config. Global, Docs Legales y  |   tick 30s, gracia 24h post-mig.)     |
+|                                 |   media_migration_jobs            |                                       |
 +---------------------------------+-----------------------------------+---------------------------------------+
 ```
 
@@ -1032,6 +1033,10 @@ Para asegurar la robustez de la aplicación y evitar regresiones:
   - *Contratos y Backend (`@oomfy/shared`, `@oomfy/api`):* Se eliminan `show_online_status` de `User`/`PublicUser` y `UpdateOnlineStatusSchema`; se retiran los endpoints `GET /aux/online-members`, `PUT/PATCH /settings/online-status`, los métodos asociados en `AuxController`, `SettingsController`, `SettingsService`, `MongoMemberRepository`, `MongoMemberMapper`, `AccountLifecycleService`, y el tracking/broadcast de `userSockets`, `invisibleUsers` y `online-members-updated` en `SocketGateway` y `SocketHandlers` (conservando intactos chats, notificaciones y supresión de push vía `socketPresence`).
   - *Frontend (`@oomfy/web`):* Se elimina `OnlineStatusSettingsSection.tsx`, su inclusión en `AccountSettingsTab`, el banner "Miembros en línea" en `AsideUsersCard`, la consulta/suscripción en `Aside` y las referencias en `privacyContent.ts`.
   - *Migración y Limpieza (`PlatformMigrationService`):* Migración versionada `006_unset_member_show_online_status` en MongoDB para remover `show_online_status` de los documentos existentes.
+- **Hito 78: Almacenamiento Híbrido de Imágenes (Cloudinary → ImgBB) y Panel Admin `Medios` (Completado):**
+  - *Ingesta Primaria en Cloudinary con Fallback Automático (`CloudinaryStorageAdapter`, `ImgBBStorageAdapter`, `MediaStorageService`):* Todas las subidas nuevas en las 4 superficies (`publication_image`, `member_icon`, `member_banner`, `chat_media`, `emote`) se dirigen primero a Cloudinary mediante API REST firmada con SHA-1 (`crypto` + `fetch`, sin SDK externo y sin transformaciones on-the-fly) en paralelo (`Promise.all`), con fallback transparente a ImgBB ante fallos o ausencia de credenciales. Los secretos e IDs internos (`cloudinary_public_id`, `delete_url`, `imgbb_id`, `media_meta`) jamás se exponen en APIs públicas o exports.
+  - *Cola Persistente y Worker Diferido en 2 Fases (`MongoMediaMigrationRepository`, `MediaReferenceRewriter`, `MediaMigrationWorker`):* Cada imagen subida a Cloudinary se encola en MongoDB (`media_migration_jobs`) tras persistir su entidad. Un worker de baja cadencia (`1` imagen cada `30s`, antigüedad mínima `5m`, lease lock atómico de `120s`, circuit breaker de `5m` ante timeouts/429/5xx y backoff exponencial de hasta `8` intentos) transfiere vía `ImgBBStorageAdapter.uploadFromUrl` (con fallback a descarga segura desde `res.cloudinary.com`), reescribe atómicamente todas las copias activas/denormalizadas en MongoDB (incluyendo `target_publication`, `quoted_publication`, `notifications`, `ProfileMediaService`/`UserSyncService`, `messages` y `emotes` importados, sin sobrescribir avatares/banners ya reemplazados) y aplica un periodo de gracia de `24h` antes de ejecutar `CloudinaryStorageAdapter.destroy`. La eliminación manual de publicaciones, mensajes, emotes o cuentas destruye de inmediato los recursos asociados y cancela jobs pendientes.
+  - *Observabilidad y Control Administrativo (`AdminMediaMigrationService`, `AdminMediaController`, `AdminMediaTab`):* Endpoints protegidos bajo `/admin/media-migration/*` (`GET /stats`, `GET /jobs`, `POST /retry-failed`, `POST /jobs/:id/retry`, `POST /run-now`) y pestaña `Medios` en `/admin` para monitorear proveedores, worker/circuit breaker, megabytes activos/liberados en Cloudinary, desglose por superficie, errores de cola, reintentos y ejecución manual.
 
 
 

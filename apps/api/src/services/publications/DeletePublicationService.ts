@@ -4,7 +4,7 @@ import { MongoBookmarkRepository } from '../../infrastructure/repositories/mongo
 import { MongoPollVoteRepository } from '../../infrastructure/repositories/mongo/MongoPollVoteRepository.js';
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
-import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
+import { MediaStorageService } from '../media/MediaStorageService.js';
 import { NotFoundError, ForbiddenError } from '../../errors/AppError.js';
 
 export class DeletePublicationService {
@@ -39,7 +39,9 @@ export class DeletePublicationService {
     ]);
 
     for (const img of rawDoc.images || []) {
-      if (img?.delete_url) ImgBBStorageAdapter.delete(img.delete_url).catch(() => {});
+      if (img?.cloudinary_public_id || img?.delete_url) {
+        MediaStorageService.delete(img).catch(() => {});
+      }
     }
 
     return { message: 'Publicación eliminada con éxito.' };

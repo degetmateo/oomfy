@@ -1,5 +1,5 @@
 import { MediaItem, MediaWarning } from '@oomfy/shared';
-import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
+import { MediaStorageService } from '../media/MediaStorageService.js';
 import { isGifBuffer } from '../../utils/GifLoopNormalizer.js';
 
 function normalizeWarning(value: unknown): MediaWarning | undefined {
@@ -35,22 +35,25 @@ export class PublicationMediaHelper {
     tenorList: Array<{ src?: string; index?: number; warning?: MediaWarning | null }>,
     imageWarnings: Array<MediaWarning | null> = []
   ): Promise<MediaItem[]> {
-    const mediaItems: MediaItem[] = [];
-    for (let i = 0; i < imageFiles.length; i++) {
-      const file = imageFiles[i];
-      const isGif = isGifBuffer(file.buffer) || file.mimetype === 'image/gif';
-      const warning = normalizeWarning(imageWarnings[i]);
-      const upload = await ImgBBStorageAdapter.upload(file.buffer);
-      mediaItems.push({
-        url: upload.url,
-        source: 'imgbb',
-        index: i,
-        ...(warning ? { warning } : {}),
-        ...(isGif ? { is_gif: true } : {}),
-        delete_url: upload.delete_url,
-        imgbb_id: upload.imgbb_id,
-      });
-    }
+    const uploadedItems = await Promise.all(
+      imageFiles.slice(0, 4).map(async (file, i): Promise<MediaItem> => {
+        const isGif = isGifBuffer(file.buffer) || file.mimetype === 'image/gif';
+        const warning = normalizeWarning(imageWarnings[i]);
+        const upload = await MediaStorageService.upload(file.buffer, 'oomfy/publications');
+        return {
+          url: upload.url,
+          source: upload.source,
+          index: i,
+          ...(warning ? { warning } : {}),
+          ...(isGif ? { is_gif: true } : {}),
+          cloudinary_public_id: upload.cloudinary_public_id,
+          delete_url: upload.delete_url,
+          imgbb_id: upload.imgbb_id,
+          bytes: upload.bytes,
+        };
+      })
+    );
+    const mediaItems: MediaItem[] = [...uploadedItems];
     for (const t of tenorList) {
       if (t && typeof t.src === 'string' && t.src.trim().length > 0) {
         const warning = normalizeWarning(t.warning);

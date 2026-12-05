@@ -3,6 +3,7 @@ import { MongoDatabase } from './MongoDatabase.js';
 import { UuidMigrationService } from './UuidMigrationService.js';
 import { ForYouMigrationService } from './ForYouMigrationService.js';
 import { PlatformMigrationService } from './PlatformMigrationService.js';
+import { MongoMediaMigrationRepository } from '../../repositories/mongo/MongoMediaMigrationRepository.js';
 
 export class MongoMigrationRunner {
   private static async safeCreateIndex(col: Collection, spec: IndexSpecification, options?: CreateIndexesOptions): Promise<void> {
@@ -78,6 +79,7 @@ export class MongoMigrationRunner {
 
     await ForYouMigrationService.ensureIndexes(db, this.safeCreateIndex.bind(this));
     await PlatformMigrationService.ensureIndexes(db, this.safeCreateIndex.bind(this));
+    await MongoMediaMigrationRepository.ensureIndexes(db, this.safeCreateIndex.bind(this));
   }
 
   public static async run(): Promise<void> {

@@ -7,7 +7,8 @@ export type UserStatus = 'pending' | 'active' | 'suspended';
 
 export interface UserImageMetadata {
   url: string | null;
-  source?: 'imgbb' | 'other' | null;
+  source?: 'imgbb' | 'cloudinary' | 'other' | null;
+  cloudinary_public_id?: string | null;
   delete_url?: string | null;
   imgbb_id?: string | null;
 }

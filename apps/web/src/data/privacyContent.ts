@@ -40,7 +40,7 @@ export const PRIVACY_CONTENT: { title: string; updatedAt: string; description: s
     {
       heading: '5. Servicios de terceros y enlaces externos',
       paragraphs: [
-        'Nos integramos con proveedores técnicos específicos: ImgBB para alojar imágenes y emotes previamente sanitizados; Klipy para búsqueda de GIFs; Resend para correos transaccionales de verificación, cambio de correo y recuperación (enmascarando direcciones en logs); Upstash Redis para caché temporal del feed; y vistas previas/embeds de medios (como Spotify, YouTube, TikTok, Twitter/X, Wikipedia o AniList/MyAnimeList).',
+        'Nos integramos con proveedores técnicos específicos: Cloudinary para almacenamiento temporal inicial de imágenes y emotes previamente sanitizados; ImgBB para el alojamiento diferido definitivo de dichas imágenes y emotes; Klipy para búsqueda de GIFs; Resend para correos transaccionales de verificación, cambio de correo y recuperación (enmascarando direcciones en logs); Upstash Redis para caché temporal del feed; y vistas previas/embeds de medios (como Spotify, YouTube, TikTok, Twitter/X, Wikipedia o AniList/MyAnimeList).',
         'No vendemos ni alquilamos tus datos personales. Todos los enlaces externos publicados por usuarios pasan por una pantalla preventiva de salida (/external) con atributos rel="ugc nofollow noopener noreferrer".',
       ],
     },

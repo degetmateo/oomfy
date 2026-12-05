@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ChatService } from '../services/chat/ChatService.js';
 import { MessageService } from '../services/chat/MessageService.js';
-import { ImgBBStorageAdapter } from '../infrastructure/adapters/ImgBBStorageAdapter.js';
+import { MediaStorageService, StoredMediaResult } from '../services/media/MediaStorageService.js';
 import { BadRequestError } from '../errors/AppError.js';
 
 export class ChatController {
@@ -24,9 +24,10 @@ export class ChatController {
       const files = (req.files as Express.Multer.File[]) || [];
       const { chat_id, content, reply_to_id, shared_publication_id, gif_url } = req.body;
       const uploadedUrls: string[] = Array.isArray(req.body.media_urls) ? [...req.body.media_urls] : [];
-
-      for (const file of files.slice(0, 4)) {
-        const upload = await ImgBBStorageAdapter.upload(file.buffer);
+      const uploads: StoredMediaResult[] = await Promise.all(
+        files.slice(0, 4).map((file) => MediaStorageService.upload(file.buffer, 'oomfy/chats'))
+      );
+      for (const upload of uploads) {
         if (upload.url) uploadedUrls.push(upload.url);
       }
 
@@ -43,6 +44,7 @@ export class ChatController {
           shared_publication_id: shared_publication_id || null,
           gif_url: gif_url || null,
           media_urls: uploadedUrls.slice(0, 4),
+          media_meta: uploads,
         }
       );
       res.status(201).json({ success: true, data: msg });

@@ -2,7 +2,8 @@ import { v7 as uuidv7 } from 'uuid';
 import { CustomEmote, EmoteNameSchema, LIMITS } from '@oomfy/shared';
 import { ZodError } from 'zod';
 import { MongoEmoteRepository } from '../../infrastructure/repositories/mongo/MongoEmoteRepository.js';
-import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
+import { MongoMediaMigrationRepository } from '../../infrastructure/repositories/mongo/MongoMediaMigrationRepository.js';
+import { MediaStorageService } from '../media/MediaStorageService.js';
 import { EmoteImageValidator } from '../../utils/EmoteImageValidator.js';
 import { Environment } from '../../config/Environment.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
@@ -29,18 +30,41 @@ export class EmoteService {
       throw new ConflictError('Ya tienes un emote con ese nombre en tu colección.');
     }
     let imageUrl: string;
+    let source: 'cloudinary' | 'imgbb' | 'other' = 'other';
+    let cloudinaryPublicId: string | null = null;
     let deleteUrl: string | null = null;
-    if (Environment.IMGBB_KEY && Environment.NODE_ENV !== 'test') {
-      const upload = await ImgBBStorageAdapter.upload(validFile.buffer);
+    let uploadedBytes = validFile.buffer.byteLength;
+    if (MediaStorageService.isConfigured() && Environment.NODE_ENV !== 'test') {
+      const upload = await MediaStorageService.upload(validFile.buffer, 'oomfy/emotes');
       imageUrl = upload.url;
+      source = upload.source;
+      cloudinaryPublicId = upload.cloudinary_public_id;
       deleteUrl = upload.delete_url;
+      uploadedBytes = upload.bytes;
     } else {
       imageUrl = `data:${validFile.mimetype || 'image/png'};base64,${validFile.buffer.toString('base64')}`;
     }
-    return MongoEmoteRepository.create({
-      id: uuidv7(), name, image_url: imageUrl, delete_url: deleteUrl,
-      creator_id: user.id, creator_username: user.username, created_at: new Date().toISOString(),
+    const created = await MongoEmoteRepository.create({
+      id: uuidv7(),
+      name,
+      image_url: imageUrl,
+      source,
+      cloudinary_public_id: cloudinaryPublicId,
+      delete_url: deleteUrl,
+      creator_id: user.id,
+      creator_username: user.username,
+      created_at: new Date().toISOString(),
     });
+    if (source === 'cloudinary' && cloudinaryPublicId) {
+      MongoMediaMigrationRepository.enqueue({
+        kind: 'emote',
+        entityId: created.id,
+        cloudinaryPublicId,
+        cloudinaryUrl: imageUrl,
+        sizeBytes: uploadedBytes,
+      }).catch(() => {});
+    }
+    return created;
   }
 
   public static async importEmote(user: { id: string; username: string }, sourceEmoteId: string): Promise<CustomEmote> {
@@ -69,6 +93,14 @@ export class EmoteService {
       throw new ForbiddenError('No tienes permisos para eliminar este emote.');
     }
     await MongoEmoteRepository.deleteById(id);
-    if (emote.delete_url) ImgBBStorageAdapter.delete(emote.delete_url).catch(() => {});
+    if (emote.cloudinary_public_id || emote.delete_url) {
+      const remaining = await MongoEmoteRepository.countByImageUrl(emote.image_url);
+      if (remaining === 0) {
+        MediaStorageService.delete({
+          cloudinary_public_id: emote.cloudinary_public_id,
+          delete_url: emote.delete_url,
+        }).catch(() => {});
+      }
+    }
   }
 }

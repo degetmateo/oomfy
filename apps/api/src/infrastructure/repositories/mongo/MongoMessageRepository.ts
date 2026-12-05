@@ -4,12 +4,21 @@ import { MongoIdHelper } from './MongoIdHelper.js';
 import { MongoMemberRepository } from './MongoMemberRepository.js';
 import { PublicationMapper } from './PublicationMapper.js';
 
+export interface StoredMessageMediaMeta {
+  url: string;
+  source?: 'cloudinary' | 'imgbb' | 'other';
+  cloudinary_public_id?: string | null;
+  delete_url?: string | null;
+  imgbb_id?: string | null;
+  bytes?: number | null;
+}
+
 export interface MongoMessageDoc {
   _id: any; id: string; chat_id: string; sender_id: string;
   sender: { id: string; username: string; name: string; icon_url: string | null };
   content: string;
   reply_to?: { id: string; content: string; sender_username: string; sender_name?: string } | null;
-  reply_to_id?: string | null; media_urls?: string[]; gif_url?: string | null;
+  reply_to_id?: string | null; media_urls?: string[]; media_meta?: StoredMessageMediaMeta[]; gif_url?: string | null;
   embeds?: PublicationEmbed[]; quoted_publication?: Publication | null;
   status: 'sent' | 'seen'; created_at: string; updated_at?: string;
 }
@@ -20,10 +29,11 @@ export class MongoMessageRepository {
   }
 
   private static mapDoc(m: any, memberMap?: Map<string, any>): any {
+    const { media_meta: _mediaMeta, ...cleanDoc } = m;
     const senderId = String(m.sender?.id || m.sender?._id || m.sender_id);
     const live = memberMap?.get(senderId) || (m.sender?.username ? memberMap?.get(m.sender.username.toLowerCase()) : undefined);
     return {
-      ...m, id: String(m.id || m._id), chat_id: String(m.chat_id), sender_id: String(m.sender_id),
+      ...cleanDoc, id: String(m.id || m._id), chat_id: String(m.chat_id), sender_id: String(m.sender_id),
       sender: m.sender ? {
         ...m.sender, id: senderId, username: live?.username || m.sender.username,
         name: live?.name || m.sender.name, icon_url: live !== undefined ? live.icon_url : m.sender.icon_url,
@@ -48,14 +58,17 @@ export class MongoMessageRepository {
       sender: { ...data.sender!, _id: senderUuid, id: String(data.sender_id) }, content: data.content || '',
       reply_to: data.reply_to ? { ...data.reply_to, id: String(data.reply_to.id) } : null,
       reply_to_id: data.reply_to_id ? MongoIdHelper.toMongoId(data.reply_to_id) : null,
-      media_urls: data.media_urls || [], gif_url: data.gif_url || null,
+      media_urls: data.media_urls || [],
+      ...(data.media_meta?.length ? { media_meta: data.media_meta } : {}),
+      gif_url: data.gif_url || null,
       embeds: sanitizedEmbeds,
       quoted_publication: persistedQuote,
       status: 'sent', created_at: now, updated_at: now,
     };
     await this.getCollection().insertOne(doc as any);
+    const { media_meta: _mediaMeta, ...publicDoc } = doc;
     return {
-      ...doc,
+      ...publicDoc,
       id,
       chat_id: String(data.chat_id),
       sender_id: String(data.sender_id),
@@ -65,6 +78,10 @@ export class MongoMessageRepository {
       embeds: sanitizedEmbeds,
       quoted_publication: domainQuote,
     } as unknown as ChatMessage;
+  }
+
+  public static async findRawById(id: string): Promise<MongoMessageDoc | null> {
+    return this.getCollection().findOne(MongoIdHelper.idFilter(id) as any);
   }
 
   public static async findById(id: string): Promise<MongoMessageDoc | null> {

@@ -59,6 +59,30 @@ export class Environment {
   public static readonly RESEND_API_KEY: string =
     process.env.RESEND_KEY || process.env.RESEND_API_KEY || '';
   public static readonly IMGBB_KEY: string = process.env.IMGBB_KEY || '';
+  public static readonly CLOUDINARY_CLOUD_NAME: string = (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
+  public static readonly CLOUDINARY_API_KEY: string = (process.env.CLOUDINARY_API_KEY || '').trim();
+  public static readonly CLOUDINARY_API_SECRET: string = (process.env.CLOUDINARY_API_SECRET || '').trim();
+  public static readonly MEDIA_MIGRATION_ENABLED: boolean = process.env.MEDIA_MIGRATION_ENABLED !== 'false';
+  public static readonly MEDIA_MIGRATION_INTERVAL_MS: number = Math.max(
+    5000,
+    Number(process.env.MEDIA_MIGRATION_INTERVAL_MS) || 30_000
+  );
+  public static readonly MEDIA_MIGRATION_MIN_AGE_MINUTES: number = Math.max(
+    0,
+    Number(process.env.MEDIA_MIGRATION_MIN_AGE_MINUTES ?? 5)
+  );
+  public static readonly MEDIA_MIGRATION_GRACE_HOURS: number = Math.max(
+    0,
+    Number(process.env.MEDIA_MIGRATION_GRACE_HOURS ?? 24)
+  );
+  public static readonly MEDIA_MIGRATION_MAX_ATTEMPTS: number = Math.max(
+    1,
+    Number(process.env.MEDIA_MIGRATION_MAX_ATTEMPTS) || 8
+  );
+  public static readonly MEDIA_MIGRATION_CIRCUIT_BREAKER_MS: number = Math.max(
+    10_000,
+    Number(process.env.MEDIA_MIGRATION_CIRCUIT_BREAKER_MS) || 300_000
+  );
   public static readonly KLIPY_KEY: string = process.env.KLIPY_KEY || '';
 
   public static readonly VAPID_PUBLIC_KEY: string =

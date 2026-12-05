@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PublicationMediaHelper } from './PublicationMediaHelper.js';
 import { PublicationMapper } from '../../infrastructure/repositories/mongo/PublicationMapper.js';
-import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
+import { MediaStorageService } from '../media/MediaStorageService.js';
 
 describe('PublicationMediaHelper & PublicationMapper warnings', () => {
   beforeEach(() => {
@@ -19,8 +19,11 @@ describe('PublicationMediaHelper & PublicationMapper warnings', () => {
   });
 
   it('attaches warning and is_gif flags for uploaded files and Tenor/Klipy GIFs', async () => {
-    vi.spyOn(ImgBBStorageAdapter, 'upload').mockResolvedValue({
+    vi.spyOn(MediaStorageService, 'upload').mockResolvedValue({
       url: 'https://i.ibb.co/test/animated.gif',
+      source: 'imgbb',
+      bytes: 14,
+      cloudinary_public_id: null,
       delete_url: 'https://ibb.co/del/1',
       imgbb_id: 'img-1',
     });

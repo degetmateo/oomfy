@@ -9,7 +9,7 @@ import { ForYouCacheRegistry } from '../../infrastructure/cache/ForYouCacheRegis
 import { PushSubscriptionRepository } from '../../infrastructure/repositories/mongo/PushSubscriptionRepository.js';
 import { PostgresSessionRepository } from '../../infrastructure/repositories/postgres/PostgresSessionRepository.js';
 import { PasswordHasher } from '../../infrastructure/adapters/PasswordHasher.js';
-import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
+import { MediaAssetReference, MediaStorageService } from '../media/MediaStorageService.js';
 import { AuthSessionValidator } from '../auth/AuthSessionValidator.js';
 import { SocketGateway } from '../../socket/SocketGateway.js';
 import { ProfileMediaService } from './ProfileMediaService.js';
@@ -61,7 +61,7 @@ export class AccountLifecycleService {
       follows,
       notifications,
       chats,
-      messages,
+      messages: messages.map(({ media_meta: _mediaMeta, ...rest }: any) => rest),
       push_preferences: pushPrefs.preferences,
       topic_affinities: topicAffinities,
     };
@@ -76,16 +76,28 @@ export class AccountLifecycleService {
     if (!valid) throw new UnauthorizedError('Contraseña incorrecta.');
 
     const mediaMeta = await MongoMemberMediaRepository.getMediaMetadata(userId).catch(() => ({ icon: null, banner: null }));
-    const deleteUrls = [mediaMeta.icon?.delete_url, mediaMeta.banner?.delete_url].filter((u): u is string => Boolean(u));
+    const mediaRefs: MediaAssetReference[] = [];
+    if (mediaMeta.icon?.delete_url || mediaMeta.icon?.cloudinary_public_id) mediaRefs.push(mediaMeta.icon);
+    if (mediaMeta.banner?.delete_url || mediaMeta.banner?.cloudinary_public_id) mediaRefs.push(mediaMeta.banner);
 
     const db = MongoDatabase.getDb();
     const variants = MongoIdHelper.idVariants(userId);
-    const userPubs = await db.collection('publications')
-      .find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }, { projection: { images: 1 } })
-      .toArray();
+    const [userPubs, userMessages] = await Promise.all([
+      db.collection('publications')
+        .find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }, { projection: { images: 1 } })
+        .toArray(),
+      db.collection('messages')
+        .find({ sender_id: { $in: variants }, media_meta: { $exists: true, $ne: [] } }, { projection: { media_meta: 1 } })
+        .toArray(),
+    ]);
     for (const pub of userPubs) {
       for (const img of pub.images || []) {
-        if (img?.delete_url) deleteUrls.push(img.delete_url);
+        if (img?.delete_url || img?.cloudinary_public_id) mediaRefs.push(img);
+      }
+    }
+    for (const msg of userMessages) {
+      for (const meta of msg.media_meta || []) {
+        if (meta?.delete_url || meta?.cloudinary_public_id) mediaRefs.push(meta);
       }
     }
 
@@ -110,7 +122,7 @@ export class AccountLifecycleService {
 
     await pool.query('DELETE FROM members WHERE id = $1', [userId]);
     ProfileMediaService.invalidateCache(rows[0].username);
-    for (const url of deleteUrls) ImgBBStorageAdapter.delete(url).catch(() => {});
+    for (const ref of mediaRefs) MediaStorageService.delete(ref).catch(() => {});
 
     return { message: 'Tu cuenta y datos asociados han sido eliminados permanentemente.' };
   }
