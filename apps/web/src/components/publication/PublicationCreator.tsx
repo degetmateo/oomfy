@@ -1,17 +1,16 @@
-import React, { useState, useId, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BarChart2 } from 'lucide-react';
+import { BarChart2, Plus } from 'lucide-react';
 import { LIMITS, Publication } from '@oomfy/shared';
 import { useAuthStore } from '../../stores/authStore.js';
-import { ComposerAttachmentPreviews } from '../common/ComposerAttachmentPreviews.js';
-import { ComposerDropFeedback, ComposerDropOverlay } from '../common/ComposerDropOverlay.js';
-import { PublicationQuotedPreview } from './PublicationQuotedPreview.js';
-import { PublicationComposerToolbar } from './PublicationComposerToolbar.js';
-import { PollComposerPanel } from './PollComposerPanel.js';
-import { useComposerMedia } from '../../hooks/useComposerMedia.js';
+import { ComposerDropOverlay } from '../common/ComposerDropOverlay.js';
+import { ThreadDraftItemRow } from './ThreadDraftItemRow.js';
+import { ThreadComposerFooter } from './ThreadComposerFooter.js';
+import { useThreadDrafts } from '../../hooks/useThreadDrafts.js';
+import { useActiveDraftMedia } from '../../hooks/useActiveDraftMedia.js';
 import { usePollComposer } from '../../hooks/usePollComposer.js';
-import { buildPublicationFormData } from '../../utils/publicationFormHelper.js';
-import { submitOptimisticPublication } from '../../controllers/optimisticPublicationHelpers.js';
+import { buildThreadFormData, draftHasContent } from '../../utils/threadFormHelper.js';
+import { submitSingleDraftPublication, submitThreadPublication } from '../../controllers/optimisticThreadHelpers.js';
 
 interface Props {
   onCreated?: () => void;
@@ -22,118 +21,96 @@ interface Props {
 
 export const PublicationCreator: React.FC<Props> = ({ onCreated, autoFocus = false, quotedPublication, onRemoveQuoted }) => {
   const queryClient = useQueryClient();
-  const inputId = useId();
   const { isAuthenticated, user } = useAuthStore();
-  const [content, setContent] = useState('');
   const [isGifOpen, setIsGifOpen] = useState(false);
+  const [isSubmittingThread, setIsSubmittingThread] = useState(false);
+  const [showThreadErrors, setShowThreadErrors] = useState(false);
   const submittingRef = useRef(false);
   const maxLen = user?.role === 'admin' ? undefined : LIMITS.POST_CONTENT_MAX;
-  const media = useComposerMedia({ allowCrop: true, cropTitle: 'Recortar imagen', maxGifs: 4, maxTotal: 4, maxLength: maxLen });
-  const poll = usePollComposer();
 
+  const drafts = useThreadDrafts();
+  const media = useActiveDraftMedia(drafts.activeDraft, drafts, maxLen);
+  const poll = usePollComposer();
   if (!isAuthenticated) return null;
 
-  const hasContent = Boolean(content.trim() || media.files.length > 0 || media.gifs.length > 0 || quotedPublication || poll.isEnabled);
+  const first = drafts.items[0];
+  const hasSingleContent = draftHasContent(first, Boolean(quotedPublication), poll.isEnabled);
+  const emptyIndices = drafts.items
+    .map((d, idx) => (draftHasContent(d, idx === 0 && Boolean(quotedPublication), idx === 0 && poll.isEnabled) ? -1 : idx))
+    .filter((idx) => idx !== -1);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleAddNext = (index: number) => {
+    const newId = drafts.addDraftAfter(index);
+    if (newId) { setShowThreadErrors(false); media.focusDraft(newId); }
+  };
+
+  const handleRemoveItem = (id: string) => {
+    const targetId = drafts.removeDraft(id);
+    if (targetId) media.focusDraft(targetId);
+  };
+
+  const resetAll = () => { drafts.reset(); poll.reset(); setShowThreadErrors(false); onRemoveQuoted?.(); onCreated?.(); };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!hasContent || submittingRef.current || media.cropQueue.isCropping || isGifOpen) return;
-    if (poll.isEnabled && !poll.isValid) {
-      poll.markTouched();
+    if (submittingRef.current || media.cropQueue.isCropping || isGifOpen) return;
+    if (poll.isEnabled && !poll.isValid) { poll.markTouched(); return; }
+    if (!drafts.isThreadMode) {
+      if (!hasSingleContent) return;
+      submittingRef.current = true;
+      submitSingleDraftPublication(queryClient, first, user, quotedPublication, poll.toPayload());
+      resetAll();
+      submittingRef.current = false;
+      return;
+    }
+    if (emptyIndices.length > 0) {
+      setShowThreadErrors(true);
+      const target = drafts.items[emptyIndices[0]];
+      if (target) { drafts.setActiveId(target.id); media.focusDraft(target.id); }
       return;
     }
     submittingRef.current = true;
-    const trimmed = content.trim();
-    const pollPayload = poll.toPayload();
-    const formData = buildPublicationFormData({
-      content: trimmed,
-      files: media.files,
-      gifs: media.gifs,
-      fileWarnings: media.fileWarnings,
-      gifWarnings: media.gifWarnings,
-      quotedPublication,
-      poll: pollPayload,
-    });
-
-    submitOptimisticPublication(
-      queryClient,
-      formData,
-      user,
-      {
-        content: trimmed,
-        files: [...media.files],
-        gifs: [...media.gifs],
-        fileWarnings: [...media.fileWarnings],
-        gifWarnings: [...media.gifWarnings],
-        poll: pollPayload,
-      },
-      quotedPublication
-    );
-    setContent('');
-    media.clearMedia();
-    poll.reset();
-    onRemoveQuoted?.();
-    onCreated?.();
-    submittingRef.current = false;
+    setIsSubmittingThread(true);
+    try {
+      await submitThreadPublication(queryClient, buildThreadFormData({ items: drafts.items, quotedPublication, poll: poll.toPayload() }), drafts.idempotencyKey);
+      resetAll();
+    } catch { /* keep drafts intact so user can retry with same Idempotency-Key */ }
+    finally { submittingRef.current = false; setIsSubmittingThread(false); }
   };
+
+  const pollBtn = (
+    <button type="button" onClick={poll.toggle} aria-label="Encuesta" aria-pressed={poll.isEnabled} title="Encuesta"
+      className={`p-1.5 transition-colors border ${poll.isEnabled ? 'text-brand-400 border-brand-500/50 bg-brand-500/10' : 'border-transparent hover:text-brand-400 hover:border-dark-border'}`}>
+      <BarChart2 className="w-4 h-4" aria-hidden="true" />
+    </button>
+  );
+  const addBtn = (
+    <button type="button" onClick={() => handleAddNext(0)} aria-label="Añadir publicación al hilo" title="Añadir al hilo"
+      className="min-w-7 min-h-7 p-1.5 border border-dark-border text-brand-400 hover:bg-brand-500/15 hover:border-brand-500 transition-colors flex items-center justify-center">
+      <Plus className="w-4 h-4" aria-hidden="true" />
+    </button>
+  );
+
+  const rows = drafts.items.map((item, index) => (
+    <ThreadDraftItemRow key={item.id} item={item} index={index} total={drafts.items.length} isActive={item.id === drafts.activeId}
+      isThreadMode={drafts.isThreadMode} user={user} maxLen={maxLen} autoFocus={autoFocus} invalid={showThreadErrors && emptyIndices.includes(index)}
+      quotedPublication={index === 0 ? quotedPublication : null} onRemoveQuoted={onRemoveQuoted} poll={index === 0 ? poll : undefined}
+      media={media} isSubmitting={isSubmittingThread} hasSingleContent={hasSingleContent} onSelect={() => drafts.setActiveId(item.id)}
+      onChangeContent={(val) => { drafts.updateContent(item.id, val); if (showThreadErrors) setShowThreadErrors(false); }}
+      onRemoveItem={() => handleRemoveItem(item.id)} onRemoveFile={(fi) => drafts.removeFile(item.id, fi)} onRemoveGif={(gi) => drafts.removeGif(item.id, gi)}
+      onChangeFileWarning={(fi, w) => drafts.setFileWarning(item.id, fi, w)} onChangeGifWarning={(gi, w) => drafts.setGifWarning(item.id, gi, w)}
+      onGifModalChange={setIsGifOpen} extraActions={pollBtn} extraRightActions={addBtn} />
+  ));
 
   return (
     <form onSubmit={handleSubmit} {...media.dragProps} className="relative p-3 sm:p-4 border-b border-dark-border bg-dark-bg font-mono">
       <ComposerDropOverlay isDragging={media.isDraggingMedia} remainingSlots={media.remainingSlots} maxTotal={media.maxTotal} />
-      <label htmlFor={inputId} className="sr-only">
-        {quotedPublication ? 'Añade un comentario' : '¿Qué estás pensando?'}
-      </label>
-      <textarea
-        id={inputId}
-        name="content"
-        ref={media.attachTextareaRef}
-        autoFocus={autoFocus}
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        onPaste={media.handlePaste}
-        placeholder={quotedPublication ? 'Añade un comentario...' : '¿Qué estás pensando?'}
-        rows={3}
-        maxLength={maxLen}
-        style={{ fieldSizing: 'content' } as React.CSSProperties}
-        className="w-full bg-transparent resize-none focus:outline-none text-white text-sm placeholder-dark-muted font-sans min-h-[4.5rem] max-h-80 overflow-y-hidden"
-      />
-      {quotedPublication && <PublicationQuotedPreview quotedPublication={quotedPublication} onRemove={onRemoveQuoted} />}
-      <ComposerDropFeedback message={media.dropFeedback} />
-      <ComposerAttachmentPreviews
-        files={media.files} gifs={media.gifs} fileWarnings={media.fileWarnings} gifWarnings={media.gifWarnings}
-        onRemoveFile={media.removeFile} onRemoveGif={media.removeGif}
-        onChangeFileWarning={media.setFileWarning} onChangeGifWarning={media.setGifWarning}
-      />
-      {poll.isEnabled && (
-        <PollComposerPanel
-          options={poll.options} hours={poll.hours} minutes={poll.minutes} durationMinutes={poll.durationMinutes}
-          validationError={poll.validationError} showError={poll.touched}
-          onUpdateOption={poll.updateOption} onAddOption={poll.addOption} onRemoveOption={poll.removeOption}
-          onChangeHours={poll.setHours} onChangeMinutes={poll.setMinutes} onSelectPreset={poll.applyPreset}
-          onBlurValidate={poll.markTouched} onClose={poll.toggle}
-        />
+      {drafts.isThreadMode ? <ol aria-label="Publicaciones del hilo">{rows}</ol> : rows}
+      {drafts.isThreadMode && (
+        <ThreadComposerFooter count={drafts.items.length} isSubmitting={isSubmittingThread}
+          hasEmptyWarning={showThreadErrors && emptyIndices.length > 0} hasBlockedModal={isGifOpen || media.cropQueue.isCropping}
+          onAddNext={() => handleAddNext(drafts.activeIndex)} />
       )}
-      <PublicationComposerToolbar
-        content={content} onChangeContent={setContent} media={media} isSubmitting={false}
-        hasContent={hasContent} submitLabel="Publicar" submittingLabel="Publicando..." cropTitle="Recortar imagen"
-        onGifModalChange={setIsGifOpen}
-        extraActions={(
-          <button
-            type="button"
-            onClick={poll.toggle}
-            aria-label="Encuesta"
-            aria-pressed={poll.isEnabled}
-            title="Encuesta"
-            className={`p-1.5 transition-colors border ${
-              poll.isEnabled
-                ? 'text-brand-400 border-brand-500/50 bg-brand-500/10'
-                : 'border-transparent hover:text-brand-400 hover:border-dark-border'
-            }`}
-          >
-            <BarChart2 className="w-4 h-4" aria-hidden="true" />
-          </button>
-        )}
-      />
     </form>
   );
 };

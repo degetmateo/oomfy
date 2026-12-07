@@ -128,3 +128,8 @@ export interface Publication {
   subthread_remaining_count?: number;
   has_author_reply?: boolean;
 }
+
+export interface CreateThreadResponse {
+  root: Publication;
+  publications: Publication[];
+}

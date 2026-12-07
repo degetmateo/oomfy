@@ -26,6 +26,7 @@ export * from './schemas/poll.schemas.js';
 export * from './schemas/invite.schemas.js';
 export * from './schemas/topic.schemas.js';
 export * from './schemas/publication.schemas.js';
+export * from './schemas/thread.schemas.js';
 export * from './schemas/chat.schemas.js';
 export * from './schemas/push.schemas.js';
 export * from './schemas/report.schemas.js';

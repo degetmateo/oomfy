@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import multer from 'multer';
 import {
-  CreatePublicationFormSchema, CreatePublicationAdminFormSchema, QueryPublicationSchema,
-  SubthreadQuerySchema, EntityIdParamSchema, PaginationQuerySchema, VotePollSchema,
+  CreatePublicationFormSchema, CreatePublicationAdminFormSchema,
+  CreateThreadFormSchema, CreateThreadAdminFormSchema, QueryPublicationSchema,
+  SubthreadQuerySchema, EntityIdParamSchema, PaginationQuerySchema, VotePollSchema, LIMITS,
 } from '@oomfy/shared';
 import { PublicationController } from '../controllers/PublicationController.js';
+import { PublicationThreadController } from '../controllers/PublicationThreadController.js';
 import { PublicationInteractionsController } from '../controllers/PublicationInteractionsController.js';
 import { PublicationPinController } from '../controllers/PublicationPinController.js';
 import { PollController } from '../controllers/PollController.js';
@@ -14,10 +16,13 @@ import { imageFileFilter, validateUploadedImages } from '../middlewares/FileUplo
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: imageFileFilter });
+const threadUpload = multer({ limits: { fileSize: 10 * 1024 * 1024, files: LIMITS.THREAD_MAX_TOTAL_IMAGES }, fileFilter: imageFileFilter });
+const threadFields = Array.from({ length: LIMITS.THREAD_POSTS_MAX }, (_, i) => ({ name: `images_${i}`, maxCount: LIMITS.POST_IMAGES_MAX }));
 const router = Router();
 const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 25, prefix: 'pub-write' });
 
 router.get('/', AuthGuard.optionalAuth, ValidateRequest.query(QueryPublicationSchema), PublicationController.getFeed);
+router.post('/threads', AuthGuard.requireAuth, writeLimiter, threadUpload.fields(threadFields), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(CreateThreadFormSchema, CreateThreadAdminFormSchema), PublicationThreadController.create);
 router.get('/:id/interactions/quotes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getQuotes);
 router.get('/:id/interactions/shares', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getShares);
 router.get('/:id/interactions/likes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getLikes);

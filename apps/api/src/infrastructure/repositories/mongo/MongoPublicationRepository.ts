@@ -33,6 +33,15 @@ export class MongoPublicationRepository {
     return publication;
   }
 
+  public static async createMany(publications: Publication[]): Promise<Publication[]> {
+    if (publications.length === 0) return [];
+    await this.getCollection().insertMany(
+      publications.map((pub) => PublicationMapper.toPersistence(pub)),
+      { ordered: true }
+    );
+    return publications;
+  }
+
   public static async findById(id: string, userId?: string): Promise<Publication | null> {
     const doc = await this.getCollection().findOne(MongoIdHelper.idFilter(id));
     if (!doc) return null;

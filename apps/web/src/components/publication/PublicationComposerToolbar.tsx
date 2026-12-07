@@ -19,8 +19,10 @@ interface Props {
   submittingLabel: string;
   cropTitle: string;
   compact?: boolean;
+  hideSubmit?: boolean;
   onGifModalChange?: (open: boolean) => void;
   extraActions?: React.ReactNode;
+  extraRightActions?: React.ReactNode;
 }
 
 export const PublicationComposerToolbar: React.FC<Props> = ({
@@ -33,8 +35,10 @@ export const PublicationComposerToolbar: React.FC<Props> = ({
   submittingLabel,
   cropTitle,
   compact = false,
+  hideSubmit = false,
   onGifModalChange,
   extraActions,
+  extraRightActions,
 }) => {
   const [showGifModal, setShowGifModal] = useState(false);
   const [showEmojiMenu, setShowEmojiMenu] = useState(false);
@@ -64,11 +68,14 @@ export const PublicationComposerToolbar: React.FC<Props> = ({
           </div>
           {extraActions}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <span className="text-[11px] text-dark-muted">{isAdmin ? `${content.length}/∞` : `${content.length}/${LIMITS.POST_CONTENT_MAX}`}</span>
-          <button type="submit" disabled={isSubmitting || !hasContent || showGifModal || media.cropQueue.isCropping} className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors">
-            {isSubmitting ? submittingLabel : submitLabel}
-          </button>
+          {!hideSubmit && extraRightActions}
+          {!hideSubmit && (
+            <button type="submit" disabled={isSubmitting || !hasContent || showGifModal || media.cropQueue.isCropping} className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors">
+              {isSubmitting ? submittingLabel : submitLabel}
+            </button>
+          )}
         </div>
       </div>
       <KlipyGifModal isOpen={showGifModal} onClose={() => toggleGifModal(false)} onSelect={(url: string) => { media.attachGifUrl(url); toggleGifModal(false); }} />
