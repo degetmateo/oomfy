@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { registerSocketHandlers } from '../src/socket/SocketHandlers.js';
 import { SocketGateway } from '../src/socket/SocketGateway.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
 import { MongoNotificationRepository } from '../src/infrastructure/repositories/mongo/MongoNotificationRepository.js';
-import { MongoMessageRepository } from '../src/infrastructure/repositories/mongo/MongoMessageRepository.js';
+import { CassandraMessageRepository } from '../src/infrastructure/repositories/cassandra/CassandraMessageRepository.js';
 import { NotificationService } from '../src/services/notifications/NotificationService.js';
 
 describe('Socket Lifecycle (client:leave / client:return / client:sync)', () => {
@@ -26,7 +26,7 @@ describe('Socket Lifecycle (client:leave / client:return / client:sync)', () => 
   });
 
   it('handles client:leave even without socket.data and broadcasts user-stop-typing for authorized chat', async () => {
-    vi.spyOn(MongoChatRepository, 'getChatParticipants').mockResolvedValue(['user-lc', 'user-peer']);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue(['user-lc', 'user-peer']);
     const sendToUserSpy = vi.spyOn(SocketGateway, 'sendToUser').mockImplementation(() => {});
 
     await handlers['client:leave']({ activeChatId: 'authorized-chat', timestamp: Date.now() });
@@ -37,9 +37,9 @@ describe('Socket Lifecycle (client:leave / client:return / client:sync)', () => 
   });
 
   it('authorizes rejoined chats, populates missed notifications, and emits single client:sync on client:return', async () => {
-    vi.spyOn(MongoChatRepository, 'isParticipant').mockImplementation(async (cid) => cid === 'chat-extra');
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockImplementation(async (cid) => cid === 'chat-extra');
     vi.spyOn(MongoNotificationRepository, 'countPending').mockResolvedValue(2);
-    vi.spyOn(MongoMessageRepository, 'countUnreadMessages').mockResolvedValue(4);
+    vi.spyOn(CassandraMessageRepository, 'countUnreadMessages').mockResolvedValue(4);
     vi.spyOn(MongoNotificationRepository, 'listSince').mockResolvedValue([
       { id: 'n1', recipient_id: 'user-lc', type: 'mention', target_publication_id: 'p1', status: 'pending', created_at: new Date().toISOString() } as any,
     ]);
@@ -47,7 +47,7 @@ describe('Socket Lifecycle (client:leave / client:return / client:sync)', () => 
       list[0].target_publication = { id: 'p1', content: 'Populated' } as any;
       return list;
     });
-    vi.spyOn(MongoMessageRepository, 'listChatMessagesSince').mockResolvedValue([
+    vi.spyOn(CassandraMessageRepository, 'listChatMessagesSince').mockResolvedValue([
       { id: 'm1', chat_id: 'authorized-chat', sender_id: 'user-peer', content: 'Back yet?', created_at: new Date().toISOString() } as any,
     ]);
 

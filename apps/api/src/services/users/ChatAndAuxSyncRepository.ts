@@ -1,76 +1,17 @@
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
+import { CassandraChatMaintenanceRepository } from '../../infrastructure/repositories/cassandra/CassandraChatMaintenanceRepository.js';
+import { CassandraMessageMaintenanceRepository } from '../../infrastructure/repositories/cassandra/CassandraMessageMaintenanceRepository.js';
 
 export class ChatAndAuxSyncRepository {
   public static async updateChatsAndMessages(
-    variants: any[],
+    userId: string,
     username: string,
     userUpdates: { name?: string; icon_url?: string | null; username?: string; role?: string }
   ): Promise<void> {
-    const db = MongoDatabase.getDb();
-    const chatUpdates: Record<string, any> = {};
-    const msgUpdates: Record<string, any> = {};
-    const replyUpdates: Record<string, any> = {};
-
-    if (userUpdates.name) {
-      chatUpdates['participants.$[elem].name'] = userUpdates.name;
-      msgUpdates['sender.name'] = userUpdates.name;
-      replyUpdates['reply_to.sender_name'] = userUpdates.name;
-    }
-    if (userUpdates.icon_url !== undefined) {
-      chatUpdates['participants.$[elem].icon_url'] = userUpdates.icon_url;
-      msgUpdates['sender.icon_url'] = userUpdates.icon_url;
-    }
-    if (userUpdates.username) {
-      chatUpdates['participants.$[elem].username'] = userUpdates.username;
-      msgUpdates['sender.username'] = userUpdates.username;
-      replyUpdates['reply_to.sender_username'] = userUpdates.username;
-    }
-    if (userUpdates.role) {
-      msgUpdates['sender.role'] = userUpdates.role;
-    }
-
-    const promises: Promise<any>[] = [];
-    if (Object.keys(chatUpdates).length > 0) {
-      promises.push(
-        db.collection('chats').updateMany(
-          {
-            $or: [
-              { participant_ids: { $in: variants } },
-              { 'participants.id': { $in: variants } },
-              { 'participants.user_id': { $in: variants } },
-              { 'participants.username': username },
-            ],
-          },
-          { $set: chatUpdates },
-          {
-            arrayFilters: [
-              {
-                $or: [
-                  { 'elem.id': { $in: variants } },
-                  { 'elem.user_id': { $in: variants } },
-                  { 'elem.username': username },
-                ],
-              },
-            ],
-          }
-        )
-      );
-    }
-
-    if (Object.keys(msgUpdates).length > 0) {
-      promises.push(db.collection('messages').updateMany(
-        { $or: [{ sender_id: { $in: variants } }, { 'sender.id': { $in: variants } }, { 'sender._id': { $in: variants } }, { 'sender.username': username }] },
-        { $set: msgUpdates }
-      ));
-    }
-
-    if (Object.keys(replyUpdates).length > 0) {
-      promises.push(
-        db.collection('messages').updateMany({ 'reply_to.sender_username': username }, { $set: replyUpdates })
-      );
-    }
-
-    await Promise.all(promises);
+    await Promise.all([
+      CassandraChatMaintenanceRepository.syncUserProfileInChats(userId, username, userUpdates),
+      CassandraMessageMaintenanceRepository.syncSenderProfileInMessages(userId, username, userUpdates),
+    ]);
   }
 
   public static async updateAuxCollections(variants: any[], oldUsername: string, newUsername: string): Promise<void> {

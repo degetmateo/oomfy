@@ -6,7 +6,10 @@ import { MongoDatabase } from '../src/infrastructure/database/mongo/MongoDatabas
 import { MongoIdHelper } from '../src/infrastructure/repositories/mongo/MongoIdHelper.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoFollowRepository } from '../src/infrastructure/repositories/mongo/MongoFollowRepository.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraDatabase } from '../src/infrastructure/database/cassandra/CassandraDatabase.js';
+import { CassandraMigrationRunner } from '../src/infrastructure/database/cassandra/CassandraMigrationRunner.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
+import { deleteChatCascade } from './helpers/cassandraTestCleanup.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { AuthSessionValidator } from '../src/services/auth/AuthSessionValidator.js';
 import { ChatService } from '../src/services/chat/ChatService.js';
@@ -23,13 +26,14 @@ describe('User Blocking Enforcement & Endpoints', () => {
 
   beforeAll(async () => {
     vi.spyOn(AuthSessionValidator, 'validate').mockImplementation(async (p) => p);
-    await MongoDatabase.connect();
+    await Promise.all([MongoDatabase.connect(), CassandraDatabase.connect()]);
+    await CassandraMigrationRunner.ensureTables();
     await MongoMemberRepository.createOrUpdate({ id: blocker.id, username: blocker.username, name: 'Block Owner', role: 'member' });
     await MongoMemberRepository.createOrUpdate({ id: blocked.id, username: blocked.username, name: 'Blocked User', role: 'member' });
     const postRes = await request(server.app).post('/publications').set('Authorization', `Bearer ${blockerToken}`).field('content', 'Blocker post for test');
     blockerPubId = postRes.body.data.id;
     await request(server.app).post(`/follows/${blocker.username}`).set('Authorization', `Bearer ${blockedToken}`);
-    await MongoChatRepository.createPrivateChat(chatId, { id: blocker.id, user_id: blocker.id, username: blocker.username, name: 'Block Owner', icon_url: null }, { id: blocked.id, user_id: blocked.id, username: blocked.username, name: 'Blocked User', icon_url: null });
+    await CassandraChatRepository.createPrivateChat(chatId, { id: blocker.id, user_id: blocker.id, username: blocker.username, name: 'Block Owner', icon_url: null }, { id: blocked.id, user_id: blocked.id, username: blocked.username, name: 'Blocked User', icon_url: null });
   });
 
   afterAll(async () => {
@@ -42,9 +46,9 @@ describe('User Blocking Enforcement & Endpoints', () => {
     await db.collection('upvotes').deleteMany({ user_id: { $in: uVars } });
     await db.collection('publications').deleteMany({ $or: [{ 'author.id': { $in: uVars } }, { 'author.username': { $in: [blocker.username, blocked.username] } }] });
     await db.collection('notifications').deleteMany({ $or: [{ recipient_id: { $in: uVars } }, { sender_id: { $in: uVars } }] });
-    await db.collection('messages').deleteMany({ chat_id: { $in: cVars } });
-    await db.collection('chats').deleteMany({ $or: [{ _id: { $in: cVars } }, { id: { $in: cVars } }] });
+    await deleteChatCascade(chatId, [blocker.id, blocked.id]);
     await db.collection('members').deleteMany({ username: { $in: [blocker.username, blocked.username] } });
+    await CassandraDatabase.close();
     await MongoDatabase.close();
   });
 

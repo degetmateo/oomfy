@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MessageService } from '../src/services/chat/MessageService.js';
 import { UrlPreviewAdapter } from '../src/infrastructure/adapters/UrlPreviewAdapter.js';
-import { MongoDatabase } from '../src/infrastructure/database/mongo/MongoDatabase.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraDatabase } from '../src/infrastructure/database/cassandra/CassandraDatabase.js';
+import { CASSANDRA_TABLES } from '../src/infrastructure/database/cassandra/CassandraSchemas.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
 import { MongoBlockRepository } from '../src/infrastructure/repositories/mongo/MongoBlockRepository.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
-import { MongoMessageRepository } from '../src/infrastructure/repositories/mongo/MongoMessageRepository.js';
+import { CassandraMessageRepository } from '../src/infrastructure/repositories/cassandra/CassandraMessageRepository.js';
 import { WebPushService } from '../src/services/notifications/WebPushService.js';
 import { NotificationIconHelper } from '../src/services/notifications/NotificationIconHelper.js';
 import { MentionNotificationHelper } from '../src/services/publications/MentionNotificationHelper.js';
@@ -16,32 +17,27 @@ describe('Chat Message Link Embeds & Sanitization', () => {
   const recipientId = '019e6d84-f119-7088-8e10-5d287b359002';
   const chatId = '019e6d84-f119-7088-8e10-5d287b359099';
 
-  let insertedDocs: any[];
+  let insertedRows: Record<string, any>[];
 
   beforeEach(() => {
     vi.restoreAllMocks();
-    insertedDocs = [];
+    insertedRows = [];
 
-    const fakeMessagesCol = {
-      insertOne: vi.fn(async (doc: any) => {
-        insertedDocs.push(doc);
-        return { acknowledged: true };
+    const makeTable = (name: string) => ({
+      insertOne: vi.fn(async (row: Record<string, any>) => {
+        if (name === CASSANDRA_TABLES.MESSAGES_BY_CHAT) insertedRows.push(row);
+        return { insertedId: row };
       }),
       find: vi.fn(() => ({
-        sort: () => ({
-          limit: () => ({
-            toArray: async () => [...insertedDocs].reverse(),
-          }),
-        }),
+        toArray: async () => (name === CASSANDRA_TABLES.MESSAGES_BY_CHAT ? [...insertedRows].reverse() : []),
       })),
-    };
+      findOne: vi.fn(async () => null),
+    });
 
-    vi.spyOn(MongoDatabase, 'getDb').mockReturnValue({
-      collection: () => fakeMessagesCol,
-    } as any);
-    vi.spyOn(MongoChatRepository, 'isParticipant').mockResolvedValue(true);
-    vi.spyOn(MongoChatRepository, 'getChatParticipants').mockResolvedValue([sender.id, recipientId]);
-    vi.spyOn(MongoChatRepository, 'updateLastMessage').mockResolvedValue(undefined);
+    vi.spyOn(CassandraDatabase, 'getDb').mockReturnValue({ table: (name: string) => makeTable(name) } as any);
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockResolvedValue(true);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue([sender.id, recipientId]);
+    vi.spyOn(CassandraChatRepository, 'updateLastMessage').mockResolvedValue(undefined);
     vi.spyOn(MongoBlockRepository, 'isBlockedEitherWay').mockResolvedValue(false);
     vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue({
       id: sender.id, username: sender.username, name: sender.name, role: 'member', icon_url: null,
@@ -128,7 +124,6 @@ describe('Chat Message Link Embeds & Sanitization', () => {
     expect(msg.quoted_publication?.is_shared).toBeUndefined();
     expect((msg.quoted_publication?.embeds?.[0] as any).iframe_url).toBeUndefined();
 
-    // Blocked quoted author should not fail sending the chat message
     vi.spyOn(MongoBlockRepository, 'isBlockedEitherWay').mockImplementation(
       async (a, b) => a === quotedAuthorId || b === quotedAuthorId
     );
@@ -147,20 +142,19 @@ describe('Chat Message Link Embeds & Sanitization', () => {
     expect(plainMsg.embeds).toEqual([]);
     expect(plainMsg.quoted_publication).toBeNull();
 
-    // Simulate legacy/dirty stored doc with unsafe iframe_url
-    insertedDocs.push({
-      _id: 'msg-dirty-1',
-      id: 'msg-dirty-1',
+    insertedRows.push({
       chat_id: chatId,
+      sort_key: '00001700000000001#msg-dirty-1',
+      message_id: 'msg-dirty-1',
       sender_id: sender.id,
-      sender: { id: sender.id, username: sender.username, name: sender.name, icon_url: null },
+      sender_json: JSON.stringify({ id: sender.id, username: sender.username, name: sender.name, icon_url: null }),
       content: 'https://youtu.be/dQw4w9WgXcQ',
-      embeds: [{ type: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ', iframe_url: 'https://evil.com/xss' }],
+      embeds_json: JSON.stringify([{ type: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ', iframe_url: 'https://evil.com/xss' }]),
       status: 'sent',
-      created_at: new Date().toISOString(),
+      created_at: new Date(),
     });
 
-    const loaded = await MongoMessageRepository.listChatMessages(chatId, 30);
+    const loaded = await CassandraMessageRepository.listChatMessages(chatId, 30);
     const dirtyLoaded = loaded.find((m) => m.id === 'msg-dirty-1');
     expect(dirtyLoaded?.embeds).toHaveLength(1);
     expect(dirtyLoaded?.embeds?.[0]?.iframe_url).toBeUndefined();
@@ -211,7 +205,7 @@ describe('Chat Message Link Embeds & Sanitization', () => {
     expect(broadcastSpy).toHaveBeenCalledWith(chatId, expect.objectContaining({ embeds: msg.embeds }));
     expect(sendToUserSpy).toHaveBeenCalledWith(recipientId, 'new_chat_message', expect.objectContaining({ embeds: msg.embeds }));
 
-    const loaded = await MongoMessageRepository.listChatMessages(chatId, 30);
+    const loaded = await CassandraMessageRepository.listChatMessages(chatId, 30);
     const persisted = loaded.find((m) => m.id === msg.id);
     expect(persisted?.embeds).toEqual(msg.embeds);
   });

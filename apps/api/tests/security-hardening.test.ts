@@ -3,8 +3,8 @@ import { Request, Response, NextFunction } from 'express';
 import { isOriginAllowed, corsOriginHandler } from '../src/config/CorsPolicy.js';
 import { isSafePublicHttpUrl, isHttpUrl } from '../src/utils/UrlSecurityHelper.js';
 import { MessageService } from '../src/services/chat/MessageService.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
-import { MongoMessageRepository } from '../src/infrastructure/repositories/mongo/MongoMessageRepository.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
+import { CassandraMessageRepository } from '../src/infrastructure/repositories/cassandra/CassandraMessageRepository.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { hasValidImageSignature, validateUploadedImages } from '../src/middlewares/FileUploadGuard.js';
 import { createRateLimiter } from '../src/middlewares/RateLimiter.js';
@@ -35,16 +35,17 @@ describe('API Security Hardening (CORS, SSRF, IDOR, Uploads, RateLimit, ReDoS)',
   });
 
   it('enforces chat participant check on send, list, markAsRead, and same-chat reply_to_id', async () => {
-    vi.spyOn(MongoChatRepository, 'isParticipant').mockResolvedValue(false);
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockResolvedValue(false);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue([]);
     const sender = { id: 'intruder-1', username: 'intruder', name: 'Intruder' };
     await expect(MessageService.sendMessage('chat-1', sender, 'hi')).rejects.toThrow('No tienes permisos');
     await expect(MessageService.getChatMessages('chat-1', 'intruder-1')).rejects.toThrow('No tienes permisos');
     await expect(MessageService.markAsRead('chat-1', 'intruder-1')).rejects.toThrow('No tienes permisos');
 
-    vi.spyOn(MongoChatRepository, 'isParticipant').mockResolvedValue(true);
-    vi.spyOn(MongoChatRepository, 'getChatParticipants').mockResolvedValue([]);
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockResolvedValue(true);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue([sender.id]);
     vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue(null);
-    vi.spyOn(MongoMessageRepository, 'findByIdInChat').mockResolvedValue(null);
+    vi.spyOn(CassandraMessageRepository, 'findByIdInChat').mockResolvedValue(null);
     await expect(
       MessageService.sendMessage('chat-1', sender, { content: 'reply', reply_to_id: 'other-chat-msg' })
     ).rejects.toThrow('El mensaje citado no pertenece a este chat');

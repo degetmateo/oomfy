@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { registerSocketHandlers } from '../src/socket/SocketHandlers.js';
 import { SocketGateway } from '../src/socket/SocketGateway.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
 
 describe('Socket Chat Typing & Multi-Device Sync', () => {
   let handlers: Record<string, Function>;
@@ -23,7 +23,7 @@ describe('Socket Chat Typing & Multi-Device Sync', () => {
   });
 
   it('broadcasts user-typing to chat room and other participants user rooms', async () => {
-    vi.spyOn(MongoChatRepository, 'getChatParticipants').mockResolvedValue(['user-sender', 'user-recipient']);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue(['user-sender', 'user-recipient']);
     const sendToUserSpy = vi.spyOn(SocketGateway, 'sendToUser').mockImplementation(() => {});
 
     await handlers['typing-start']({ chatId: 'chat-123' });
@@ -35,7 +35,7 @@ describe('Socket Chat Typing & Multi-Device Sync', () => {
   });
 
   it('broadcasts user-stop-typing to chat room and other participants user rooms', async () => {
-    vi.spyOn(MongoChatRepository, 'getChatParticipants').mockResolvedValue(['user-sender', 'user-recipient']);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue(['user-sender', 'user-recipient']);
     const sendToUserSpy = vi.spyOn(SocketGateway, 'sendToUser').mockImplementation(() => {});
 
     await handlers['typing-stop']({ chatId: 'chat-123' });

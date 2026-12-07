@@ -3,6 +3,9 @@ import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoMemberMediaRepository } from '../../infrastructure/repositories/mongo/MongoMemberMediaRepository.js';
+import { CassandraChatRepository } from '../../infrastructure/repositories/cassandra/CassandraChatRepository.js';
+import { CassandraChatMaintenanceRepository } from '../../infrastructure/repositories/cassandra/CassandraChatMaintenanceRepository.js';
+import { CassandraMessageMaintenanceRepository } from '../../infrastructure/repositories/cassandra/CassandraMessageMaintenanceRepository.js';
 import { MongoBookmarkRepository } from '../../infrastructure/repositories/mongo/MongoBookmarkRepository.js';
 import { MongoAffinityRepository } from '../../infrastructure/repositories/mongo/MongoAffinityRepository.js';
 import { ForYouCacheRegistry } from '../../infrastructure/cache/ForYouCacheRegistry.js';
@@ -33,8 +36,8 @@ export class AccountLifecycleService {
       db.collection('publications').find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }).toArray(),
       db.collection('follows').find({ $or: [{ follower_id: { $in: variants } }, { followed_id: { $in: variants } }] }).toArray(),
       db.collection('notifications').find({ recipient_id: { $in: variants } }).toArray(),
-      db.collection('chats').find({ participant_ids: { $in: variants } }).toArray(),
-      db.collection('messages').find({ sender_id: { $in: variants } }).toArray(),
+      CassandraChatRepository.listUserChats(userId),
+      CassandraMessageMaintenanceRepository.listBySender(userId),
       PushSubscriptionRepository.getPreferences(userId),
       MongoAffinityRepository.getAllTopics(userId),
     ]);
@@ -61,7 +64,7 @@ export class AccountLifecycleService {
       follows,
       notifications,
       chats,
-      messages: messages.map(({ media_meta: _mediaMeta, ...rest }: any) => rest),
+      messages,
       push_preferences: pushPrefs.preferences,
       topic_affinities: topicAffinities,
     };
@@ -82,23 +85,19 @@ export class AccountLifecycleService {
 
     const db = MongoDatabase.getDb();
     const variants = MongoIdHelper.idVariants(userId);
-    const [userPubs, userMessages] = await Promise.all([
+    const [userPubs, userMessagesMeta] = await Promise.all([
       db.collection('publications')
         .find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }, { projection: { images: 1 } })
         .toArray(),
-      db.collection('messages')
-        .find({ sender_id: { $in: variants }, media_meta: { $exists: true, $ne: [] } }, { projection: { media_meta: 1 } })
-        .toArray(),
+      CassandraMessageMaintenanceRepository.listMediaMetaBySender(userId),
     ]);
     for (const pub of userPubs) {
       for (const img of pub.images || []) {
         if (img?.delete_url || img?.cloudinary_public_id) mediaRefs.push(img);
       }
     }
-    for (const msg of userMessages) {
-      for (const meta of msg.media_meta || []) {
-        if (meta?.delete_url || meta?.cloudinary_public_id) mediaRefs.push(meta);
-      }
+    for (const meta of userMessagesMeta) {
+      if (meta?.delete_url || meta?.cloudinary_public_id) mediaRefs.push(meta);
     }
 
     await PostgresSessionRepository.revokeUserSessions(userId);
@@ -110,15 +109,14 @@ export class AccountLifecycleService {
       db.collection('upvotes').deleteMany({ user_id: { $in: variants } }),
       db.collection('follows').deleteMany({ $or: [{ follower_id: { $in: variants } }, { followed_id: { $in: variants } }] }),
       db.collection('notifications').deleteMany({ $or: [{ recipient_id: { $in: variants } }, { 'sender.id': { $in: variants } }] }),
-      db.collection('messages').deleteMany({ sender_id: { $in: variants } }),
-      db.collection('chats').updateMany({ participant_ids: { $in: variants } }, { $pull: { participant_ids: { $in: variants }, participants: { id: { $in: variants } } } as any }),
+      CassandraMessageMaintenanceRepository.deleteAllBySender(userId),
       PushSubscriptionRepository.deleteByUserId(userId),
       MongoBookmarkRepository.deleteByUserId(userId),
       MongoAffinityRepository.deleteByUserId(userId),
       ForYouCacheRegistry.get().purgeUser(userId),
       MongoMemberRepository.deleteById(userId),
     ]);
-    await db.collection('chats').deleteMany({ participant_ids: { $size: 0 } });
+    await CassandraChatMaintenanceRepository.removeUserFromAllChats(userId);
 
     await pool.query('DELETE FROM members WHERE id = $1', [userId]);
     ProfileMediaService.invalidateCache(rows[0].username);

@@ -9,10 +9,12 @@
     "build": "pnpm --filter @oomfy/shared build && tsc",
     "start": "node dist/index.js",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate:chats": "tsx src/db/migrate-chats-to-cassandra.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@datastax/astra-db-ts": "^2.3.0",
     "@oomfy/shared": "workspace:*",
     "@upstash/redis": "^1.41.1",
     "bcrypt": "^6.0.0",

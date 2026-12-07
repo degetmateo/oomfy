@@ -8,6 +8,8 @@ import { PostgresUserRepository } from '../src/infrastructure/repositories/postg
 import { PostgresSessionRepository } from '../src/infrastructure/repositories/postgres/PostgresSessionRepository.js';
 import { PushSubscriptionRepository } from '../src/infrastructure/repositories/mongo/PushSubscriptionRepository.js';
 import { MongoAffinityRepository } from '../src/infrastructure/repositories/mongo/MongoAffinityRepository.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
+import { CassandraMessageMaintenanceRepository } from '../src/infrastructure/repositories/cassandra/CassandraMessageMaintenanceRepository.js';
 import { ImgBBStorageAdapter } from '../src/infrastructure/adapters/ImgBBStorageAdapter.js';
 import { CloudinaryStorageAdapter } from '../src/infrastructure/adapters/CloudinaryStorageAdapter.js';
 import { SystemSettingsService } from '../src/services/admin/SystemSettingsService.js';
@@ -107,6 +109,8 @@ describe('Hito 76: Critical PG vs Non-Critical MongoDB Data Split & Migration', 
     vi.spyOn(MongoAffinityRepository, 'getAllTopics').mockResolvedValue([]);
     const emptyCursor = { toArray: async () => [] };
     vi.spyOn(MongoDatabase, 'getDb').mockReturnValue({ collection: () => ({ find: () => emptyCursor }) } as any);
+    vi.spyOn(CassandraChatRepository, 'listUserChats').mockResolvedValue([]);
+    vi.spyOn(CassandraMessageMaintenanceRepository, 'listBySender').mockResolvedValue([]);
 
     const exported = await AccountLifecycleService.exportMyData('u-exp-1');
     expect(exported.account.email).toBe('alice@oomfy.online');

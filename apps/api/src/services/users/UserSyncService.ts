@@ -63,7 +63,7 @@ export class UserSyncService {
 
     return [
       () => CrossCollectionSyncRepository.updatePublications(variants, username, pubSet, targetPubSet),
-      () => ChatAndAuxSyncRepository.updateChatsAndMessages(variants, username, {
+      () => ChatAndAuxSyncRepository.updateChatsAndMessages(userId, username, {
         name: input.name?.trim(), icon_url: input.icon_url, role: input.role,
       }),
       () => CrossCollectionSyncRepository.updateFollows(variants, username, followerSet, followedSet),
@@ -88,7 +88,7 @@ export class UserSyncService {
     const variants = MongoIdHelper.idVariants(userId);
     return [
       () => CrossCollectionSyncRepository.updatePublications(variants, oldUsername, { 'author.username': newUsername }, { 'target_publication.author.username': newUsername }),
-      () => ChatAndAuxSyncRepository.updateChatsAndMessages(variants, oldUsername, { username: newUsername }),
+      () => ChatAndAuxSyncRepository.updateChatsAndMessages(userId, oldUsername, { username: newUsername }),
       () => CrossCollectionSyncRepository.updateFollows(variants, oldUsername, { 'follower.username': newUsername }, { 'followed.username': newUsername }),
       () => CrossCollectionSyncRepository.updateNotifications(variants, oldUsername, { 'sender.username': newUsername }),
       () => ChatAndAuxSyncRepository.updateAuxCollections(variants, oldUsername, newUsername),

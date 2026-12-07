@@ -7,8 +7,6 @@ import { MongoIdHelper } from '../src/infrastructure/repositories/mongo/MongoIdH
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoPublicationRepository } from '../src/infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { MongoFollowRepository } from '../src/infrastructure/repositories/mongo/MongoFollowRepository.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
-import { MongoMessageRepository } from '../src/infrastructure/repositories/mongo/MongoMessageRepository.js';
 import { MongoNotificationRepository } from '../src/infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { MongoReportRepository } from '../src/infrastructure/repositories/mongo/MongoReportRepository.js';
 import { PushSubscriptionRepository } from '../src/infrastructure/repositories/mongo/PushSubscriptionRepository.js';
@@ -37,8 +35,6 @@ describe('MongoDB Canonical UUID Persistence & Migration Idempotency', () => {
   const rootPubId = uuidv7();
   const quotePubId = uuidv7();
   const topicId = uuidv7();
-  const chatId = uuidv7();
-  const msgId = uuidv7();
   const notifId = uuidv7();
   const groupedNotifId = uuidv7();
   const reportId = uuidv7();
@@ -58,8 +54,6 @@ describe('MongoDB Canonical UUID Persistence & Migration Idempotency', () => {
       db.collection('members').deleteMany({ _id: { $in: uVars } }),
       db.collection('publications').deleteMany({ _id: { $in: pVars } }),
       db.collection('follows').deleteMany({ follower_id: { $in: uVars } }),
-      db.collection('chats').deleteMany({ _id: { $in: MongoIdHelper.idVariants(chatId) } }),
-      db.collection('messages').deleteMany({ _id: { $in: MongoIdHelper.idVariants(msgId) } }),
       db.collection('notifications').deleteMany({ _id: { $in: [...MongoIdHelper.idVariants(notifId), ...MongoIdHelper.idVariants(groupedNotifId)] } }),
       db.collection('reports').deleteMany({ _id: { $in: MongoIdHelper.idVariants(reportId) } }),
       db.collection('push_subscriptions').deleteMany({ endpoint }),
@@ -103,21 +97,6 @@ describe('MongoDB Canonical UUID Persistence & Migration Idempotency', () => {
       followed: { id: userB, username: 'uuid_b', name: 'B', role: 'member', icon_url: null, banner_url: null },
     });
     assertDocNeedsZeroUuidMigration('follows', await db.collection('follows').findOne({ follower_id: MongoIdHelper.toMongoId(userA) }));
-
-    await MongoChatRepository.createPrivateChat(
-      chatId,
-      { id: userA, user_id: userA, username: 'uuid_a', name: 'A', icon_url: null },
-      { id: userB, user_id: userB, username: 'uuid_b', name: 'B', icon_url: null }
-    );
-    await MongoChatRepository.updateLastMessage(chatId, { id: msgId, content: 'hi', sender_id: userA, created_at: new Date().toISOString() });
-    assertDocNeedsZeroUuidMigration('chats', await db.collection('chats').findOne(MongoIdHelper.idFilter(chatId)));
-
-    await MongoMessageRepository.insertMessage({
-      id: msgId, chat_id: chatId, sender_id: userA,
-      sender: { id: userA, username: 'uuid_a', name: 'A', icon_url: null },
-      content: 'hi', reply_to: { id: uuidv7(), content: 'prev', sender_username: 'uuid_b' }, reply_to_id: uuidv7(), quoted_publication: rootPub,
-    });
-    assertDocNeedsZeroUuidMigration('messages', await db.collection('messages').findOne(MongoIdHelper.idFilter(msgId)));
 
     await MongoNotificationRepository.create({
       id: notifId, recipient_id: userB, sender: { id: userA, username: 'uuid_a', name: 'A', role: 'member', icon_url: null, banner_url: null },

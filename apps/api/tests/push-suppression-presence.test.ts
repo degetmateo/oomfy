@@ -4,10 +4,10 @@ import { SocketGateway } from '../src/socket/SocketGateway.js';
 import { MessageService } from '../src/services/chat/MessageService.js';
 import { NotificationDispatcher } from '../src/services/notifications/NotificationDispatcher.js';
 import { WebPushService } from '../src/services/notifications/WebPushService.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
 import { MongoBlockRepository } from '../src/infrastructure/repositories/mongo/MongoBlockRepository.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
-import { MongoMessageRepository } from '../src/infrastructure/repositories/mongo/MongoMessageRepository.js';
+import { CassandraMessageRepository } from '../src/infrastructure/repositories/cassandra/CassandraMessageRepository.js';
 import { MongoNotificationRepository } from '../src/infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { NotificationIconHelper } from '../src/services/notifications/NotificationIconHelper.js';
 import { ContentEmbedResolver } from '../src/services/publications/ContentEmbedResolver.js';
@@ -38,16 +38,16 @@ describe('Push Notification Suppression via Socket Presence', () => {
 
   it('suppresses chat message and chat mention push when recipient is actively viewing the chat on any device', async () => {
     const recipientSock = createMockSocket('s-rec-1', 'u-rec', 'bob', ['chat-1']);
-    vi.spyOn(MongoChatRepository, 'isParticipant').mockImplementation(async (cid, uid) => cid === 'chat-1' && (uid === 'u-sender' || uid === 'u-rec'));
-    vi.spyOn(MongoChatRepository, 'getChatParticipants').mockResolvedValue(['u-sender', 'u-rec']);
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockImplementation(async (cid, uid) => cid === 'chat-1' && (uid === 'u-sender' || uid === 'u-rec'));
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue(['u-sender', 'u-rec']);
     vi.spyOn(MongoBlockRepository, 'isBlockedEitherWay').mockResolvedValue(false);
     vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue({ id: 'u-sender', username: 'alice', name: 'Alice', role: 'member', icon_url: null } as any);
     vi.spyOn(MongoMemberRepository, 'findByUsername').mockResolvedValue({ id: 'u-rec', username: 'bob', name: 'Bob', role: 'member' } as any);
     vi.spyOn(ContentEmbedResolver, 'resolveForContent').mockResolvedValue({ embeds: [], quotedPublication: null });
-    vi.spyOn(MongoMessageRepository, 'insertMessage').mockResolvedValue({
+    vi.spyOn(CassandraMessageRepository, 'insertMessage').mockResolvedValue({
       id: 'm-1', chat_id: 'chat-1', sender_id: 'u-sender', content: 'Hola @bob', created_at: new Date().toISOString(),
     } as any);
-    vi.spyOn(MongoChatRepository, 'updateLastMessage').mockResolvedValue();
+    vi.spyOn(CassandraChatRepository, 'updateLastMessage').mockResolvedValue();
     vi.spyOn(NotificationIconHelper, 'resolveSenderIcon').mockResolvedValue('/icon.png');
     vi.spyOn(MongoNotificationRepository, 'create').mockResolvedValue({} as any);
 
@@ -73,15 +73,15 @@ describe('Push Notification Suppression via Socket Presence', () => {
 
   it('sends chat push when recipient is viewing a different chat, is away (client:leave), or disconnects', async () => {
     const recipientSock = createMockSocket('s-rec-2', 'u-rec', 'bob', ['chat-1', 'chat-2']);
-    vi.spyOn(MongoChatRepository, 'isParticipant').mockResolvedValue(true);
-    vi.spyOn(MongoChatRepository, 'getChatParticipants').mockResolvedValue(['u-sender', 'u-rec']);
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockResolvedValue(true);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue(['u-sender', 'u-rec']);
     vi.spyOn(MongoBlockRepository, 'isBlockedEitherWay').mockResolvedValue(false);
     vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue({ id: 'u-sender', username: 'alice', name: 'Alice', role: 'member', icon_url: null } as any);
     vi.spyOn(ContentEmbedResolver, 'resolveForContent').mockResolvedValue({ embeds: [], quotedPublication: null });
-    vi.spyOn(MongoMessageRepository, 'insertMessage').mockResolvedValue({
+    vi.spyOn(CassandraMessageRepository, 'insertMessage').mockResolvedValue({
       id: 'm-2', chat_id: 'chat-1', sender_id: 'u-sender', content: 'Hola', created_at: new Date().toISOString(),
     } as any);
-    vi.spyOn(MongoChatRepository, 'updateLastMessage').mockResolvedValue();
+    vi.spyOn(CassandraChatRepository, 'updateLastMessage').mockResolvedValue();
     vi.spyOn(NotificationIconHelper, 'resolveSenderIcon').mockResolvedValue('/icon.png');
     vi.spyOn(SocketGateway, 'broadcastChatMessage').mockImplementation(() => {});
     vi.spyOn(SocketGateway, 'sendToUser').mockImplementation(() => {});
@@ -145,7 +145,7 @@ describe('Push Notification Suppression via Socket Presence', () => {
 
   it('rejects unauthorized activeChatId in client:presence', async () => {
     const sock = createMockSocket('s-unauth', 'u-rec', 'bob', []);
-    vi.spyOn(MongoChatRepository, 'isParticipant').mockResolvedValue(false);
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockResolvedValue(false);
 
     await sock.handlers['client:presence']({ activeChatId: 'secret-chat', visible: true });
     expect(SocketGateway.isUserViewingChat('u-rec', 'secret-chat')).toBe(false);

@@ -5,7 +5,7 @@ import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHe
 import { MongoReportRepository } from '../../infrastructure/repositories/mongo/MongoReportRepository.js';
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
-import { MongoMessageRepository } from '../../infrastructure/repositories/mongo/MongoMessageRepository.js';
+import { CassandraMessageRepository } from '../../infrastructure/repositories/cassandra/CassandraMessageRepository.js';
 import { BadRequestError, NotFoundError } from '../../errors/AppError.js';
 
 export class ReportService {
@@ -31,7 +31,7 @@ export class ReportService {
       verifiedUsername = member.username;
       verifiedContent = member.bio ? member.bio.slice(0, 300) : null;
     } else if (input.target_type === 'message') {
-      const msg = await MongoMessageRepository.findById(input.target_id);
+      const msg = await CassandraMessageRepository.findById(input.target_id);
       if (!msg) throw new NotFoundError('Mensaje reportado no encontrado.');
       resolvedTargetId = msg.id;
       verifiedUsername = msg.sender?.username || null;

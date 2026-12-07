@@ -2,6 +2,7 @@ import { MediaMigrationKind } from '@oomfy/shared';
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
 import { MongoMemberMediaRepository } from '../../infrastructure/repositories/mongo/MongoMemberMediaRepository.js';
+import { CassandraMessageMediaRewriter } from '../../infrastructure/repositories/cassandra/CassandraMessageMediaRewriter.js';
 import { ProfileMediaService } from '../users/ProfileMediaService.js';
 import { UserSyncService } from '../users/UserSyncService.js';
 
@@ -42,17 +43,7 @@ export class MediaReferenceRewriter {
       await Promise.all([
         pubCol.updateMany({ ...MongoIdHelper.idFilter(entityId), 'images.url': job.cloudinary_url }, { $set: pubPatch }, filterOpt),
         pubCol.updateMany({ 'target_publication.images.url': job.cloudinary_url }, { $set: targetPatch }, filterOpt),
-        db.collection('messages').updateMany(
-          { 'quoted_publication.images.url': job.cloudinary_url },
-          {
-            $set: {
-              'quoted_publication.images.$[elem].url': imgbb.url,
-              'quoted_publication.images.$[elem].source': 'imgbb',
-              'quoted_publication.images.$[elem].cloudinary_public_id': null,
-            },
-          },
-          filterOpt
-        ),
+        CassandraMessageMediaRewriter.rewriteQuotedPublicationImageUrl(entityId, job.cloudinary_url, imgbb.url),
         db.collection('notifications').updateMany({ 'target_publication.images.url': job.cloudinary_url }, { $set: targetPatch }, filterOpt),
       ]);
       return { stillReferenced: true };
@@ -82,27 +73,7 @@ export class MediaReferenceRewriter {
     }
 
     if (job.kind === 'chat_media') {
-      const msgCol = db.collection('messages');
-      const msg = await msgCol.findOne(MongoIdHelper.idFilter(entityId), { projection: { _id: 1, media_urls: 1, media_meta: 1 } });
-      if (!msg || !Array.isArray(msg.media_urls) || !msg.media_urls.includes(job.cloudinary_url)) {
-        return { stillReferenced: false };
-      }
-      const hasMeta = Array.isArray(msg.media_meta) && msg.media_meta.length > 0;
-      const metaSet = hasMeta
-        ? {
-            'media_meta.$[m].url': imgbb.url,
-            'media_meta.$[m].source': 'imgbb',
-            'media_meta.$[m].delete_url': imgbb.delete_url,
-            'media_meta.$[m].imgbb_id': imgbb.imgbb_id,
-            'media_meta.$[m].cloudinary_public_id': null,
-          }
-        : {};
-      await msgCol.updateOne(
-        MongoIdHelper.idFilter(entityId),
-        { $set: { 'media_urls.$[u]': imgbb.url, ...metaSet } },
-        { arrayFilters: [{ u: job.cloudinary_url }, ...(hasMeta ? [{ 'm.url': job.cloudinary_url }] : [])] }
-      );
-      return { stillReferenced: true };
+      return CassandraMessageMediaRewriter.rewriteChatMediaUrl(entityId, job.cloudinary_url, imgbb);
     }
 
     const emoteCol = db.collection('emotes');

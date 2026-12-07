@@ -5,8 +5,6 @@ import { UuidFieldConverter } from './UuidFieldConverter.js';
 export class UuidMigrationService {
   private static readonly TARGET_COLLECTIONS = [
     'upvotes',
-    'chats',
-    'messages',
     'push_subscriptions',
     'notifications',
     'follows',

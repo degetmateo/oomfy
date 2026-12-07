@@ -97,6 +97,12 @@ export class Environment {
   public static readonly REDIS_TOKEN: string = (process.env.REDIS_TOKEN || '').trim();
   public static readonly REDIS_READONLY_TOKEN: string = (process.env.REDIS_READONLY_TOKEN || '').trim();
 
+  public static readonly CASSANDRA_CLIENT_ID: string = (process.env.CASSANDRA_CLIENT_ID || '').trim();
+  public static readonly CASSANDRA_SECRET: string = (process.env.CASSANDRA_SECRET || '').trim();
+  public static readonly CASSANDRA_TOKEN: string = (process.env.CASSANDRA_TOKEN || '').trim();
+  public static readonly CASSANDRA_ENDPOINT: string = (process.env.CASSANDRA_ENDPOINT || '').trim().replace(/\/+$/, '');
+  public static readonly CASSANDRA_KEYSPACE: string = (process.env.CASSANDRA_KEYSPACE || 'default_keyspace').trim();
+
   public static isProduction(): boolean {
     return (process.env.NODE_ENV || process.env.ENV || this.NODE_ENV) === 'production' || process.env.PRODUCTION === 'TRUE';
   }

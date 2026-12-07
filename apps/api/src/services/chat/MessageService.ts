@@ -1,7 +1,8 @@
 import { v7 as uuidv7 } from 'uuid';
 import { ChatMessage, LIMITS, Publication } from '@oomfy/shared';
-import { MongoMessageRepository } from '../../infrastructure/repositories/mongo/MongoMessageRepository.js';
-import { MongoChatRepository } from '../../infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraMessageRepository } from '../../infrastructure/repositories/cassandra/CassandraMessageRepository.js';
+import { CassandraChatRepository } from '../../infrastructure/repositories/cassandra/CassandraChatRepository.js';
+import { CassandraChatMaintenanceRepository } from '../../infrastructure/repositories/cassandra/CassandraChatMaintenanceRepository.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
@@ -27,14 +28,16 @@ export interface SendMessagePayload {
 
 export class MessageService {
   private static async requireParticipant(chatId: string, userId: string): Promise<void> {
-    if (!(await MongoChatRepository.isParticipant(chatId, userId))) {
+    if (!(await CassandraChatRepository.isParticipant(chatId, userId))) {
       throw new ForbiddenError('No tienes permisos para acceder a este chat.');
     }
   }
 
   public static async sendMessage(chatId: string, sender: { id: string; username: string; name: string; role?: string }, payload: SendMessagePayload | string): Promise<ChatMessage> {
-    await this.requireParticipant(chatId, sender.id);
-    const participants = await MongoChatRepository.getChatParticipants(chatId);
+    const participants = await CassandraChatRepository.getChatParticipants(chatId);
+    if (!participants.includes(sender.id)) {
+      throw new ForbiddenError('No tienes permisos para acceder a este chat.');
+    }
     for (const p of participants) {
       if (p !== sender.id && (await MongoBlockRepository.isBlockedEitherWay(sender.id, p))) {
         throw new ForbiddenError('No puedes enviar mensajes a este usuario.');
@@ -54,7 +57,7 @@ export class MessageService {
 
     let replyTo: any = null;
     if (data.reply_to_id) {
-      const original = await MongoMessageRepository.findByIdInChat(data.reply_to_id, chatId);
+      const original = await CassandraMessageRepository.findByIdInChat(data.reply_to_id, chatId);
       if (!original) throw new ForbiddenError('El mensaje citado no pertenece a este chat.');
       replyTo = { id: original.id, content: original.content, sender_username: original.sender?.username || 'usuario', sender_name: original.sender?.name };
     }
@@ -82,12 +85,12 @@ export class MessageService {
     });
     const quotedPublication = explicitSharedPublication || resolvedQuoted;
 
-    const message = await MongoMessageRepository.insertMessage({
+    const message = await CassandraMessageRepository.insertMessage({
       id: messageId, chat_id: chatId, sender_id: sender.id, sender: senderObj,
       content, reply_to: replyTo, reply_to_id: data.reply_to_id || null,
       media_urls: data.media_urls || [], media_meta: data.media_meta || [], gif_url: data.gif_url || null,
       embeds, quoted_publication: quotedPublication,
-    });
+    }, participants);
     for (const meta of data.media_meta || []) {
       if (meta.source === 'cloudinary' && meta.cloudinary_public_id) {
         MongoMediaMigrationRepository.enqueue({
@@ -111,7 +114,7 @@ export class MessageService {
             : hasVideoEmbed
               ? 'Video'
               : 'Mensaje');
-    await MongoChatRepository.updateLastMessage(chatId, { id: messageId, content: snippet, sender_id: sender.id, created_at: (message as any).created_at });
+    await CassandraChatRepository.updateLastMessage(chatId, { id: messageId, content: snippet, sender_id: sender.id, created_at: message.created_at }, participants);
     SocketGateway.broadcastChatMessage(chatId, message);
     const chatIcon = await NotificationIconHelper.resolveSenderIcon(senderObj);
     for (const p of participants) {
@@ -165,37 +168,38 @@ export class MessageService {
     return { sent, failed };
   }
 
-  public static async getChatMessages(chatId: string, userId: string, limit = 30, olderId?: string): Promise<any[]> {
+  public static async getChatMessages(chatId: string, userId: string, limit = 30, olderId?: string): Promise<ChatMessage[]> {
     await this.markAsRead(chatId, userId);
-    return MongoMessageRepository.listChatMessages(chatId, Math.min(Math.max(1, limit || 30), 50), olderId);
+    return CassandraMessageRepository.listChatMessages(chatId, Math.min(Math.max(1, limit || 30), 50), olderId);
   }
 
   public static async getUnreadCount(userId: string): Promise<number> {
-    return MongoMessageRepository.countUnreadMessages(userId);
+    return CassandraMessageRepository.countUnreadMessages(userId);
   }
 
   public static async markAsRead(chatId: string, userId: string): Promise<void> {
     await this.requireParticipant(chatId, userId);
-    return MongoMessageRepository.markChatMessagesAsRead(chatId, userId);
+    return CassandraMessageRepository.markChatMessagesAsRead(chatId, userId);
   }
 
   public static async deleteMessage(id: string, requesterId: string, requesterRole?: string): Promise<boolean> {
     if (!requesterId) throw new ForbiddenError('Autenticación requerida.');
-    const msg = await MongoMessageRepository.findRawById(id);
+    const msg = await CassandraMessageRepository.findRawById(id);
     if (!msg) throw new NotFoundError('Mensaje no encontrado.');
     const senderId = String(msg.sender_id || (msg.sender as any)?.id || '');
     const isOwner = senderId === requesterId;
     if (!isOwner && requesterRole !== 'admin' && requesterRole !== 'mod') throw new ForbiddenError('No tienes permisos.');
-    const deleted = await MongoMessageRepository.deleteMessage(id);
+    const chatId = msg.chat_id ? String(msg.chat_id) : '';
+    const participants = chatId ? await CassandraChatRepository.getChatParticipants(chatId).catch(() => []) : [];
+    const deleted = await CassandraMessageRepository.deleteMessage(id, participants);
     if (deleted) {
       for (const meta of msg.media_meta || []) {
         if (meta?.cloudinary_public_id || meta?.delete_url) {
           MediaStorageService.delete(meta).catch(() => {});
         }
       }
-      if (msg.chat_id) {
-        const chatId = String(msg.chat_id);
-        const participants = await MongoChatRepository.getChatParticipants(chatId).catch(() => []);
+      if (chatId) {
+        await CassandraChatMaintenanceRepository.refreshLastMessageIfDeleted(chatId, id, participants).catch(() => {});
         SocketGateway.broadcastDeleteMessage(chatId, id, participants);
       }
     }

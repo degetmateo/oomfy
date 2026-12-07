@@ -12,7 +12,10 @@ import { MediaMigrationWorker } from '../src/services/media/MediaMigrationWorker
 import { MongoMediaMigrationRepository } from '../src/infrastructure/repositories/mongo/MongoMediaMigrationRepository.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoPublicationRepository } from '../src/infrastructure/repositories/mongo/MongoPublicationRepository.js';
-import { MongoMessageRepository } from '../src/infrastructure/repositories/mongo/MongoMessageRepository.js';
+import { CassandraDatabase } from '../src/infrastructure/database/cassandra/CassandraDatabase.js';
+import { CassandraMigrationRunner } from '../src/infrastructure/database/cassandra/CassandraMigrationRunner.js';
+import { CassandraMessageRepository } from '../src/infrastructure/repositories/cassandra/CassandraMessageRepository.js';
+import { deleteMessageCascade } from './helpers/cassandraTestCleanup.js';
 import { MongoEmoteRepository } from '../src/infrastructure/repositories/mongo/MongoEmoteRepository.js';
 import { EmoteService } from '../src/services/emotes/EmoteService.js';
 import { Environment } from '../src/config/Environment.js';
@@ -43,7 +46,8 @@ describe('Hito 78: Hybrid Cloudinary -> ImgBB Storage, Rewriter, Worker & Admin 
   };
 
   beforeAll(async () => {
-    const db = await MongoDatabase.connect();
+    const [db] = await Promise.all([MongoDatabase.connect(), CassandraDatabase.connect()]);
+    await CassandraMigrationRunner.ensureTables();
     await MongoMediaMigrationRepository.ensureIndexes(db, async (col, spec, opts) => {
       await col.createIndex(spec, opts).catch(() => {});
     });
@@ -68,10 +72,11 @@ describe('Hito 78: Hybrid Cloudinary -> ImgBB Storage, Rewriter, Worker & Admin 
       createdJobPublicIds.length ? db.collection('media_migration_jobs').deleteMany({ cloudinary_public_id: { $in: createdJobPublicIds } }) : null,
       createdPubIds.length ? db.collection('publications').deleteMany({ id: { $in: createdPubIds } }) : null,
       createdUserIds.length ? db.collection('members').deleteMany({ id: { $in: createdUserIds } }) : null,
-      createdMsgIds.length ? db.collection('messages').deleteMany({ id: { $in: createdMsgIds } }) : null,
+      ...createdMsgIds.map((id) => deleteMessageCascade(id)),
       createdNotifIds.length ? db.collection('notifications').deleteMany({ id: { $in: createdNotifIds } }) : null,
       createdEmoteIds.length ? db.collection('emotes').deleteMany({ id: { $in: createdEmoteIds } }) : null,
     ]);
+    await CassandraDatabase.close();
     await MongoDatabase.close();
   });
 
@@ -164,19 +169,20 @@ describe('Hito 78: Hybrid Cloudinary -> ImgBB Storage, Rewriter, Worker & Admin 
       _id: MongoIdHelper.toMongoId(notifId), id: notifId, recipient_id: MongoIdHelper.toMongoId(userId),
       sender_id: MongoIdHelper.toMongoId(importerId), type: 'quote', status: 'unread', created_at: new Date(), target_publication: pubDoc,
     });
-    await db.collection('messages').insertOne({
-      _id: MongoIdHelper.toMongoId(msgId), id: msgId, chat_id: MongoIdHelper.toMongoId(uuidv7()),
-      sender_id: MongoIdHelper.toMongoId(userId), content: '', status: 'sent', created_at: new Date().toISOString(),
-      quoted_publication: pubDoc,
-    });
+    await CassandraMessageRepository.insertMessage({
+      id: msgId, chat_id: uuidv7(), sender_id: userId,
+      sender: { id: userId, username: 'h78u', name: 'H78', icon_url: null },
+      content: '', status: 'sent', created_at: new Date().toISOString(),
+      quoted_publication: pubDoc as any,
+    }, []);
 
-    await MongoMessageRepository.insertMessage({
+    await CassandraMessageRepository.insertMessage({
       id: chatMsgId, chat_id: uuidv7(), sender_id: userId,
       sender: { id: userId, username: 'h78u', name: 'H78', icon_url: null },
       content: 'Chat img', media_urls: [cldChat],
       media_meta: [{ url: cldChat, source: 'cloudinary', cloudinary_public_id: `chat_${chatMsgId}`, bytes: 512 }],
-    });
-    const publicChatMsg = await MongoMessageRepository.findById(chatMsgId);
+    }, []);
+    const publicChatMsg = await CassandraMessageRepository.findById(chatMsgId);
     expect(publicChatMsg).not.toHaveProperty('media_meta');
 
     await MongoEmoteRepository.create({
@@ -199,7 +205,7 @@ describe('Hito 78: Hybrid Cloudinary -> ImgBB Storage, Rewriter, Worker & Admin 
       db.collection('publications').findOne(MongoIdHelper.idFilter(pubId)),
       db.collection('publications').findOne(MongoIdHelper.idFilter(quotePubId)),
       db.collection('notifications').findOne(MongoIdHelper.idFilter(notifId)),
-      db.collection('messages').findOne(MongoIdHelper.idFilter(msgId)),
+      CassandraMessageRepository.findById(msgId),
     ]);
     expect(upPub?.images?.[0]?.url).toBe('https://i.ibb.co/migrated-pub.png');
     expect(upQuote?.target_publication?.images?.[0]?.url).toBe('https://i.ibb.co/migrated-pub.png');
@@ -229,7 +235,7 @@ describe('Hito 78: Hybrid Cloudinary -> ImgBB Storage, Rewriter, Worker & Admin 
         { url: 'https://i.ibb.co/migrated-chat.png', delete_url: 'https://ibb.co/del/ch', imgbb_id: 'mc1' }
       )
     ).toEqual({ stillReferenced: true });
-    const rawChatMsg = await MongoMessageRepository.findRawById(chatMsgId);
+    const rawChatMsg = await CassandraMessageRepository.findRawById(chatMsgId);
     expect(rawChatMsg?.media_urls).toEqual(['https://i.ibb.co/migrated-chat.png']);
     expect(rawChatMsg?.media_meta?.[0]?.delete_url).toBe('https://ibb.co/del/ch');
 

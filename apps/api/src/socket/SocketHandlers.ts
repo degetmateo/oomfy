@@ -1,6 +1,6 @@
 import { Socket } from 'socket.io';
 import { LIMITS } from '@oomfy/shared';
-import { MongoChatRepository } from '../infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraChatRepository } from '../infrastructure/repositories/cassandra/CassandraChatRepository.js';
 import { MessageService } from '../services/chat/MessageService.js';
 import { SocketGateway } from './SocketGateway.js';
 import { registerInteractionSocketHandlers } from './SocketInteractionHandlers.js';
@@ -8,7 +8,7 @@ import { registerSocketLifecycleHandlers } from './SocketLifecycleHandlers.js';
 
 export async function hasChatAccess(socket: Socket, chatId: string, userId: string): Promise<boolean> {
   if (typeof chatId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(chatId)) return false;
-  return socket.rooms.has(`chat:${chatId}`) || MongoChatRepository.isParticipant(chatId, userId);
+  return socket.rooms.has(`chat:${chatId}`) || CassandraChatRepository.isParticipant(chatId, userId);
 }
 
 function isWithinSocketQuota(socket: Socket): boolean {
@@ -33,7 +33,7 @@ export function registerSocketHandlers(socket: Socket): void {
     if (isWithinSocketQuota(socket) && d?.chatId && await hasChatAccess(socket, d.chatId, user.id)) {
       const payload = { chatId: d.chatId, userId: user.id, username: user.username };
       socket.to(`chat:${d.chatId}`).emit('user-typing', payload);
-      const participants = await MongoChatRepository.getChatParticipants(d.chatId).catch(() => []);
+      const participants = await CassandraChatRepository.getChatParticipants(d.chatId).catch(() => []);
       for (const p of participants) if (p !== user.id) SocketGateway.sendToUser(p, 'user-typing', payload);
     }
   });
@@ -41,7 +41,7 @@ export function registerSocketHandlers(socket: Socket): void {
     if (isWithinSocketQuota(socket) && d?.chatId && await hasChatAccess(socket, d.chatId, user.id)) {
       const payload = { chatId: d.chatId, userId: user.id, username: user.username };
       socket.to(`chat:${d.chatId}`).emit('user-stop-typing', payload);
-      const participants = await MongoChatRepository.getChatParticipants(d.chatId).catch(() => []);
+      const participants = await CassandraChatRepository.getChatParticipants(d.chatId).catch(() => []);
       for (const p of participants) if (p !== user.id) SocketGateway.sendToUser(p, 'user-stop-typing', payload);
     }
   });

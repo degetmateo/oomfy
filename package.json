@@ -17,7 +17,8 @@
     "test": "pnpm --recursive run test",
     "test:coverage": "pnpm --recursive run test:coverage",
     "lint": "pnpm --recursive run lint",
-    "db:migrate": "pnpm --filter @oomfy/api db:migrate"
+    "db:migrate": "pnpm --filter @oomfy/api db:migrate",
+    "db:migrate:chats": "pnpm --filter @oomfy/api db:migrate:chats"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

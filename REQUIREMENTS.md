@@ -1,7 +1,7 @@
 # Oomfy - Especificación de Requerimientos, Arquitectura y Análisis de Deuda Técnica
 
-> **Versión del Documento:** 3.0.0  
-> **Estado:** Plataforma Moderna en Producción (Monorepo TypeScript + PostgreSQL + MongoDB + Upstash Redis)  
+> **Versión del Documento:** 3.1.0  
+> **Estado:** Plataforma Moderna en Producción (Monorepo TypeScript + PostgreSQL + MongoDB + Apache Cassandra / DataStax Astra DB + Upstash Redis)  
 > **Última Actualización:** Diciembre 2026  
 
 ---
@@ -129,9 +129,9 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
 - **RF-10.2 (Panel Exclusivo de Moderación):** Vista `/moderation` protegida para roles `admin` y `mod`, además de pestaña integrada en el panel de Administración.
 - **RF-10.3 (Acciones de Moderación):** Flujos para resolver o descartar reportes, eliminación directa de publicaciones reportadas y suspensión de cuentas de usuario reportadas.
 
-### RF-11: Arquitectura de Chat Rápida en MongoDB y UI Discord
-- **RF-11.1 (Persistencia NoSQL de Chats):** Chats y mensajes migrados a MongoDB (`chats` y `messages`), eliminando locks y contención en PostgreSQL.
-- **RF-11.2 (Ordenamiento Reciente):** Conversaciones ordenadas por `updated_at: -1` al registrar mensajes nuevos.
+### RF-11: Arquitectura de Chat Escalable en Apache Cassandra (Astra DB) y UI Discord
+- **RF-11.1 (Persistencia Orientada a Consultas en Cassandra):** Chats y mensajes migrados íntegramente a **Apache Cassandra (DataStax Astra DB via `@datastax/astra-db-ts` Data API Tables)** mediante 8 tablas dedicadas (`chats`, `private_chat_pairs`, `user_chats`, `messages_by_chat`, `message_lookup`, `unread_messages_by_user`, `messages_by_sender`, `messages_by_quoted_publication`), eliminando escaneos de tabla, índices secundarios lentos y contención de bloqueos.
+- **RF-11.2 (Ordenamiento Reciente y Paginación por Clave de Clustering):** Conversaciones ordenadas por `updated_at` descendente al registrar o eliminar mensajes; historial de mensajes ordenado por `sort_key DESC` (`epochMs#messageId`) con paginación por cursor (`olderId`) y sincronización incremental (`listChatMessagesSince`) sin desempates ambiguos en el mismo milisegundo.
 - **RF-11.3 (Diseño de Bloques Discord):** Agrupación temporal de mensajes consecutivos del mismo emisor con cabecera y avatar común, tipografía Inter y scroll fluido.
 
 ### RF-12: Experiencia de Hilos y Navegación de Publicaciones
@@ -175,43 +175,44 @@ Tras una auditoría minuciosa del repositorio existente, se han identificado las
   - Tokens JWT firmados con clave secreta segura, con claims mínimos y expiración forzada.
   - Cabeceras de seguridad estrictas (Helmet, CSP refinado, mitigación CORS con origen verificado).
   - Rate limiting en endpoints públicos críticos (registro, login, envío de correos).
-- **RNF-06 (Integridad y Migraciones de Bases de Datos):** Cualquier cambio estructural en PostgreSQL o colecciones en MongoDB debe contar con scripts de migración reversibles (`up` y `down`).
+- **RNF-06 (Integridad y Migraciones de Bases de Datos):** Cualquier cambio estructural en PostgreSQL, colecciones en MongoDB o tablas en Apache Cassandra debe contar con scripts de migración idempotentes y/o reversibles (`up` y `down`).
 - **RNF-07 (Rendimiento y Paginación Eficiente):** Uso de claves temporales UUID v7 que permiten ordenación por índice B-Tree sin colisiones y sin degradación de rendimiento por escaneo de tablas (`OFFSET` elevado).
-- **RNF-08 (Limpieza Integral de Rastros de Pruebas):** Toda prueba automatizada o manual (unitaria, de integración o exploratoria) que inserte registros en MongoDB o PostgreSQL (usuarios de prueba, publicaciones, interacciones, seguimientos, bloqueos, chats, mensajes, notificaciones o tokens) DEBE eliminar completamente todos los rastros generados al finalizar su ejecución (`afterAll`/`afterEach`), manteniendo las bases de datos libres de datos residuales.
+- **RNF-08 (Limpieza Integral de Rastros de Pruebas):** Toda prueba automatizada o manual (unitaria, de integración o exploratoria) que inserte registros en MongoDB, PostgreSQL o Apache Cassandra / Astra DB (usuarios de prueba, publicaciones, interacciones, seguimientos, bloqueos, chats, mensajes, entradas de no leídos, notificaciones o tokens) DEBE eliminar completamente todos los rastros generados al finalizar su ejecución (`afterAll`/`afterEach`), manteniendo todas las bases de datos libres de datos residuales.
 
 ---
 
 ## 5. Decisiones de Diseño y Arquitectura de Datos
 
-### 5.1. Estrategia de Base de Datos Híbrida: PostgreSQL + MongoDB
+### 5.1. Estrategia de Base de Datos Políglota: PostgreSQL + MongoDB + Apache Cassandra + Upstash Redis
 
 Para aprovechar las fortalezas óptimas de cada motor de almacenamiento, se delimitan formalmente las responsabilidades:
 
 ```
-+-------------------------------------------------------------------------------------------------------------+
-|                                               SISTEMA OOMFY                                                 |
-+---------------------------------+-----------------------------------+---------------------------------------+
-|   POSTGRESQL (Motor ACID)       |    MONGODB (Motor Documental)     |    UPSTASH REDIS (Caché Efímera)      |
-+---------------------------------+-----------------------------------+---------------------------------------+
-| - Identidad Crítica (members):  | - Perfiles Públicos y Decorativos | - fy_feed:{userId} (ZSET, 10-15m)     |
-|   id, username (@ único),       |   (members: name, bio, pronouns,  | - seen:{userId} (SET, 7d)             |
-|   email, password, role, status,|   location, link, badges, icon,   | - trending:global (ZSET, 5m)          |
-|   terms_accepted, invited_by_id |   banner, pinned_publication_id)| - trending:topic:{slug} (ZSET, 5m)    |
-| - Códigos de Invitación         | - Publicaciones, Hilos y Encuestas|                                       |
-|   (invite_codes con FOR UPDATE) | - Guardados, Emotes, Afinidades   | - Almacenamiento Híbrido de Medios:   |
-| - Sesiones Activas (session)    | - Bloqueos, Reportes y Temas      |   Cloudinary (primario) -> ImgBB      |
-| - Tokens Verificación/Reseteo/  | - Chats, Mensajes y Notificaciones|   (cola media_migration_jobs, 5m min, |
-|   Cambio de Email               | - Config. Global, Docs Legales y  |   tick 30s, gracia 24h post-mig.)     |
-|                                 |   media_migration_jobs            |                                       |
-+---------------------------------+-----------------------------------+---------------------------------------+
++-------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                               SISTEMA OOMFY                                                               |
++---------------------------------+-----------------------------------+-----------------------------------+---------------------------------+
+|   POSTGRESQL (Motor ACID)       |    MONGODB (Motor Documental)     |  CASSANDRA / ASTRA DB (Chats)     |   UPSTASH REDIS (Caché Efímera) |
++---------------------------------+-----------------------------------+-----------------------------------+---------------------------------+
+| - Identidad Crítica (members):  | - Perfiles Públicos y Decorativos | - chats & user_chats              | - fy_feed:{userId} (ZSET)       |
+|   id, username (@ único),       |   (members: name, bio, pronouns,  | - private_chat_pairs (O(1) 1-a-1) | - seen:{userId} (SET, 7d)       |
+|   email, password, role, status,|   location, link, badges, icon,   | - messages_by_chat (sort_key DESC)| - trending:global / topic       |
+|   terms_accepted, invited_by_id |   banner, pinned_publication_id)| - message_lookup (PK message_id)  |                                 |
+| - Códigos de Invitación         | - Publicaciones, Hilos y Encuestas| - unread_messages_by_user         | - Almacenamiento Híbrido:       |
+|   (invite_codes con FOR UPDATE) | - Guardados, Emotes, Afinidades   | - messages_by_sender (GDPR/Sync)  |   Cloudinary -> ImgBB           |
+| - Sesiones Activas (session)    | - Bloqueos, Reportes y Temas      | - messages_by_quoted_publication  |   (cola media_migration_jobs)   |
+| - Tokens Verificación/Reseteo/  | - Notificaciones, Config. Global, |   (reescritura de citas)          |                                 |
+|   Cambio de Email               |   Docs Legales y jobs de medios   |                                   |                                 |
++---------------------------------+-----------------------------------+-----------------------------------+---------------------------------+
 ```
 
 1. **PostgreSQL (Núcleo ACID y Seguridad):**
-   - Garantiza consistencia transaccional estricta (`SERIALIZABLE` y restricciones `UNIQUE` case-insensitive) exclusivamente para la identidad principal (`id`, `username` `@`), credenciales sensibles (`email`, `password` — jamás replicados en MongoDB), control de acceso (`role`, `status`), consentimiento legal (`terms_accepted`), sesiones (`session`), tokens de un solo uso (`verification_token`, `password_reset`, `email_change_token`) y reclamo atómico de códigos de invitación (`invite_codes`).
+   - Garantiza consistencia transaccional estricta (`SERIALIZABLE` y restricciones `UNIQUE` case-insensitive) exclusivamente para la identidad principal (`id`, `username` `@`), credenciales sensibles (`email`, `password` — jamás replicados en MongoDB ni Cassandra), control de acceso (`role`, `status`), consentimiento legal (`terms_accepted`), sesiones (`session`), tokens de un solo uso (`verification_token`, `password_reset`, `email_change_token`) y reclamo atómico de códigos de invitación (`invite_codes`).
    - Migraciones controladas por código SQL/TypeScript con versionado secuencial y scripts reversibles (`up` y `down`).
 2. **MongoDB (Perfiles No Críticos, Contenido Social y Alta Lectura):**
-   - Fuente canónica de todos los datos no críticos, decorativos y de alta frecuencia de lectura/edición: `name`, `bio`, `pronouns`, `location`, `link`, `badges`, `icon`/`banner` (URLs y metadatos internos ocultos en proyecciones públicas), `pinned_publication_id`, contadores sociales, publicaciones, hilos, guardados, chats y notificaciones.
+   - Fuente canónica de todos los datos no críticos, decorativos y de alta frecuencia de lectura/edición: `name`, `bio`, `pronouns`, `location`, `link`, `badges`, `icon`/`banner` (URLs y metadatos internos ocultos en proyecciones públicas), `pinned_publication_id`, contadores sociales, publicaciones, hilos, guardados y notificaciones.
    - Mantiene espejos de lectura rápida (`username`, `role`, `status`, `terms_accepted`, `invited_by_username`) sincronizados desde los eventos ACID de PostgreSQL para evitar consultas relacionales en feeds y perfiles.
+3. **Apache Cassandra / DataStax Astra DB (Mensajería Directa y Chats en Tiempo Real):**
+   - Fuente canónica de alta disponibilidad y escalado por partición para salas de chat, parejas 1-a-1 (`private_chat_pairs`), mensajes (`messages_by_chat` con clave de clustering compuesta `epochMs#messageId DESC`), índice de búsqueda O(1) (`message_lookup`), conteo atómico de no leídos (`unread_messages_by_user`), historial por emisor (`messages_by_sender`) e índice de publicaciones citadas (`messages_by_quoted_publication`) via `@datastax/astra-db-ts`.
 
 ### 5.2. Arquitectura de Software: Aplicación de PEAA, GoF y POSA
 
@@ -1041,6 +1042,11 @@ Para asegurar la robustez de la aplicación y evitar regresiones:
   - *Contratos Compartidos y Validación (`@oomfy/shared`):* Límites `THREAD_POSTS_MIN` (2), `THREAD_POSTS_MAX` (25) y `THREAD_MAX_TOTAL_IMAGES` (40); tipo `CreateThreadResponse`; y esquemas Zod `ThreadPostItemSchema`, `CreateThreadSchema`, `CreateThreadFormSchema` y `CreateThreadAdminFormSchema`.
   - *Endpoint Dedicado e Idempotencia (`PublicationThreadController`, `CreateThreadService`, `ThreadPublicationBuilder`, `ThreadMediaEmbedBatcher`, `ThreadNotificationHelper`, `MongoPublicationRepository.createMany`, `MongoIdempotencyRepository`):* Endpoint `POST /publications/threads` (JSON y multipart `images_0..images_24`) con validación fail-fast previa a subidas, resolución en lote con concurrencia acotada, inserción atómica única (`insertMany`), conteo único en `publication_count`, prevención de duplicados mediante `Idempotency-Key` (índice único + TTL 24h en `idempotency_keys`), limpieza compensatoria ante fallos y notificaciones deduplicadas.
   - *Compositor de Hilos en Frontend (`PublicationCreator`, `ThreadDraftItemRow`, `ThreadComposerFooter`, `CreatePostModal`, `useThreadDrafts`, `useActiveDraftMedia`, `optimisticThreadHelpers`):* Botón `+` (`Añadir al hilo`) estilo Twitter/X para encadenar borradores con conector vertical continuo `w-12`, foco automático, pasos `1/N`, eliminación individual, pie sticky `Hilo · N/25`, envío único con `Idempotency-Key` y preservación del borrador ante errores de red.
+- **Hito 80: Migración Integral del Sistema de Chats y Mensajes a Apache Cassandra (DataStax Astra DB via `@datastax/astra-db-ts`) (Completado):**
+  - *Conexión y Modelado Orientado a Consultas (`Environment`, `CassandraDatabase`, `CassandraSchemas`, `CassandraMigrationRunner`):* Integración de `@datastax/astra-db-ts` (`^2.3.0`) contra DataStax Astra DB (`CASSANDRA_ENDPOINT`, `CASSANDRA_TOKEN`, `CASSANDRA_CLIENT_ID`, `CASSANDRA_SECRET`, `CASSANDRA_KEYSPACE=default_keyspace`) con timeouts acotados y 8 tablas CQL nativas sin índices secundarios globales ni escaneos completos (`chats`, `private_chat_pairs`, `user_chats`, `messages_by_chat`, `message_lookup`, `unread_messages_by_user`, `messages_by_sender`, `messages_by_quoted_publication`).
+  - *Repositorios Especializados (`ChatRepositoryTypes`, `CassandraChatHelper`, `CassandraChatMapper`, `CassandraChatRepository`, `CassandraChatMaintenanceRepository`, `CassandraUnreadRepository`, `CassandraMessageRepository`, `CassandraMessageMaintenanceRepository`, `CassandraMessageMediaRewriter`):* Lookup O(1) de chats 1-a-1 con UUID v5 determinista anti-carreras (`private_chat_pairs`), clave de clustering compuesta `epochMs#messageId DESC` para paginación `olderId` y sincronización `listChatMessagesSince` sin colisiones en el mismo milisegundo, tracking atómico de no leídos en `unread_messages_by_user`, redacción estricta de `media_meta_json` en todas las proyecciones públicas y de exportación, y eliminación de `MongoChatRepository` / `MongoMessageRepository`.
+  - *Corte Completo y Migración Idempotente (`MongoToCassandraChatMigrator`, `migrate-chats-to-cassandra.ts`, `ChatService`, `MessageService`, `SocketHandlers`, `SocketLifecycleHandlers`, `ReportService`, `AccountLifecycleService`, `MediaReferenceRewriter`, `UserSyncService`, `ChatAndAuxSyncRepository`):* Backfill idempotente de los chats (`5/5`) y mensajes (`7/7`) existentes desde MongoDB con verificación de paridad `matched: true` (conservando colecciones heredadas en MongoDB para rollback seguro), y actualización de todos los consumidores en tiempo real, reportes, reescritura Cloudinary→ImgBB, sincronización de perfil y portabilidad/eliminación GDPR.
+  - *Calidad y Pruebas (`cassandra-chat-system.test.ts` + 12 suites actualizadas):* Limpieza verificada bajo **RNF-08** en las 8 tablas Cassandra, cumplimiento de modularidad **RNF-01** (`<= ~100 LOC`), `pnpm build`, `pnpm test` y `pnpm audit --prod` verificados sin regresiones.
 
 
 

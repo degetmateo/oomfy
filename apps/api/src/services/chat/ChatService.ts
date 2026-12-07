@@ -1,5 +1,5 @@
-import { v7 as uuidv7 } from 'uuid';
-import { MongoChatRepository } from '../../infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraChatRepository } from '../../infrastructure/repositories/cassandra/CassandraChatRepository.js';
+import { CassandraChatHelper } from '../../infrastructure/repositories/cassandra/CassandraChatHelper.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
@@ -19,15 +19,15 @@ export class ChatService {
       throw new ForbiddenError('No puedes enviar mensajes a este usuario.');
     }
 
-    const existingChatId = await MongoChatRepository.findPrivateChat(requester.id, targetMember.id);
+    const existingChatId = await CassandraChatRepository.findPrivateChat(requester.id, targetMember.id);
     if (existingChatId) {
       return { id: existingChatId, isNew: false };
     }
 
     const reqMember = await MongoMemberRepository.findById(requester.id);
 
-    const newChat = await MongoChatRepository.createPrivateChat(
-      uuidv7(),
+    const newChat = await CassandraChatRepository.createPrivateChat(
+      CassandraChatHelper.buildPrivateChatId(requester.id, targetMember.id),
       { id: requester.id, user_id: requester.id, username: requester.username, name: reqMember?.name || requester.name || requester.username, icon_url: reqMember?.icon_url || null },
       { id: targetMember.id, user_id: targetMember.id, username: targetMember.username, name: targetMember.name || targetMember.username, icon_url: targetMember.icon_url || null }
     );
@@ -36,6 +36,6 @@ export class ChatService {
   }
 
   public static async listUserChats(userId: string) {
-    return MongoChatRepository.listUserChats(userId);
+    return CassandraChatRepository.listUserChats(userId);
   }
 }

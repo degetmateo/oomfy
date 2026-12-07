@@ -7,7 +7,10 @@ import { MongoIdHelper } from '../src/infrastructure/repositories/mongo/MongoIdH
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { AuthSessionValidator } from '../src/services/auth/AuthSessionValidator.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
-import { MongoChatRepository } from '../src/infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraDatabase } from '../src/infrastructure/database/cassandra/CassandraDatabase.js';
+import { CassandraMigrationRunner } from '../src/infrastructure/database/cassandra/CassandraMigrationRunner.js';
+import { CassandraChatRepository } from '../src/infrastructure/repositories/cassandra/CassandraChatRepository.js';
+import { deleteChatCascade } from './helpers/cassandraTestCleanup.js';
 
 const png32 = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -31,14 +34,15 @@ describe('Emote Per-User Cap & Content Length Limits', () => {
   beforeAll(async () => {
     const dbRoles = new Map([[member.id, 'member'], [other.id, 'member'], [admin.id, 'admin']]);
     vi.spyOn(AuthSessionValidator, 'validate').mockImplementation(async (p) => ({ ...p, role: (dbRoles.get(p.id) || p.role) as any }));
-    await MongoDatabase.connect();
+    await Promise.all([MongoDatabase.connect(), CassandraDatabase.connect()]);
+    await CassandraMigrationRunner.ensureTables();
     await MongoMemberRepository.createOrUpdate({ id: member.id, username: member.username, name: 'Limit Member', role: 'member' });
     await MongoMemberRepository.createOrUpdate({ id: other.id, username: other.username, name: 'Limit Other', role: 'member' });
     await MongoMemberRepository.createOrUpdate({ id: admin.id, username: admin.username, name: 'Limit Admin', role: 'admin' });
     chatMemberOtherId = uuidv7();
     chatAdminMemberId = uuidv7();
-    await MongoChatRepository.createPrivateChat(chatMemberOtherId, { id: member.id, user_id: member.id, username: member.username, name: 'M', icon_url: null }, { id: other.id, user_id: other.id, username: other.username, name: 'O', icon_url: null });
-    await MongoChatRepository.createPrivateChat(chatAdminMemberId, { id: admin.id, user_id: admin.id, username: admin.username, name: 'A', icon_url: null }, { id: member.id, user_id: member.id, username: member.username, name: 'M', icon_url: null });
+    await CassandraChatRepository.createPrivateChat(chatMemberOtherId, { id: member.id, user_id: member.id, username: member.username, name: 'M', icon_url: null }, { id: other.id, user_id: other.id, username: other.username, name: 'O', icon_url: null });
+    await CassandraChatRepository.createPrivateChat(chatAdminMemberId, { id: admin.id, user_id: admin.id, username: admin.username, name: 'A', icon_url: null }, { id: member.id, user_id: member.id, username: member.username, name: 'M', icon_url: null });
   });
 
   afterAll(async () => {
@@ -47,9 +51,10 @@ describe('Emote Per-User Cap & Content Length Limits', () => {
     const ids = [member.id, other.id, admin.id].flatMap((id) => MongoIdHelper.idVariants(id));
     await db.collection('emotes').deleteMany({ creator_id: { $in: ids } });
     await db.collection('publications').deleteMany({ 'author.id': { $in: ids } });
-    await db.collection('messages').deleteMany({ sender_id: { $in: ids } });
-    await db.collection('chats').deleteMany({ participant_ids: { $in: ids } });
+    await deleteChatCascade(chatMemberOtherId, [member.id, other.id]);
+    await deleteChatCascade(chatAdminMemberId, [admin.id, member.id]);
     await db.collection('members').deleteMany({ id: { $in: ids } });
+    await CassandraDatabase.close();
     await MongoDatabase.close();
   });
 

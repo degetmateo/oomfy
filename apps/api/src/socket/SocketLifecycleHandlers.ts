@@ -1,8 +1,8 @@
 import { Socket } from 'socket.io';
 import { ClientLeavePayload, ClientPresencePayload, ClientReturnPayload, ClientSyncPayload, ChatMessage } from '@oomfy/shared';
-import { MongoChatRepository } from '../infrastructure/repositories/mongo/MongoChatRepository.js';
+import { CassandraChatRepository } from '../infrastructure/repositories/cassandra/CassandraChatRepository.js';
 import { MongoNotificationRepository } from '../infrastructure/repositories/mongo/MongoNotificationRepository.js';
-import { MongoMessageRepository } from '../infrastructure/repositories/mongo/MongoMessageRepository.js';
+import { CassandraMessageRepository } from '../infrastructure/repositories/cassandra/CassandraMessageRepository.js';
 import { NotificationService } from '../services/notifications/NotificationService.js';
 import { SocketGateway } from './SocketGateway.js';
 
@@ -41,7 +41,7 @@ export function registerSocketLifecycleHandlers(
     if (activeChatId && CHAT_ID_RE.test(activeChatId) && await hasChatAccess(socket, activeChatId, user.id)) {
       const stopPayload = { chatId: activeChatId, userId: user.id, username: user.username };
       socket.to(`chat:${activeChatId}`).emit('user-stop-typing', stopPayload);
-      const participants = await MongoChatRepository.getChatParticipants(activeChatId).catch(() => []);
+      const participants = await CassandraChatRepository.getChatParticipants(activeChatId).catch(() => []);
       for (const p of participants) if (p !== user.id) SocketGateway.sendToUser(p, 'user-stop-typing', stopPayload);
     }
   });
@@ -96,9 +96,9 @@ export function registerSocketLifecycleHandlers(
     try {
       const [unreadNotifs, unreadMessages, rawMissedNotifs, activeMissedMsgs] = await Promise.all([
         MongoNotificationRepository.countPending(user.id),
-        MongoMessageRepository.countUnreadMessages(user.id),
+        CassandraMessageRepository.countUnreadMessages(user.id),
         MongoNotificationRepository.listSince(user.id, sinceDate, 20),
-        activeChatId ? MongoMessageRepository.listChatMessagesSince(activeChatId, sinceDate, 50) : Promise.resolve([] as ChatMessage[]),
+        activeChatId ? CassandraMessageRepository.listChatMessagesSince(activeChatId, sinceDate, 50) : Promise.resolve([] as ChatMessage[]),
       ]);
       const missed_notifications = await NotificationService.populateTargetPublications(
         NotificationService.collapseGroupedNotifications(rawMissedNotifs),
