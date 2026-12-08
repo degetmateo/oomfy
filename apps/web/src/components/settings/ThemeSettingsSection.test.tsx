@@ -153,7 +153,7 @@ describe('ThemeSettingsSection in Configuración -> Personalización', () => {
   it('supports Personalizado background color picker, hex input, validation, reset, and storage sync', () => {
     renderPersonalizationTab();
 
-    const customRadio = screen.getByRole('radio', { name: /Personalizado/i });
+    const customRadio = screen.getByRole('radio', { name: /Tema custom/i });
     fireEvent.click(customRadio);
     expect(customRadio).toBeChecked();
     expect(document.documentElement.dataset.themeMode).toBe('custom');

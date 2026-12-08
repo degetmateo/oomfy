@@ -77,8 +77,19 @@ export const ConfirmEmailChangeSchema = z.object({
   token: z.string().trim().min(1, { error: 'Token de verificación requerido.' }),
 });
 
+export const CHAT_PRIVACY_VALUES = ['everyone', 'following', 'none'] as const;
+
+export const ChatPrivacySchema = z.enum(CHAT_PRIVACY_VALUES, {
+  error: 'Opción de privacidad de chat inválida.',
+});
+
+export const UpdateChatPrivacySchema = z.object({
+  chat_privacy: ChatPrivacySchema,
+});
+
 export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
 export type UpdateUsernameInput = z.infer<typeof UpdateUsernameSchema>;
 export type UpdatePasswordInput = z.infer<typeof UpdatePasswordSchema>;
 export type RequestEmailChangeInput = z.infer<typeof RequestEmailChangeSchema>;
 export type ConfirmEmailChangeInput = z.infer<typeof ConfirmEmailChangeSchema>;
+export type UpdateChatPrivacyInput = z.infer<typeof UpdateChatPrivacySchema>;

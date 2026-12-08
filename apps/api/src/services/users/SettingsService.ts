@@ -1,9 +1,11 @@
+import { ChatPrivacy } from '@oomfy/shared';
 import { PostgresPool } from '../../infrastructure/database/postgres/PostgresPool.js';
 import { PostgresUserRepository } from '../../infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { PostgresSessionRepository } from '../../infrastructure/repositories/postgres/PostgresSessionRepository.js';
 import { AuthSessionValidator } from '../auth/AuthSessionValidator.js';
 import { SocketGateway } from '../../socket/SocketGateway.js';
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
+import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { PasswordHasher } from '../../infrastructure/adapters/PasswordHasher.js';
 import { BadRequestError, NotFoundError, UnauthorizedError, ForbiddenError } from '../../errors/AppError.js';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
@@ -82,5 +84,12 @@ export class SettingsService {
       AuthSessionValidator.revokeUserBefore(userId);
       SocketGateway.disconnectUser(userId);
     }
+  }
+
+  public static async updateChatPrivacy(userId: string, chatPrivacy: ChatPrivacy): Promise<{ chat_privacy: ChatPrivacy }> {
+    const member = await MongoMemberRepository.findById(userId);
+    if (!member) throw new NotFoundError('Usuario no encontrado.');
+    await MongoMemberRepository.setChatPrivacy(userId, chatPrivacy);
+    return { chat_privacy: chatPrivacy };
   }
 }

@@ -2,25 +2,44 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { Server } from '../src/Server.js';
 import { MongoDatabase } from '../src/infrastructure/database/mongo/MongoDatabase.js';
+import { MongoIdHelper } from '../src/infrastructure/repositories/mongo/MongoIdHelper.js';
+import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { AuthSessionValidator } from '../src/services/auth/AuthSessionValidator.js';
 
 describe('Publications Endpoints', () => {
   const server = new Server(5002);
-  const authToken = TokenService.generateAccessToken({
+  const user = {
     id: '019e6d84-f119-7088-8e10-5d287b352001',
     username: 'pub_tester',
     email: 'pub@test.com',
-    role: 'member',
-  });
+    role: 'member' as const,
+  };
+  const authToken = TokenService.generateAccessToken(user);
+  let ownPubId = '';
 
   beforeAll(async () => {
     vi.spyOn(AuthSessionValidator, 'validate').mockImplementation(async (payload) => payload);
     await MongoDatabase.connect();
+    await MongoMemberRepository.createOrUpdate({
+      id: user.id,
+      username: user.username,
+      name: 'Pub Tester',
+      role: 'member',
+    });
+    const res = await request(server.app)
+      .post('/publications')
+      .set('Authorization', `Bearer ${authToken}`)
+      .field('content', 'Publicación propia para suite Publications Endpoints');
+    ownPubId = res.body?.data?.id || '';
   });
 
   afterAll(async () => {
     vi.restoreAllMocks();
+    const db = MongoDatabase.getDb();
+    const uVars = MongoIdHelper.idVariants(user.id);
+    await db.collection('publications').deleteMany({ $or: [{ 'author.id': { $in: uVars } }, { 'author.username': user.username }] });
+    await db.collection('members').deleteMany({ $or: [{ id: { $in: uVars } }, { username: user.username }] });
     await MongoDatabase.close();
   });
 
@@ -54,9 +73,8 @@ describe('Publications Endpoints', () => {
   });
 
   it('GET /publications/:id should return publication and its thread for valid ID', async () => {
-    const feedRes = await request(server.app).get('/publications?limit=1').set('Authorization', `Bearer ${authToken}`);
-    expect(feedRes.status).toBe(200);
-    const pubId = feedRes.body.data[0].id;
+    const pubId = ownPubId;
+    expect(pubId).toBeTruthy();
 
     const res = await request(server.app).get(`/publications/${pubId}`).set('Authorization', `Bearer ${authToken}`);
     expect(res.status).toBe(200);

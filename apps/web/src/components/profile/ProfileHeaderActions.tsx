@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Ban, Flag, MessageSquare, MoreHorizontal, UserMinus } from 'lucide-react';
+import { Ban, Flag, Lock, MessageSquare, MoreHorizontal, UserMinus } from 'lucide-react';
+import { ChatPrivacyDenyReason } from '@oomfy/shared';
 import { usePopoverMenu } from '../../hooks/usePopoverMenu.js';
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   isLoadingBlock: boolean;
   followsYou?: boolean;
   isRemovingFollower?: boolean;
+  canMessage?: boolean;
+  chatPrivacyReason?: ChatPrivacyDenyReason | null;
   onEditClick?: () => void;
   onReportClick: () => void;
   onBlockToggle: () => void;
@@ -28,6 +31,7 @@ interface Props {
 export const ProfileHeaderActions: React.FC<Props> = ({
   isOwnProfile, isAuthenticated, isFollowing, isHovering, isLoadingFollow, isStartingChat,
   isBlocked, hasBlockedViewer, isLoadingBlock, followsYou = false, isRemovingFollower = false,
+  canMessage = true, chatPrivacyReason = null,
   onEditClick, onReportClick, onBlockToggle, onRemoveFollower,
   onStartChat, onFollowToggle, onMouseEnter, onMouseLeave,
 }) => {
@@ -106,13 +110,31 @@ export const ProfileHeaderActions: React.FC<Props> = ({
     </div>
   ) : null;
 
+  const restrictedMsgLabel =
+    chatPrivacyReason === 'following_only'
+      ? 'Solo acepta mensajes de usuarios a los que sigue'
+      : 'Este usuario no acepta mensajes privados';
+
   return (
     <div className="flex items-center gap-2">
       {isAuthenticated && !isBlocked && !hasBlockedViewer && (
-        <button type="button" onClick={onStartChat} disabled={isStartingChat} className="p-2 border border-brand-500/60 text-brand-400 hover:bg-brand-500/10 bg-dark-card pixel-button flex items-center gap-1 text-xs" title="Enviar mensaje" aria-label="Enviar mensaje">
-          <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Mensaje</span>
-        </button>
+        canMessage ? (
+          <button type="button" onClick={onStartChat} disabled={isStartingChat} className="p-2 border border-brand-500/60 text-brand-400 hover:bg-brand-500/10 bg-dark-card pixel-button flex items-center gap-1 text-xs" title="Enviar mensaje" aria-label="Enviar mensaje">
+            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Mensaje</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled
+            title={restrictedMsgLabel}
+            aria-label={restrictedMsgLabel}
+            className="p-2 border border-dark-border text-dark-muted bg-dark-card opacity-60 cursor-not-allowed flex items-center gap-1 text-xs"
+          >
+            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Mensaje</span>
+          </button>
+        )
       )}
       {isBlocked ? (
         <button type="button" onClick={onBlockToggle} disabled={isLoadingBlock} className="px-3.5 sm:px-4 py-1.5 text-xs font-bold border border-red-500 text-red-400 bg-red-950/20 hover:bg-red-950/40 transition-colors pixel-button">

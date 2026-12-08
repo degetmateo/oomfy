@@ -5,6 +5,10 @@ export type Role = 'member' | 'tester' | 'mod' | 'admin';
 
 export type UserStatus = 'pending' | 'active' | 'suspended';
 
+export type ChatPrivacy = 'everyone' | 'following' | 'none';
+
+export type ChatPrivacyDenyReason = 'blocked' | 'following_only' | 'none';
+
 export interface UserImageMetadata {
   url: string | null;
   source?: 'imgbb' | 'cloudinary' | 'other' | null;
@@ -36,6 +40,7 @@ export interface User {
   reports_count?: number;
   badges?: GrantableBadgeId[];
   invited_by_username?: string | null;
+  chat_privacy?: ChatPrivacy;
 }
 
 export interface PublicUser {
@@ -65,4 +70,7 @@ export interface PublicUser {
   reports_count?: number;
   badges?: GrantableBadgeId[];
   invited_by_username?: string | null;
+  chat_privacy?: ChatPrivacy;
+  can_message?: boolean;
+  chat_privacy_reason?: ChatPrivacyDenyReason | null;
 }

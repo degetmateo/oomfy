@@ -8,6 +8,7 @@ import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/Mo
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { PublicationMapper } from '../../infrastructure/repositories/mongo/PublicationMapper.js';
 import { ChatService } from './ChatService.js';
+import { ChatPrivacyService } from './ChatPrivacyService.js';
 import { WebPushService } from '../notifications/WebPushService.js';
 import { NotificationIconHelper } from '../notifications/NotificationIconHelper.js';
 import { MentionNotificationHelper } from '../publications/MentionNotificationHelper.js';
@@ -39,8 +40,8 @@ export class MessageService {
       throw new ForbiddenError('No tienes permisos para acceder a este chat.');
     }
     for (const p of participants) {
-      if (p !== sender.id && (await MongoBlockRepository.isBlockedEitherWay(sender.id, p))) {
-        throw new ForbiddenError('No puedes enviar mensajes a este usuario.');
+      if (p !== sender.id) {
+        await ChatPrivacyService.assertCanMessage(sender.id, p);
       }
     }
     const data: SendMessagePayload = typeof payload === 'string' ? { content: payload } : payload;

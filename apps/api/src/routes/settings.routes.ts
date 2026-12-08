@@ -5,6 +5,7 @@ import {
   UpdatePasswordSchema,
   RequestEmailChangeSchema,
   ConfirmEmailChangeSchema,
+  UpdateChatPrivacySchema,
   CreateEmoteSchema,
   LIMITS,
 } from '@oomfy/shared';
@@ -26,6 +27,7 @@ router.use(AuthGuard.requireAuth, strictSettingsLimiter);
 
 router.put('/username', ValidateRequest.body(UpdateUsernameSchema), SettingsController.updateUsername);
 router.put('/password', ValidateRequest.body(UpdatePasswordSchema), SettingsController.updatePassword);
+router.put('/chat-privacy', ValidateRequest.body(UpdateChatPrivacySchema), SettingsController.updateChatPrivacy);
 router.post('/email/request', ValidateRequest.body(RequestEmailChangeSchema), SettingsController.requestEmailChange);
 router.post('/emotes', emoteUpload.single('image'), validateUploadedImages, ValidateRequest.body(CreateEmoteSchema), EmoteController.createEmote);
 router.post('/emotes/import', EmoteController.importEmote);

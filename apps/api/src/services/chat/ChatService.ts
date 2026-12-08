@@ -3,6 +3,7 @@ import { CassandraChatHelper } from '../../infrastructure/repositories/cassandra
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
+import { ChatPrivacyService } from './ChatPrivacyService.js';
 
 export class ChatService {
   public static async getOrCreatePrivateChat(requester: { id: string; username: string; name: string }, targetUsername: string) {
@@ -24,6 +25,8 @@ export class ChatService {
       return { id: existingChatId, isNew: false };
     }
 
+    await ChatPrivacyService.assertCanMessage(requester.id, targetMember);
+
     const reqMember = await MongoMemberRepository.findById(requester.id);
 
     const newChat = await CassandraChatRepository.createPrivateChat(
@@ -36,6 +39,30 @@ export class ChatService {
   }
 
   public static async listUserChats(userId: string) {
-    return CassandraChatRepository.listUserChats(userId);
+    const chats = await CassandraChatRepository.listUserChats(userId);
+    if (chats.length === 0) return chats;
+    const peerIds = Array.from(
+      new Set(
+        chats
+          .filter((c) => c.type === 'private')
+          .map((c) => c.participant_ids.find((pid) => pid !== userId))
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    if (peerIds.length === 0) return chats;
+
+    const peers = await MongoMemberRepository.findManyByIds(peerIds);
+    const permMap = await ChatPrivacyService.evaluateBatch(userId, peers);
+
+    return chats.map((chat) => {
+      if (chat.type !== 'private') return { ...chat, can_message: true, cannot_message_reason: null };
+      const peerId = chat.participant_ids.find((pid) => pid !== userId);
+      const perm = peerId ? permMap.get(peerId) : undefined;
+      return {
+        ...chat,
+        can_message: perm ? perm.allowed : true,
+        cannot_message_reason: perm && !perm.allowed ? (perm.message || null) : null,
+      };
+    });
   }
 }

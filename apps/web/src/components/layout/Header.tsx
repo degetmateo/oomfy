@@ -10,6 +10,9 @@ interface HeaderProps {
   title: string;
   subtitle?: string;
   showBack?: boolean;
+  onBack?: () => void;
+  backLabel?: string;
+  backButtonRef?: React.RefObject<HTMLButtonElement>;
   onRefresh?: () => Promise<any> | void;
   isRefreshing?: boolean;
   children?: React.ReactNode;
@@ -19,6 +22,9 @@ const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
   title,
   subtitle,
   showBack,
+  onBack,
+  backLabel,
+  backButtonRef,
   onRefresh,
   isRefreshing: externalIsRefreshing,
   effectivePathname,
@@ -52,14 +58,16 @@ const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
       {shouldShowDrawerTrigger && <MobileDrawerTrigger />}
       {shouldShowBack && (
         <button
+          ref={backButtonRef}
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            navigate(-1);
+            if (onBack) onBack();
+            else navigate(-1);
           }}
           className="p-1.5 -ml-1 text-dark-muted hover:text-brand-400 hover:bg-dark-border/40 transition-colors rounded select-none flex-shrink-0"
-          title="Volver"
-          aria-label="Volver atrás"
+          title={backLabel || 'Volver'}
+          aria-label={backLabel || 'Volver atrás'}
         >
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>

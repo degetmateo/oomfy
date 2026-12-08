@@ -23,6 +23,8 @@ export interface ChatRecord {
   last_message: ChatLastMessage | null;
   created_at: string;
   updated_at: string;
+  can_message?: boolean;
+  cannot_message_reason?: string | null;
 }
 
 export interface StoredMessageMediaMeta {

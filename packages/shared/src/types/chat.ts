@@ -39,5 +39,7 @@ export interface Chat {
   created_at: string;
   participants: Participant[];
   last_message?: ChatMessage | null;
+  can_message?: boolean;
+  cannot_message_reason?: string | null;
 }
 

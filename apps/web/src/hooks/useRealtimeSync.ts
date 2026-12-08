@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ClientSyncPayload } from '@oomfy/shared';
+import { ChatNudgeEventPayload, ClientSyncPayload } from '@oomfy/shared';
 import { SocketClient } from '../services/socket.js';
 import { ApiClient } from '../services/api.js';
 import { getAccessToken } from '../services/sessionTokenMemory.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
+import { useSoundStore } from '../stores/soundStore.js';
+import { useToastStore } from '../stores/toastStore.js';
+import { SoundEngine } from '../utils/soundEngine.js';
+import { triggerNudgeShake } from '../utils/nudgeEffect.js';
 import { notificationIdentityMap } from '../models/NotificationIdentityMap.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { NotificationController } from '../controllers/NotificationController.js';
@@ -121,6 +125,7 @@ export function useRealtimeSync(): void {
       const activeCid = SocketClient.getActiveChatId?.()?.toLowerCase();
       const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
       const isChatActive = Boolean(activeCid && activeCid === msg.chat_id.toLowerCase() && isVisible);
+      const alreadyKnown = chatIdentityMap.hasMessage(msg.chat_id, msg.id);
       const existed = chatIdentityMap.receiveRealtimeMessage(msg, userId, isChatActive);
       syncChatListQueryOnMessage(queryClient, msg, userId, isChatActive ? msg.chat_id : null);
       if (!existed) {
@@ -128,7 +133,32 @@ export function useRealtimeSync(): void {
       }
       if (!isChatActive && msg.sender_id !== userId) {
         queryClient.invalidateQueries({ queryKey: ['unread-messages-count'] });
+        if (!alreadyKnown) {
+          const sound = useSoundStore.getState();
+          if (sound.enabled && sound.chatMessageSound) {
+            SoundEngine.playChatMessage(sound.volume);
+          }
+        }
       }
+    };
+    const onChatNudge = (payload: ChatNudgeEventPayload) => {
+      if (!payload?.chatId || payload.senderId === userId) return;
+      const sound = useSoundStore.getState();
+      if (!sound.enabled) return;
+      if (sound.nudgeSound) {
+        SoundEngine.playNudge(sound.volume);
+      }
+      if (sound.nudgeShake) {
+        triggerNudgeShake();
+      }
+      const activeCid = SocketClient.getActiveChatId?.()?.toLowerCase();
+      const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
+      const isViewingThisChat = Boolean(activeCid && activeCid === payload.chatId.toLowerCase() && isVisible);
+      useToastStore.getState().showToast(
+        `⚡ @${payload.senderUsername} te envió un zumbido`,
+        'success',
+        isViewingThisChat ? undefined : { actionHref: `/chats?id=${payload.chatId}`, actionLabel: 'Ver chat' }
+      );
     };
     const onUserTyping = (d: { chatId?: string; userId?: string; username?: string }) => {
       if (d?.chatId && d.username && d.userId !== userId) {
@@ -181,6 +211,7 @@ export function useRealtimeSync(): void {
     socket.on('publication-poll-updated', onPollUpdated);
     socket.on('new_chat_message', onChatMessage);
     socket.on('new-message', onChatMessage);
+    socket.on('chat:nudge', onChatNudge);
     socket.on('user-typing', onUserTyping);
     socket.on('user-stop-typing', onUserStopTyping);
     socket.on('delete-message', onDeleteMessage);
@@ -197,6 +228,7 @@ export function useRealtimeSync(): void {
       socket.off('publication-poll-updated', onPollUpdated);
       socket.off('new_chat_message', onChatMessage);
       socket.off('new-message', onChatMessage);
+      socket.off('chat:nudge', onChatNudge);
       socket.off('user-typing', onUserTyping);
       socket.off('user-stop-typing', onUserStopTyping);
       socket.off('delete-message', onDeleteMessage);

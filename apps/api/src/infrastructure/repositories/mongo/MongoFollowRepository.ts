@@ -64,6 +64,10 @@ export class MongoFollowRepository {
     return MongoFollowQueryHelper.filterFollowing(this.getCollection(), viewerId, candidateIds);
   }
 
+  public static filterFollowers(targetId: string, candidateFollowerIds: string[]): Promise<Set<string>> {
+    return MongoFollowQueryHelper.filterFollowers(this.getCollection(), targetId, candidateFollowerIds);
+  }
+
   public static getFollowers(
     targetId: string,
     followedUsername: string,

@@ -37,6 +37,10 @@ export class MongoMemberRepository {
     await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { badges } });
   }
 
+  public static async setChatPrivacy(userId: string, chatPrivacy: PublicUser['chat_privacy']): Promise<void> {
+    await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { chat_privacy: chatPrivacy } });
+  }
+
   public static async getRawInviteMeta(userId: string): Promise<{ invite_cooldown_reset_at?: string | null } | null> {
     return this.getCollection().findOne(MongoIdHelper.idFilter(userId), { projection: { invite_cooldown_reset_at: 1 } });
   }

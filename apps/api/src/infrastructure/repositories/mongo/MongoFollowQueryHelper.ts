@@ -76,5 +76,29 @@ export class MongoFollowQueryHelper {
     }
     return set;
   }
+
+  public static async filterFollowers(
+    col: Collection<any>,
+    targetUserId: string,
+    candidateFollowerIds: string[]
+  ): Promise<Set<string>> {
+    if (!targetUserId || candidateFollowerIds.length === 0) return new Set();
+    const targetVariants = MongoIdHelper.idVariants(targetUserId);
+    const candidateVariants = candidateFollowerIds.flatMap((id) => MongoIdHelper.idVariants(id));
+    const docs = await col
+      .find({
+        $or: [{ followed_id: { $in: targetVariants } }, { 'followed.id': { $in: targetVariants } }],
+        $and: [{ $or: [{ follower_id: { $in: candidateVariants } }, { 'follower.id': { $in: candidateVariants } }] }],
+      })
+      .project({ follower_id: 1, 'follower.id': 1 })
+      .toArray();
+
+    const set = new Set<string>();
+    for (const d of docs) {
+      if (d.follower_id) set.add(String(d.follower_id));
+      if (d.follower?.id) set.add(String(d.follower.id));
+    }
+    return set;
+  }
 }
 

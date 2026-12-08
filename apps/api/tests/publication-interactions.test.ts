@@ -54,10 +54,12 @@ describe('Publication Interactions Endpoints', () => {
   });
 
   it('allows authenticated paginated interaction queries on an existing post', async () => {
-    const feedRes = await request(server.app).get('/publications?limit=1').set('Authorization', `Bearer ${token}`);
-    expect(feedRes.status).toBe(200);
-    const pubId = feedRes.body.data[0]?.id;
-    if (!pubId) return;
+    const createRes = await request(server.app)
+      .post('/publications')
+      .set('Authorization', `Bearer ${token}`)
+      .field('content', 'Post para pruebas paginadas de interacciones');
+    expect(createRes.status).toBe(201);
+    const pubId = createRes.body.data.id;
 
     const likesRes = await request(server.app).get(`/publications/${pubId}/interactions/likes?limit=5&offset=0`).set('Authorization', `Bearer ${token}`);
     expect(likesRes.status).toBe(200);

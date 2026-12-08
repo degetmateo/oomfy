@@ -113,8 +113,19 @@ export function useProfileActions(user: PublicUser) {
     }
   };
 
+  const canMessage = user.can_message !== false;
+  const chatPrivacyReason = user.chat_privacy_reason ?? null;
+
   const handleStartChat = async () => {
     if (!isAuthenticated) return navigate('/signin');
+    if (!canMessage) {
+      const reasonMsg =
+        chatPrivacyReason === 'following_only'
+          ? 'Solo los usuarios a los que sigue pueden enviarle mensajes.'
+          : 'Este usuario no acepta mensajes privados en este momento.';
+      dialog.alert(reasonMsg, 'Mensajes restringidos');
+      return;
+    }
     setIsStartingChat(true);
     try {
       const res = await ApiClient.post<{ success: boolean; chatId?: string; data?: { id: string } }>('/chats/start', {
@@ -134,7 +145,7 @@ export function useProfileActions(user: PublicUser) {
   return {
     isAuthenticated, isFollowing, isHovering, setIsHovering, isLoadingFollow,
     isStartingChat, isReportOpen, setIsReportOpen, isBlocked,
-    followsYou, isRemovingFollower,
+    followsYou, isRemovingFollower, canMessage, chatPrivacyReason,
     hasBlockedViewer: Boolean(user.has_blocked_viewer), isLoadingBlock,
     handleFollowToggle: toggleFollow, handleStartChat, handleBlockToggle, handleRemoveFollower,
   };

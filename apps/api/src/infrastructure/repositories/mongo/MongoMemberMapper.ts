@@ -29,6 +29,7 @@ export class MongoMemberMapper {
       topics_onboarded_at: doc.topics_onboarded_at || null,
       badges: Array.isArray(doc.badges) ? doc.badges : [],
       invited_by_username: doc.invited_by_username || null,
+      chat_privacy: doc.chat_privacy === 'following' || doc.chat_privacy === 'none' ? doc.chat_privacy : 'everyone',
       pinned_publication_id: doc.pinned_publication_id ? String(doc.pinned_publication_id) : null,
       pinned_publication: null,
     };
@@ -39,7 +40,7 @@ export class MongoMemberMapper {
       id: String(user.id),
       username: user.username,
     };
-    for (const key of ['name', 'role', 'status', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'badges', 'invited_by_username'] as const) {
+    for (const key of ['name', 'role', 'status', 'bio', 'pronouns', 'location', 'link', 'created_at', 'terms_accepted', 'terms_accepted_at', 'topics_onboarded_at', 'badges', 'invited_by_username', 'chat_privacy'] as const) {
       if (user[key] !== undefined) setFields[key] = user[key];
     }
     if (user.pinned_publication_id !== undefined) {
@@ -68,6 +69,7 @@ export class MongoMemberMapper {
     if (setFields.created_at === undefined) onInsertFields.created_at = new Date().toISOString();
     if (setFields.terms_accepted === undefined) onInsertFields.terms_accepted = false;
     if (setFields.badges === undefined) onInsertFields.badges = [];
+    if (setFields.chat_privacy === undefined) onInsertFields.chat_privacy = 'everyone';
 
     return { $set: setFields, $setOnInsert: onInsertFields };
   }

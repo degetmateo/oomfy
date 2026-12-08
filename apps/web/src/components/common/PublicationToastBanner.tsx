@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import { useToastStore } from '../../stores/toastStore.js';
 
 export const PublicationToastBanner: React.FC = () => {
   const { toast, dismissToast } = useToastStore();
+  const inRouter = useInRouterContext();
   const [paused, setPaused] = useState(false);
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
@@ -73,9 +75,23 @@ export const PublicationToastBanner: React.FC = () => {
         )}
         <span className="font-bold truncate">{toast.message}</span>
       </div>
-      <span className="text-[10px] text-dark-muted flex items-center gap-1 flex-shrink-0">
-        <X className="w-3.5 h-3.5" aria-hidden="true" />
-      </span>
+      <div className="flex items-center gap-2 flex-shrink-0">
+        {toast.actionHref && inRouter && (
+          <Link
+            to={toast.actionHref}
+            onClick={(e) => {
+              e.stopPropagation();
+              dismissToast();
+            }}
+            className="px-2 py-0.5 border border-brand-500 text-brand-400 hover:bg-brand-500/20 text-[10px] font-bold uppercase"
+          >
+            {toast.actionLabel || 'Abrir'}
+          </Link>
+        )}
+        <span className="text-[10px] text-dark-muted flex items-center gap-1">
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+        </span>
+      </div>
     </div>
   );
 };

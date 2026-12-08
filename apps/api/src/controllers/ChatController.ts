@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ChatService } from '../services/chat/ChatService.js';
 import { MessageService } from '../services/chat/MessageService.js';
+import { ChatNudgeService } from '../services/chat/ChatNudgeService.js';
 import { MediaStorageService, StoredMediaResult } from '../services/media/MediaStorageService.js';
 import { BadRequestError } from '../errors/AppError.js';
 
@@ -98,6 +99,18 @@ export class ChatController {
     try {
       await MessageService.deleteMessage(req.params.id, req.user!.id, req.user!.role);
       res.status(200).json({ success: true, message: 'Mensaje eliminado.' });
+    } catch (err) { next(err); }
+  }
+
+  public static async sendNudge(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const user = req.user!;
+      const result = await ChatNudgeService.sendNudge(req.params.id, {
+        id: user.id,
+        username: user.username,
+        name: user.name || user.username,
+      });
+      res.status(200).json({ success: true, message: 'Zumbido enviado.', data: result });
     } catch (err) { next(err); }
   }
 }

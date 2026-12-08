@@ -118,7 +118,16 @@ const ChatThreadBase: React.FC<Props> = ({ chat, currentUserId }) => {
         <ChatScrollBottomButton visible={showScrollBottomButton} onClick={() => scrollToBottom('smooth', true)} />
       </div>
       <ChatTypingIndicator typingUser={typingUser} />
-      <ChatInputBar replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSendMessage={(p) => sendOptimisticMessage(p)} onTyping={handleInputTyping} onFocus={() => setTimeout(() => scrollToBottom('smooth', true), 120)} />
+      {chat?.can_message === false ? (
+        <div
+          role="status"
+          className="border-t border-dark-border bg-dark-card/60 px-4 py-3 text-center text-xs text-dark-muted font-sans pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+        >
+          {chat.cannot_message_reason || 'No puedes enviar mensajes en esta conversación.'}
+        </div>
+      ) : (
+        <ChatInputBar replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSendMessage={(p) => sendOptimisticMessage(p)} onTyping={handleInputTyping} onFocus={() => setTimeout(() => scrollToBottom('smooth', true), 120)} />
+      )}
       {Boolean(reportingMessage) && <ReportModal isOpen={Boolean(reportingMessage)} onClose={() => setReportingMessage(null)} targetType="message" targetId={reportingMessage?.id || ''} targetUsername={reportingMessage?.sender?.username} targetContent={reportingMessage?.content} />}
       {Boolean(activeImage) && <ImageViewerModal imageUrl={activeImage} onClose={() => setActiveImage(null)} />}
     </div>

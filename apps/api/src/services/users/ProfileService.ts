@@ -9,6 +9,7 @@ import { SystemSettingsService } from '../admin/SystemSettingsService.js';
 import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
 import { UserSyncService } from './UserSyncService.js';
 import { ProfileMediaService } from './ProfileMediaService.js';
+import { ChatPrivacyService } from '../chat/ChatPrivacyService.js';
 
 export class ProfileService {
   public static async getProfile(username: string, viewerId?: string): Promise<PublicUser> {
@@ -25,6 +26,12 @@ export class ProfileService {
       profile.follows_you = followsYou;
       profile.is_blocked = blockStatus.isBlocked;
       profile.has_blocked_viewer = blockStatus.hasBlockedViewer;
+      const msgPerm = await ChatPrivacyService.evaluateForMember(viewerId, profile, {
+        isBlocked: blockStatus.isBlocked || blockStatus.hasBlockedViewer,
+        recipientFollowsSender: followsYou,
+      });
+      profile.can_message = msgPerm.allowed;
+      profile.chat_privacy_reason = msgPerm.allowed ? null : (msgPerm.reason ?? null);
     }
 
     if (viewerId && profile.pinned_publication_id) {

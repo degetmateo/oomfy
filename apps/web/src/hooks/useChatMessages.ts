@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiClient } from '../services/api.js';
 import { SocketClient } from '../services/socket.js';
 import { useAuthStore } from '../stores/authStore.js';
+import { useToastStore } from '../stores/toastStore.js';
 import { OutgoingChatPayload } from '../components/chat/ChatInputBar.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { useChatMessagesModel, useChatTypingModel } from './useChatModel.js';
@@ -167,7 +168,20 @@ export function useChatMessages(chatId: string, currentUserId: string, scrollToB
       const res = await ApiClient.post<any>('/chats/messages', buildChatSendBody(chatId, payload));
       if (res?.data) chatIdentityMap.upsertMessage(chatId, res.data, tempId);
       queryClient.invalidateQueries({ queryKey: ['chats'] });
-    } catch { chatIdentityMap.upsertMessage(chatId, { ...optimisticMsg, deliveryState: 'error' }, tempId); }
+    } catch (err: any) {
+      if (err?.status === 403) {
+        chatIdentityMap.removeMessage(chatId, tempId);
+        chatIdentityMap.patchChat(chatId, (c) => ({
+          ...c,
+          can_message: false,
+          cannot_message_reason: err.message || 'No puedes enviar mensajes en esta conversación.',
+        }));
+        useToastStore.getState().showToast(err.message || 'No puedes enviar mensajes a este usuario.', 'error');
+        queryClient.invalidateQueries({ queryKey: ['chats'] });
+        return;
+      }
+      chatIdentityMap.upsertMessage(chatId, { ...optimisticMsg, deliveryState: 'error' }, tempId);
+    }
   };
 
   return { messages, setMessages, isLoading, hasMore, setHasMore, loadingMore, setLoadingMore, typingUser, lastTypingSentRef, typingTimerRef, sendOptimisticMessage };

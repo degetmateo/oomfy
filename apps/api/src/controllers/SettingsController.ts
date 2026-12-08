@@ -42,5 +42,14 @@ export class SettingsController {
       next(err);
     }
   }
+
+  public static async updateChatPrivacy(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await SettingsService.updateChatPrivacy(req.user!.id, req.body.chat_privacy);
+      res.status(200).json({ success: true, message: 'Privacidad de chats actualizada.', data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 

@@ -70,6 +70,8 @@ export const ProfileInfo: React.FC<Props> = ({ user: rawUser, isOwnProfile = fal
             isLoadingBlock={actions.isLoadingBlock}
             followsYou={actions.followsYou}
             isRemovingFollower={actions.isRemovingFollower}
+            canMessage={actions.canMessage}
+            chatPrivacyReason={actions.chatPrivacyReason}
             onEditClick={onEditClick}
             onReportClick={() => actions.setIsReportOpen(true)}
             onBlockToggle={actions.handleBlockToggle}

@@ -27,3 +27,11 @@ export interface ClientSyncPayload {
   missed_messages: Record<string, ChatMessage[]>;
   rejoined_chats: string[];
 }
+
+export interface ChatNudgeEventPayload {
+  chatId: string;
+  senderId: string;
+  senderUsername: string;
+  senderName: string;
+  createdAt: string;
+}

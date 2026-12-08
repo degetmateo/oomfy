@@ -22,6 +22,7 @@ router.post('/start', msgLimiter, ValidateRequest.body(CreateChatSchema), ChatCo
 router.post('/share-publication', msgLimiter, ValidateRequest.body(SharePublicationMessageSchema), ChatController.sharePublication);
 router.post('/messages', msgLimiter, upload.array('images', 4), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(SendMessageSchema, SendMessageAdminSchema), ChatController.sendMessage);
 router.post('/:id/read', ValidateRequest.params(EntityIdParamSchema), ChatController.markAsRead);
+router.post('/:id/nudge', msgLimiter, ValidateRequest.params(EntityIdParamSchema), ChatController.sendNudge);
 router.delete('/messages/:id', ValidateRequest.params(EntityIdParamSchema), ChatController.deleteMessage);
 
 export default router;
