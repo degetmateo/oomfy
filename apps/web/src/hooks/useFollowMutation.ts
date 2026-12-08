@@ -8,6 +8,7 @@ import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { useUserModel } from './useUserModel.js';
 import { useStableNavigate } from './useStableNavigate.js';
 import { ProfileController } from '../controllers/ProfileController.js';
+import { usePresenceStore } from '../stores/presenceStore.js';
 
 export function useFollowMutation(user: PublicUser) {
   const navigate = useStableNavigate();
@@ -48,6 +49,8 @@ export function useFollowMutation(user: PublicUser) {
     syncQueryLists(!prev, delta);
     try {
       await ProfileController.toggleFollow(user, prev);
+      if (prev) usePresenceStore.getState().markUserOffline(user.id);
+      queryClient.invalidateQueries({ queryKey: ['online-following'] });
     } catch (err: any) {
       syncQueryLists(prev, -delta);
       dialog.alert(err.message || 'Error al actualizar seguimiento', 'Error');

@@ -6,6 +6,7 @@ import { useRealtimeSync } from './useRealtimeSync.js';
 import { SocketClient } from '../services/socket.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { DEFAULT_SOUND_PREFERENCES, useSoundStore } from '../stores/soundStore.js';
+import { usePresenceStore } from '../stores/presenceStore.js';
 import { useToastStore } from '../stores/toastStore.js';
 import { SoundEngine } from '../utils/soundEngine.js';
 import * as nudgeEffect from '../utils/nudgeEffect.js';
@@ -23,6 +24,7 @@ describe('useRealtimeSync sound alerts & MSN nudges', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     chatIdentityMap.clear();
+    usePresenceStore.getState().clear();
     useToastStore.getState().dismissToast();
     useSoundStore.setState({ ...DEFAULT_SOUND_PREFERENCES, initialized: true });
     useAuthStore.setState({
@@ -53,6 +55,7 @@ describe('useRealtimeSync sound alerts & MSN nudges', () => {
   }
 
   it('does NOT play incoming message sound when sounds are disabled', () => {
+    useSoundStore.setState({ ...DEFAULT_SOUND_PREFERENCES, enabled: false, initialized: true });
     const playSpy = vi.spyOn(SoundEngine, 'playChatMessage').mockReturnValue(true);
     mountHook();
 
@@ -111,6 +114,7 @@ describe('useRealtimeSync sound alerts & MSN nudges', () => {
     };
 
     // Disabled -> totally suppressed
+    useSoundStore.setState({ ...DEFAULT_SOUND_PREFERENCES, enabled: false, initialized: true });
     handlers['chat:nudge'](nudgePayload);
     expect(playNudgeSpy).not.toHaveBeenCalled();
     expect(shakeSpy).not.toHaveBeenCalled();
@@ -123,5 +127,31 @@ describe('useRealtimeSync sound alerts & MSN nudges', () => {
     expect(shakeSpy).toHaveBeenCalledTimes(1);
     expect(useToastStore.getState().toast?.message).toContain('@bob te envió un zumbido');
     expect(useToastStore.getState().toast?.actionHref).toBe('/chats?id=chat-b');
+  });
+
+  it('plays online chime, updates presenceStore, and queues connection toast on presence:user-online when enabled', () => {
+    const onlineSoundSpy = vi.spyOn(SoundEngine, 'playUserOnline').mockReturnValue(true);
+    mountHook();
+
+    handlers['presence:user-online']({
+      user: { id: 'u-bob', username: 'bob', name: 'Bob', icon_url: null, connected_at: new Date().toISOString() },
+      reason: 'connect',
+      timestamp: new Date().toISOString(),
+    });
+
+    expect(onlineSoundSpy).toHaveBeenCalledTimes(1);
+    expect(usePresenceStore.getState().onlineFollowing).toHaveLength(1);
+    expect(usePresenceStore.getState().connectionToasts).toHaveLength(1);
+
+    // When onlineAlertSound is disabled, toast still appears but chime does not play
+    onlineSoundSpy.mockClear();
+    useSoundStore.getState().setOnlineAlertSound(false);
+    handlers['presence:user-online']({
+      user: { id: 'u-carol', username: 'carol', name: 'Carol', icon_url: null, connected_at: new Date().toISOString() },
+      reason: 'return',
+      timestamp: new Date().toISOString(),
+    });
+    expect(onlineSoundSpy).not.toHaveBeenCalled();
+    expect(usePresenceStore.getState().connectionToasts).toHaveLength(2);
   });
 });

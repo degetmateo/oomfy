@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChatNudgeEventPayload, ClientSyncPayload } from '@oomfy/shared';
+import { ChatNudgeEventPayload, ClientSyncPayload, FollowingOnlineUpdatePayload, UserConnectedAlertPayload } from '@oomfy/shared';
 import { SocketClient } from '../services/socket.js';
 import { ApiClient } from '../services/api.js';
 import { getAccessToken } from '../services/sessionTokenMemory.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
+import { usePresenceStore } from '../stores/presenceStore.js';
 import { useSoundStore } from '../stores/soundStore.js';
 import { useToastStore } from '../stores/toastStore.js';
 import { SoundEngine } from '../utils/soundEngine.js';
@@ -36,6 +37,7 @@ export function useRealtimeSync(): void {
       wasAwayRef.current = false;
       leftAtRef.current = 0;
       useEntityRegistryStore.getState().clearRegistry();
+      usePresenceStore.getState().clear();
       notificationIdentityMap.clear();
       chatIdentityMap.clear();
       if (wasAuthRef.current) queryClient.clear();
@@ -160,6 +162,26 @@ export function useRealtimeSync(): void {
         isViewingThisChat ? undefined : { actionHref: `/chats?id=${payload.chatId}`, actionLabel: 'Ver chat' }
       );
     };
+    const onFollowingOnlineUpdate = (payload: FollowingOnlineUpdatePayload) => {
+      if (!payload?.userId || payload.userId === userId) return;
+      if (payload.type === 'online' && payload.user) {
+        usePresenceStore.getState().markUserOnline(payload.user);
+      } else if (payload.type === 'offline') {
+        usePresenceStore.getState().markUserOffline(payload.userId);
+      }
+    };
+    const onUserConnectedAlert = (payload: UserConnectedAlertPayload) => {
+      if (!payload?.user?.id || payload.user.id === userId) return;
+      usePresenceStore.getState().markUserOnline(payload.user);
+      const hasOpenDialog = typeof document !== 'undefined' && Boolean(document.querySelector('dialog[open]'));
+      if (!hasOpenDialog) {
+        usePresenceStore.getState().pushConnectionToast(payload.user);
+      }
+      const sound = useSoundStore.getState();
+      if (sound.enabled && sound.onlineAlertSound) {
+        SoundEngine.playUserOnline(sound.volume);
+      }
+    };
     const onUserTyping = (d: { chatId?: string; userId?: string; username?: string }) => {
       if (d?.chatId && d.username && d.userId !== userId) {
         chatIdentityMap.setTyping(d.chatId, d.username);
@@ -212,6 +234,8 @@ export function useRealtimeSync(): void {
     socket.on('new_chat_message', onChatMessage);
     socket.on('new-message', onChatMessage);
     socket.on('chat:nudge', onChatNudge);
+    socket.on('presence:following-update', onFollowingOnlineUpdate);
+    socket.on('presence:user-online', onUserConnectedAlert);
     socket.on('user-typing', onUserTyping);
     socket.on('user-stop-typing', onUserStopTyping);
     socket.on('delete-message', onDeleteMessage);
@@ -229,6 +253,8 @@ export function useRealtimeSync(): void {
       socket.off('new_chat_message', onChatMessage);
       socket.off('new-message', onChatMessage);
       socket.off('chat:nudge', onChatNudge);
+      socket.off('presence:following-update', onFollowingOnlineUpdate);
+      socket.off('presence:user-online', onUserConnectedAlert);
       socket.off('user-typing', onUserTyping);
       socket.off('user-stop-typing', onUserStopTyping);
       socket.off('delete-message', onDeleteMessage);

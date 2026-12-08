@@ -5,6 +5,7 @@ import { MessageService } from '../services/chat/MessageService.js';
 import { SocketGateway } from './SocketGateway.js';
 import { registerInteractionSocketHandlers } from './SocketInteractionHandlers.js';
 import { registerSocketLifecycleHandlers } from './SocketLifecycleHandlers.js';
+import { PresenceService } from '../services/presence/PresenceService.js';
 
 export async function hasChatAccess(socket: Socket, chatId: string, userId: string): Promise<boolean> {
   if (typeof chatId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(chatId)) return false;
@@ -25,6 +26,7 @@ export function registerSocketHandlers(socket: Socket): void {
   if (!user) return;
   socket.join(`user:${user.id}`);
   if (user.sessionId) socket.join(`session:${user.sessionId}`);
+  void PresenceService.handleSocketConnected(socket.id, user).catch(() => {});
 
   socket.on('join-chat', async (chatId: string) => {
     if (isWithinSocketQuota(socket) && await hasChatAccess(socket, chatId, user.id)) socket.join(`chat:${chatId}`);
@@ -59,6 +61,7 @@ export function registerSocketHandlers(socket: Socket): void {
   registerSocketLifecycleHandlers(socket, user, isWithinSocketQuota, hasChatAccess);
   socket.on('disconnect', () => {
     SocketGateway.clearSocketPresence(socket.id);
+    PresenceService.handleSocketDisconnected(socket.id, user.id);
   });
 }
 

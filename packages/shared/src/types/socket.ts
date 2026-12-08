@@ -1,5 +1,6 @@
 import { ChatMessage } from './chat.js';
 import { Notification } from './notification.js';
+import { OnlineFollowedUser } from './user.js';
 
 export interface ClientLeavePayload {
   activeChatId?: string | null;
@@ -34,4 +35,16 @@ export interface ChatNudgeEventPayload {
   senderUsername: string;
   senderName: string;
   createdAt: string;
+}
+
+export interface UserConnectedAlertPayload {
+  user: OnlineFollowedUser;
+  reason: 'connect' | 'return';
+  timestamp: string;
+}
+
+export interface FollowingOnlineUpdatePayload {
+  type: 'online' | 'offline';
+  userId: string;
+  user?: OnlineFollowedUser;
 }

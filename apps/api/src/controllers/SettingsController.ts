@@ -51,5 +51,14 @@ export class SettingsController {
       next(err);
     }
   }
+
+  public static async updatePresenceSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await SettingsService.updatePresenceSettings(req.user!.id, req.body.notify_followers_on_connect);
+      res.status(200).json({ success: true, message: 'Preferencia de conexión actualizada.', data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 

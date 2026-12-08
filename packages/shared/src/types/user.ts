@@ -41,6 +41,15 @@ export interface User {
   badges?: GrantableBadgeId[];
   invited_by_username?: string | null;
   chat_privacy?: ChatPrivacy;
+  notify_followers_on_connect?: boolean;
+}
+
+export interface OnlineFollowedUser {
+  id: string;
+  username: string;
+  name: string;
+  icon_url: string | null;
+  connected_at: string;
 }
 
 export interface PublicUser {
@@ -73,4 +82,5 @@ export interface PublicUser {
   chat_privacy?: ChatPrivacy;
   can_message?: boolean;
   chat_privacy_reason?: ChatPrivacyDenyReason | null;
+  notify_followers_on_connect?: boolean;
 }

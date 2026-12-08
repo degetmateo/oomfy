@@ -12,30 +12,40 @@ describe('SoundsSettingsTab', () => {
     useSoundStore.setState({ ...DEFAULT_SOUND_PREFERENCES, initialized: true });
   });
 
-  it('starts disabled with sub-controls disabled until master switch is enabled', () => {
+  it('starts enabled by default, lets user toggle each sound individually, and disables all when master is off', () => {
     render(<SoundsSettingsTab />);
 
-    expect(screen.getByText('BETA')).toBeInTheDocument();
-    const master = screen.getByLabelText('Activar sonidos en oomfy') as HTMLInputElement;
-    expect(master.checked).toBe(false);
+    const master = screen.getByLabelText('Activar todos los sonidos') as HTMLInputElement;
+    expect(master.checked).toBe(true);
 
     const msgToggle = screen.getByLabelText('Sonido al recibir mensajes de chat') as HTMLInputElement;
-    const testMsgBtn = screen.getByRole('button', { name: /Probar mensaje/i });
-    const testNudgeBtn = screen.getByRole('button', { name: /Probar zumbido/i });
-    expect(msgToggle).toBeDisabled();
-    expect(testMsgBtn).toBeDisabled();
-    expect(testNudgeBtn).toBeDisabled();
+    const onlineToggle = screen.getByLabelText('Sonido de conexión de usuarios que sigues') as HTMLInputElement;
+    const selectToggle = screen.getByLabelText('Sonido al seleccionar opciones') as HTMLInputElement;
+    const hoverToggle = screen.getByLabelText('Sonido al pasar el mouse sobre opciones') as HTMLInputElement;
+    const typingToggle = screen.getByLabelText('Sonido al escribir con el teclado') as HTMLInputElement;
 
-    const playMsgSpy = vi.spyOn(SoundEngine, 'playChatMessage').mockReturnValue(true);
-    fireEvent.click(master);
+    expect(msgToggle.checked).toBe(true);
+    expect(onlineToggle.checked).toBe(true);
+    expect(selectToggle.checked).toBe(true);
+    expect(hoverToggle.checked).toBe(true);
+    expect(typingToggle.checked).toBe(true);
 
+    // Individual toggle
+    fireEvent.click(hoverToggle);
+    expect(useSoundStore.getState().uiHoverSound).toBe(false);
     expect(useSoundStore.getState().enabled).toBe(true);
-    expect(msgToggle).not.toBeDisabled();
-    expect(testMsgBtn).not.toBeDisabled();
-    expect(playMsgSpy).toHaveBeenCalledTimes(1);
 
-    const playNudgeSpy = vi.spyOn(SoundEngine, 'playNudge').mockReturnValue(true);
-    fireEvent.click(testNudgeBtn);
-    expect(playNudgeSpy).toHaveBeenCalledTimes(1);
+    // Preview buttons work when enabled
+    const playOnlineSpy = vi.spyOn(SoundEngine, 'playUserOnline').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: /Probar conexión/i }));
+    expect(playOnlineSpy).toHaveBeenCalledTimes(1);
+
+    // Master switch disables sub-controls and previews
+    fireEvent.click(master);
+    expect(useSoundStore.getState().enabled).toBe(false);
+    expect(msgToggle).toBeDisabled();
+    expect(onlineToggle).toBeDisabled();
+    expect(typingToggle).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Probar mensaje/i })).toBeDisabled();
   });
 });

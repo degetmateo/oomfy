@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { FollowService } from '../services/follows/FollowService.js';
+import { PresenceService } from '../services/presence/PresenceService.js';
 
 export class FollowController {
   public static async follow(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -55,6 +56,17 @@ export class FollowController {
       const currentUserId = req.user?.id;
       const followed = await FollowService.getFollowed(username, limit, offset, olderId, currentUserId);
       res.status(200).json({ success: true, data: followed });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async getOnlineFollowing(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : undefined;
+      const limit = rawLimit !== undefined && Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), 500) : undefined;
+      const users = await PresenceService.getOnlineFollowedUsers(req.user!.id, limit);
+      res.status(200).json({ success: true, data: users });
     } catch (err) {
       next(err);
     }

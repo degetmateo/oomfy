@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { safeLocalGet, safeLocalSet } from '../utils/safeStorage.js';
 import { SoundEngine } from '../utils/soundEngine.js';
+import { attachUiSoundFeedback } from '../utils/uiSoundFeedback.js';
 
 export const SOUND_STORAGE_KEY = 'oomfy_sounds_v1';
 
@@ -9,14 +10,22 @@ export interface SoundPreferences {
   chatMessageSound: boolean;
   nudgeSound: boolean;
   nudgeShake: boolean;
+  onlineAlertSound: boolean;
+  uiSelectSound: boolean;
+  uiHoverSound: boolean;
+  typingSound: boolean;
   volume: number;
 }
 
 export const DEFAULT_SOUND_PREFERENCES: SoundPreferences = {
-  enabled: false,
+  enabled: true,
   chatMessageSound: true,
   nudgeSound: true,
   nudgeShake: true,
+  onlineAlertSound: true,
+  uiSelectSound: true,
+  uiHoverSound: true,
+  typingSound: true,
   volume: 0.7,
 };
 
@@ -27,6 +36,10 @@ interface SoundState extends SoundPreferences {
   setChatMessageSound: (enabled: boolean) => void;
   setNudgeSound: (enabled: boolean) => void;
   setNudgeShake: (enabled: boolean) => void;
+  setOnlineAlertSound: (enabled: boolean) => void;
+  setUiSelectSound: (enabled: boolean) => void;
+  setUiHoverSound: (enabled: boolean) => void;
+  setTypingSound: (enabled: boolean) => void;
   setVolume: (volume: number) => void;
   syncFromStorage: () => void;
 }
@@ -43,10 +56,14 @@ function loadPreferences(): SoundPreferences {
   try {
     const parsed = JSON.parse(raw) as Partial<SoundPreferences>;
     return {
-      enabled: parsed.enabled === true,
+      enabled: parsed.enabled !== false,
       chatMessageSound: parsed.chatMessageSound !== false,
       nudgeSound: parsed.nudgeSound !== false,
       nudgeShake: parsed.nudgeShake !== false,
+      onlineAlertSound: parsed.onlineAlertSound !== false,
+      uiSelectSound: parsed.uiSelectSound !== false,
+      uiHoverSound: parsed.uiHoverSound !== false,
+      typingSound: parsed.typingSound !== false,
       volume: clampVolume(parsed.volume),
     };
   } catch {
@@ -54,72 +71,65 @@ function loadPreferences(): SoundPreferences {
   }
 }
 
+function extractPrefs(state: SoundPreferences): SoundPreferences {
+  return {
+    enabled: state.enabled,
+    chatMessageSound: state.chatMessageSound,
+    nudgeSound: state.nudgeSound,
+    nudgeShake: state.nudgeShake,
+    onlineAlertSound: state.onlineAlertSound,
+    uiSelectSound: state.uiSelectSound,
+    uiHoverSound: state.uiHoverSound,
+    typingSound: state.typingSound,
+    volume: state.volume,
+  };
+}
+
 function persistPreferences(state: SoundPreferences): void {
-  safeLocalSet(
-    SOUND_STORAGE_KEY,
-    JSON.stringify({
-      enabled: state.enabled,
-      chatMessageSound: state.chatMessageSound,
-      nudgeSound: state.nudgeSound,
-      nudgeShake: state.nudgeShake,
-      volume: state.volume,
-    })
-  );
+  safeLocalSet(SOUND_STORAGE_KEY, JSON.stringify(extractPrefs(state)));
 }
 
 let storageListenerAttached = false;
 
-export const useSoundStore = create<SoundState>((set, get) => ({
-  ...DEFAULT_SOUND_PREFERENCES,
-  initialized: false,
-
-  initSounds: () => {
-    const prefs = loadPreferences();
-    set({ ...prefs, initialized: true });
-    SoundEngine.attachGestureUnlock();
-
-    if (typeof window !== 'undefined' && !storageListenerAttached) {
-      storageListenerAttached = true;
-      window.addEventListener('storage', (event: StorageEvent) => {
-        if (event.key === SOUND_STORAGE_KEY || event.key === null) {
-          get().syncFromStorage();
-        }
-      });
-    }
-  },
-
-  setEnabled: (enabled) => {
-    const next = { ...get(), enabled: Boolean(enabled) };
+export const useSoundStore = create<SoundState>((set, get) => {
+  const updateFlag = <K extends keyof SoundPreferences>(key: K, value: SoundPreferences[K]) => {
+    const next = { ...extractPrefs(get()), [key]: value };
     persistPreferences(next);
-    set({ enabled: next.enabled });
-  },
+    set({ [key]: value } as Pick<SoundState, K>);
+  };
 
-  setChatMessageSound: (chatMessageSound) => {
-    const next = { ...get(), chatMessageSound: Boolean(chatMessageSound) };
-    persistPreferences(next);
-    set({ chatMessageSound: next.chatMessageSound });
-  },
+  return {
+    ...DEFAULT_SOUND_PREFERENCES,
+    initialized: false,
 
-  setNudgeSound: (nudgeSound) => {
-    const next = { ...get(), nudgeSound: Boolean(nudgeSound) };
-    persistPreferences(next);
-    set({ nudgeSound: next.nudgeSound });
-  },
+    initSounds: () => {
+      const prefs = loadPreferences();
+      set({ ...prefs, initialized: true });
+      SoundEngine.attachGestureUnlock();
+      attachUiSoundFeedback();
 
-  setNudgeShake: (nudgeShake) => {
-    const next = { ...get(), nudgeShake: Boolean(nudgeShake) };
-    persistPreferences(next);
-    set({ nudgeShake: next.nudgeShake });
-  },
+      if (typeof window !== 'undefined' && !storageListenerAttached) {
+        storageListenerAttached = true;
+        window.addEventListener('storage', (event: StorageEvent) => {
+          if (event.key === SOUND_STORAGE_KEY || event.key === null) {
+            get().syncFromStorage();
+          }
+        });
+      }
+    },
 
-  setVolume: (volume) => {
-    const clamped = clampVolume(volume);
-    const next = { ...get(), volume: clamped };
-    persistPreferences(next);
-    set({ volume: clamped });
-  },
+    setEnabled: (enabled) => updateFlag('enabled', Boolean(enabled)),
+    setChatMessageSound: (enabled) => updateFlag('chatMessageSound', Boolean(enabled)),
+    setNudgeSound: (enabled) => updateFlag('nudgeSound', Boolean(enabled)),
+    setNudgeShake: (enabled) => updateFlag('nudgeShake', Boolean(enabled)),
+    setOnlineAlertSound: (enabled) => updateFlag('onlineAlertSound', Boolean(enabled)),
+    setUiSelectSound: (enabled) => updateFlag('uiSelectSound', Boolean(enabled)),
+    setUiHoverSound: (enabled) => updateFlag('uiHoverSound', Boolean(enabled)),
+    setTypingSound: (enabled) => updateFlag('typingSound', Boolean(enabled)),
+    setVolume: (volume) => updateFlag('volume', clampVolume(volume)),
 
-  syncFromStorage: () => {
-    set({ ...loadPreferences(), initialized: true });
-  },
-}));
+    syncFromStorage: () => {
+      set({ ...loadPreferences(), initialized: true });
+    },
+  };
+});

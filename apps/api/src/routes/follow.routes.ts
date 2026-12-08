@@ -9,6 +9,7 @@ import { createRateLimiter } from '../middlewares/RateLimiter.js';
 const router = Router();
 const followWriteLimiter = createRateLimiter({ windowMs: 60_000, max: 40, prefix: 'follows-write' });
 
+router.get('/online', AuthGuard.requireAuth, FollowController.getOnlineFollowing);
 router.post('/:username/block', AuthGuard.requireAuth, followWriteLimiter, ValidateRequest.params(UsernameParamSchema), BlockController.block);
 router.delete('/:username/block', AuthGuard.requireAuth, followWriteLimiter, ValidateRequest.params(UsernameParamSchema), BlockController.unblock);
 router.delete('/followers/:username', AuthGuard.requireAuth, followWriteLimiter, ValidateRequest.params(UsernameParamSchema), FollowController.removeFollower);

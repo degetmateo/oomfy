@@ -40,6 +40,15 @@ describe('Chat Privacy UI', () => {
       expect(putSpy).toHaveBeenCalledWith('/settings/chat-privacy', { chat_privacy: 'following' });
     });
     expect(useAuthStore.getState().user?.chat_privacy).toBe('following');
+
+    putSpy.mockResolvedValueOnce({ success: true, data: { notify_followers_on_connect: false } });
+    const presenceSwitch = screen.getByLabelText('Notificar a mis seguidores al conectarme') as HTMLInputElement;
+    expect(presenceSwitch.checked).toBe(true);
+    fireEvent.click(presenceSwitch);
+    await waitFor(() => {
+      expect(putSpy).toHaveBeenCalledWith('/settings/presence', { notify_followers_on_connect: false });
+    });
+    expect(useAuthStore.getState().user?.notify_followers_on_connect).toBe(false);
   });
 
   it('disables message button on ProfileHeaderActions when canMessage is false', () => {

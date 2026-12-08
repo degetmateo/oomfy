@@ -6,6 +6,7 @@ import { AuthSessionValidator } from '../auth/AuthSessionValidator.js';
 import { SocketGateway } from '../../socket/SocketGateway.js';
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
+import { PresenceService } from '../presence/PresenceService.js';
 import { PasswordHasher } from '../../infrastructure/adapters/PasswordHasher.js';
 import { BadRequestError, NotFoundError, UnauthorizedError, ForbiddenError } from '../../errors/AppError.js';
 import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHelper.js';
@@ -91,5 +92,19 @@ export class SettingsService {
     if (!member) throw new NotFoundError('Usuario no encontrado.');
     await MongoMemberRepository.setChatPrivacy(userId, chatPrivacy);
     return { chat_privacy: chatPrivacy };
+  }
+
+  public static async updatePresenceSettings(
+    userId: string,
+    notifyFollowersOnConnect: boolean
+  ): Promise<{ notify_followers_on_connect: boolean }> {
+    const member = await MongoMemberRepository.findById(userId);
+    if (!member) throw new NotFoundError('Usuario no encontrado.');
+    await MongoMemberRepository.setNotifyFollowersOnConnect(userId, notifyFollowersOnConnect);
+    await PresenceService.updateVisibilityPreference(
+      { id: userId, username: member.username, name: member.name },
+      notifyFollowersOnConnect
+    );
+    return { notify_followers_on_connect: notifyFollowersOnConnect };
   }
 }

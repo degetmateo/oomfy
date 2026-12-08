@@ -6,6 +6,7 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { useToastStore } from '../../stores/toastStore.js';
 import { useQueryClient } from '@tanstack/react-query';
+import { PresenceSettingsSection } from './PresenceSettingsSection.js';
 
 const CHAT_PRIVACY_OPTIONS: {
   value: ChatPrivacy;
@@ -124,6 +125,8 @@ export const ChatsPrivacySettingsTab: React.FC = () => {
           );
         })}
       </fieldset>
+
+      <PresenceSettingsSection />
     </div>
   );
 };

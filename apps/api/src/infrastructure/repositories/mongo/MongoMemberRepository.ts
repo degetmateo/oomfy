@@ -41,6 +41,10 @@ export class MongoMemberRepository {
     await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { chat_privacy: chatPrivacy } });
   }
 
+  public static async setNotifyFollowersOnConnect(userId: string, enabled: boolean): Promise<void> {
+    await this.getCollection().updateOne(MongoIdHelper.idFilter(userId), { $set: { notify_followers_on_connect: enabled } });
+  }
+
   public static async getRawInviteMeta(userId: string): Promise<{ invite_cooldown_reset_at?: string | null } | null> {
     return this.getCollection().findOne(MongoIdHelper.idFilter(userId), { projection: { invite_cooldown_reset_at: 1 } });
   }

@@ -37,14 +37,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   {
     id: 'chats',
     label: 'Chats y privacidad',
-    description: 'Quién puede abrirte un chat privado y enviarte mensajes',
+    description: 'Privacidad de mensajes privados y avisos de conexión a seguidores',
     icon: MessageSquare,
     render: () => <ChatsPrivacySettingsTab />,
   },
   {
     id: 'sounds',
     label: 'Sonidos',
-    description: 'Alertas sonoras opcionales y zumbidos',
+    description: 'Sonidos de chats, zumbidos, conexiones e interacción',
     icon: Volume2,
     badge: 'BETA',
     render: () => <SoundsSettingsTab />,

@@ -87,9 +87,14 @@ export const UpdateChatPrivacySchema = z.object({
   chat_privacy: ChatPrivacySchema,
 });
 
+export const UpdatePresenceSettingsSchema = z.object({
+  notify_followers_on_connect: z.boolean({ error: 'Valor inválido para notificación de conexión.' }),
+});
+
 export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
 export type UpdateUsernameInput = z.infer<typeof UpdateUsernameSchema>;
 export type UpdatePasswordInput = z.infer<typeof UpdatePasswordSchema>;
 export type RequestEmailChangeInput = z.infer<typeof RequestEmailChangeSchema>;
 export type ConfirmEmailChangeInput = z.infer<typeof ConfirmEmailChangeSchema>;
 export type UpdateChatPrivacyInput = z.infer<typeof UpdateChatPrivacySchema>;
+export type UpdatePresenceSettingsInput = z.infer<typeof UpdatePresenceSettingsSchema>;

@@ -7,6 +7,7 @@ import { ApiClient } from '../../services/api.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { userIdentityMap } from '../../models/UserIdentityMap.js';
 import { AsideUsersCard } from './AsideUsersCard.js';
+import { OnlineFollowingBanner } from './OnlineFollowingBanner.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
@@ -50,6 +51,8 @@ const AsideBase: React.FC = () => {
           />
         </form>
       )}
+
+      {isAuthenticated && <OnlineFollowingBanner />}
 
       <AsideUsersCard
         suggestedMembers={suggestedMembers}

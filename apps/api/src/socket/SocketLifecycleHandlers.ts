@@ -4,6 +4,7 @@ import { CassandraChatRepository } from '../infrastructure/repositories/cassandr
 import { MongoNotificationRepository } from '../infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { CassandraMessageRepository } from '../infrastructure/repositories/cassandra/CassandraMessageRepository.js';
 import { NotificationService } from '../services/notifications/NotificationService.js';
+import { PresenceService } from '../services/presence/PresenceService.js';
 import { SocketGateway } from './SocketGateway.js';
 
 const MAX_LOOKBACK_MS = 24 * 60 * 60 * 1000;
@@ -90,6 +91,10 @@ export function registerSocketLifecycleHandlers(
       ? payload.since
       : null;
     const rawSince = serverAway ?? clientSince ?? (now - 60_000);
+    const awayDurationMs = serverAway ? now - serverAway : (clientSince ? now - clientSince : 0);
+    if (awayDurationMs >= PresenceService.AWAY_NOTIFY_THRESHOLD_MS) {
+      void PresenceService.handleUserReturnAfterAway(user, awayDurationMs).catch(() => {});
+    }
     const clampedSince = Math.max(now - MAX_LOOKBACK_MS, Math.min(rawSince, now) - CLOCK_CUSHION_MS);
     const sinceDate = new Date(clampedSince);
 

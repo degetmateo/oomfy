@@ -10,6 +10,7 @@ import { PersistentViewHost } from './PersistentViewHost.js';
 import { CreatePostModal } from '../publication/CreatePostModal.js';
 import { PixelDialogModal } from '../common/PixelDialogModal.js';
 import { PublicationToastBanner } from '../common/PublicationToastBanner.js';
+import { PresenceToastStack } from '../common/PresenceToastStack.js';
 import { TermsAcceptanceModal } from '../legal/TermsAcceptanceModal.js';
 import { PushReconnectBanner } from '../notifications/PushReconnectBanner.js';
 import { useUIStore } from '../../stores/uiStore.js';
@@ -54,6 +55,7 @@ export const AppLayout: React.FC = () => {
       <TermsAcceptanceModal />
       <PixelDialogModal />
       <PublicationToastBanner />
+      {isAuthenticated && <PresenceToastStack />}
     </div>
   );
 };
