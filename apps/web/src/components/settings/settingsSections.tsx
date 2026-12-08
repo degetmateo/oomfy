@@ -44,7 +44,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   {
     id: 'sounds',
     label: 'Sonidos',
-    description: 'Alertas sonoras opcionales y zumbidos estilo Messenger',
+    description: 'Alertas sonoras opcionales y zumbidos',
     icon: Volume2,
     badge: 'BETA',
     render: () => <SoundsSettingsTab />,

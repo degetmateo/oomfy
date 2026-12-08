@@ -108,7 +108,7 @@ const ChatThreadPaneBase: React.FC<Props> = ({
                 ? 'No puedes enviar zumbidos en este chat'
                 : nudgeCooldown > 0
                   ? `Espera ${nudgeCooldown}s para enviar otro zumbido`
-                  : 'Enviar zumbido estilo Messenger'
+                  : 'Enviar zumbido'
             }
             aria-label={nudgeCooldown > 0 ? `Zumbido disponible en ${nudgeCooldown} segundos` : 'Enviar zumbido'}
             className="px-2.5 py-1.5 border border-dark-border bg-dark-card hover:border-brand-500 hover:text-brand-400 disabled:opacity-50 text-xs font-bold text-dark-text pixel-button flex items-center gap-1 transition-colors flex-shrink-0"
