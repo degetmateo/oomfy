@@ -76,7 +76,7 @@ export const SoundsSettingsTab: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-dark-muted font-sans leading-relaxed">
-            Función experimental y 100% opcional inspirada en los avisos y zumbidos del Messenger clásico. Se guarda solo en este dispositivo.
+            Función experimental. Se guarda solo en este dispositivo.
           </p>
         </div>
         {enabled ? (
@@ -89,7 +89,7 @@ export const SoundsSettingsTab: React.FC = () => {
       <div className="border border-dark-border bg-dark-card/50 p-4">
         <SoundSwitchRow
           label="Activar sonidos en oomfy"
-          description="Interruptor general. Si lo desactivas, no se reproducirá ningún sonido ni vibración de zumbidos."
+          description="Reproducir sonidos y zumbidos."
           checked={enabled}
           onChange={handleToggleMaster}
         />
@@ -98,21 +98,21 @@ export const SoundsSettingsTab: React.FC = () => {
       <div className="border border-dark-border bg-dark-card/40 p-4 divide-y divide-dark-border/70">
         <SoundSwitchRow
           label="Sonido al recibir mensajes de chat"
-          description="Suena solo cuando recibes un mensaje nuevo y no estás viendo esa bandeja de chat."
+          description="Suena cuando recibes un mensaje nuevo y no estás viendo ese chat."
           checked={chatMessageSound}
           disabled={!enabled}
           onChange={setChatMessageSound}
         />
         <SoundSwitchRow
           label="Sonido de zumbidos"
-          description="Reproduce el zumbido clásico cuando otro usuario te envía un zumbido desde el chat."
+          description="Reproduce el zumbido cuando otro usuario te envía un zumbido desde el chat."
           checked={nudgeSound}
           disabled={!enabled}
           onChange={setNudgeSound}
         />
         <SoundSwitchRow
           label="Vibración visual en zumbidos"
-          description="Sacude suavemente la vista al recibir un zumbido (respeta la preferencia de movimiento reducido del sistema)."
+          description="Sacude suavemente la vista al recibir un zumbido."
           checked={nudgeShake}
           disabled={!enabled}
           onChange={setNudgeShake}
