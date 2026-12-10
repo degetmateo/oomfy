@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { PixelNavIcon } from '../icons/PixelNavIcon.js';
@@ -7,6 +7,8 @@ import { useUIStore } from '../../stores/uiStore.js';
 import { buildMobileBottomNavItems } from '../../config/navigation.js';
 import { useNavBadges } from '../../hooks/useNavBadges.js';
 import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
+import { isEditableElement } from '../../hooks/virtualKeyboardHelpers.js';
+import { scheduleMobileBottomNavRecovery, snapMobileBottomNav } from '../../utils/mobileViewportReset.js';
 
 const MobileBottomNavBase: React.FC = () => {
   const user = useAuthStore((s) => s.user);
@@ -15,13 +17,37 @@ const MobileBottomNavBase: React.FC = () => {
   const location = useLocation();
   const queryClient = useQueryClient();
   const badges = useNavBadges();
+  const navRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isAuthenticated || !user || isMobileChatRoomOpen || typeof window === 'undefined') return;
+    snapMobileBottomNav(navRef.current, location.pathname.startsWith('/chats'));
+  }, [isAuthenticated, user, isMobileChatRoomOpen, location.pathname]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user || isMobileChatRoomOpen || typeof window === 'undefined') return;
+    const isChats = location.pathname.startsWith('/chats');
+    const cancelRecovery = scheduleMobileBottomNavRecovery({ navEl: navRef.current, resetScrollTop: isChats });
+    const vv = window.visualViewport;
+    const onResize = () => {
+      if (!vv) return;
+      if (vv.height >= window.innerHeight - 60 && !isEditableElement(document.activeElement)) {
+        snapMobileBottomNav(navRef.current, isChats);
+      }
+    };
+    vv?.addEventListener('resize', onResize);
+    return () => {
+      cancelRecovery();
+      vv?.removeEventListener('resize', onResize);
+    };
+  }, [isAuthenticated, user, isMobileChatRoomOpen, location.pathname, location.search]);
 
   if (!isAuthenticated || !user || isMobileChatRoomOpen) return null;
 
   const links = buildMobileBottomNavItems(badges);
 
   return (
-    <nav aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg border-t border-dark-border flex justify-around items-center gap-1 font-mono select-none touch-manipulation">
+    <nav ref={navRef} aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg border-t border-dark-border flex justify-around items-center gap-1 font-mono select-none touch-manipulation">
       {links.map(({ to, label, icon, badge, end }) => (
         <NavLink
           key={to}

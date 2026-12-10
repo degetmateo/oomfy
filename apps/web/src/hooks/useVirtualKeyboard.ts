@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { clearTimerList, isEditableElement, resetLockedChatScroll } from './virtualKeyboardHelpers.js';
+import { snapMobileBottomNav } from '../utils/mobileViewportReset.js';
 
 export function useVirtualKeyboard(): void {
   useEffect(() => {
@@ -17,7 +18,10 @@ export function useVirtualKeyboard(): void {
       document.documentElement.style.setProperty('--keyboard-inset-bottom', '0px');
       document.documentElement.style.setProperty('--keyboard-offset-top', '0px');
       document.body.classList.remove('keyboard-open');
-      if (forceScrollReset) resetLockedChatScroll();
+      if (forceScrollReset) {
+        resetLockedChatScroll();
+        snapMobileBottomNav(null, false);
+      }
     };
 
     const updateKeyboardInset = () => {

@@ -7,6 +7,7 @@ import { useCloseOnViewInactive, useViewActive } from '../contexts/ViewActivityC
 import { useViewSearchParams } from './useViewSearchParams.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
+import { blurActiveEditable, scheduleMobileBottomNavRecovery } from '../utils/mobileViewportReset.js';
 
 export function useChatsController({ isMobile }: { isMobile: boolean }) {
   const user = useAuthStore((s) => s.user);
@@ -19,8 +20,12 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
   useCloseOnViewInactive(isStartOpen, () => setIsStartOpen(false));
 
   const prevActiveRef = useRef(isViewActive);
+  const prevRoomOpenRef = useRef(false);
+  const prevRecoveryOpenRef = useRef(false);
+  const recoveryRef = useRef<(() => void) | null>(null);
   const lastAppliedUrlChatIdRef = useRef<string | null>(queryChatId);
   const expectedUrlChatIdRef = useRef<string | null | undefined>(undefined);
+  const isRoomOpen = Boolean(isMobile && isViewActive && selectedChatId);
 
   useEffect(() => {
     if (!isViewActive) return;
@@ -44,10 +49,30 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
   }, [isViewActive, navigationType, queryChatId, isMobile]);
 
   useLayoutEffect(() => {
-    useUIStore.getState().setMobileChatRoomOpen(Boolean(isMobile && isViewActive && selectedChatId));
-  }, [isMobile, isViewActive, selectedChatId]);
+    const wasRoomOpen = prevRoomOpenRef.current;
+    prevRoomOpenRef.current = isRoomOpen;
+    if (wasRoomOpen && !isRoomOpen) {
+      blurActiveEditable();
+    }
+    useUIStore.getState().setMobileChatRoomOpen(isRoomOpen);
+  }, [isRoomOpen]);
 
-  useEffect(() => () => { useUIStore.getState().setMobileChatRoomOpen(false); }, []);
+  useEffect(() => {
+    const wasOpen = prevRecoveryOpenRef.current;
+    prevRecoveryOpenRef.current = isRoomOpen;
+    if (wasOpen && !isRoomOpen) {
+      recoveryRef.current?.();
+      recoveryRef.current = scheduleMobileBottomNavRecovery({ resetScrollTop: isViewActive });
+    }
+  }, [isRoomOpen, isViewActive]);
+
+  useEffect(() => () => {
+    if (prevRoomOpenRef.current) {
+      blurActiveEditable();
+      scheduleMobileBottomNavRecovery({ resetScrollTop: false });
+    }
+    useUIStore.getState().setMobileChatRoomOpen(false);
+  }, []);
 
   const { chats, isLoading, markChatOpened, typingChats } = useChatsList(user?.id, selectedChatId, isViewActive);
 
@@ -63,6 +88,7 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
   }, [setSearchParams, markChatOpened]);
 
   const handleBackToInbox = useCallback(() => {
+    blurActiveEditable();
     expectedUrlChatIdRef.current = null;
     setSelectedChatId(null);
     setSearchParams({}, { replace: true });

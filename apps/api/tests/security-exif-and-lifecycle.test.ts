@@ -36,10 +36,22 @@ describe('Hito 49 Hardening: EXIF Strip, CORS, SSRF, Cookies, Verify & Account L
     expect(pngOut.includes(Buffer.from('IEND'))).toBe(true);
   });
 
-  it('allows only Oomfy domains in CORS and blocks CGNAT/IPv6-mapped SSRF ranges', () => {
+  it('allows only Oomfy domains in CORS (plus private LAN in dev only) and blocks CGNAT/IPv6-mapped SSRF ranges', () => {
     expect(isOriginAllowed('https://oomfy.online')).toBe(true);
     expect(isOriginAllowed('https://api.oomfy.online')).toBe(true);
     expect(isOriginAllowed('https://anything.onrender.com')).toBe(false);
+    expect(isOriginAllowed('http://192.168.1.50:5173')).toBe(true);
+    expect(isOriginAllowed('http://10.0.0.15:5173')).toBe(true);
+
+    const origEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(isOriginAllowed('http://192.168.1.50:5173')).toBe(false);
+      expect(isOriginAllowed('http://10.0.0.15:5173')).toBe(false);
+    } finally {
+      process.env.NODE_ENV = origEnv;
+    }
+
     expect(isPrivateOrReservedIp('100.64.0.1')).toBe(true);
     expect(isPrivateOrReservedIp('::ffff:127.0.0.1')).toBe(true);
     expect(isPrivateOrReservedIp('fd12:3456::1')).toBe(true);

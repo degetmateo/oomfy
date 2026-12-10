@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ChatsView } from '../src/views/ChatsView.js';
 import { MobileBottomNav } from '../src/components/layout/MobileBottomNav.js';
@@ -338,5 +338,101 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
 
     expect(screen.getByText('Solo seguidores pueden escribir.')).toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Escribe un mensaje...')).toBeNull();
+  });
+
+  it('blurs focused chat input and snaps MobileBottomNav cleanly on BOTH exiting to inbox and navigating directly to another route', () => {
+    mockMobileMedia(true);
+    window.innerHeight = 800;
+    let vvResize: (() => void) | null = null;
+    const mockVv: any = {
+      height: 460,
+      offsetTop: 20,
+      addEventListener: vi.fn((ev, cb) => { if (ev === 'resize') vvResize = cb; }),
+      removeEventListener: vi.fn(),
+    };
+    (window as any).visualViewport = mockVv;
+
+    let currentScrollY = 140;
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => currentScrollY);
+    vi.spyOn(window, 'scrollTo').mockImplementation((arg: any, yArg?: number) => {
+      currentScrollY = typeof arg === 'object' ? (arg.top ?? 0) : (yArg ?? 0);
+    });
+
+    chatIdentityMap.ingestChats([chatA], Date.now());
+    chatIdentityMap.ingestMessages('chat-a', [
+      { id: 'm-a1', chat_id: 'chat-a', sender_id: 'u-me', sender: me, content: 'Hola Ana', created_at: '2026-12-01T10:00:00Z' },
+    ], 'replace', Date.now(), true, false);
+    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [] } as any);
+    vi.spyOn(ApiClient, 'post').mockResolvedValue({ success: true } as any);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={['/chats?id=chat-a']}>
+            <Routes>
+              <Route path="/chats" element={<ChatsView />} />
+              <Route path="/:username" element={<div data-testid="profile-route">Perfil Ana</div>} />
+            </Routes>
+            <MobileBottomNav />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+
+      // (A) Focus textarea inside MobileChatRoom -> tap Back to inbox while still focused
+      const textareaA = screen.getByPlaceholderText('Escribe un mensaje...');
+      act(() => {
+        textareaA.focus();
+        textareaA.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      });
+      expect(document.activeElement).toBe(textareaA);
+
+      act(() => {
+        fireEvent.click(screen.getByRole('button', { name: 'Volver atrás' }));
+      });
+      act(() => {
+        mockVv.height = 800;
+        mockVv.offsetTop = 0;
+        vvResize?.();
+        vi.advanceTimersByTime(600);
+      });
+
+      const navAfterBack = screen.getByRole('navigation', { name: 'Navegación móvil' });
+      expect(navAfterBack.style.bottom).toBe('0px');
+      expect(document.body.classList.contains('mobile-chat-room-open')).toBe(false);
+      expect(useUIStore.getState().isMobileChatRoomOpen).toBe(false);
+      expect(currentScrollY).toBe(0);
+
+      // (B) Re-enter chat room, focus textarea, then navigate directly to /:username (avatar click)
+      fireEvent.click(container.querySelector('[data-chat-card-id="chat-a"]')!);
+      const textareaB = screen.getByPlaceholderText('Escribe un mensaje...');
+      act(() => {
+        mockVv.height = 460;
+        mockVv.offsetTop = 20;
+        textareaB.focus();
+        textareaB.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      });
+      expect(document.activeElement).toBe(textareaB);
+
+      act(() => {
+        fireEvent.click(screen.getByText('AN'));
+      });
+      act(() => {
+        mockVv.height = 800;
+        mockVv.offsetTop = 0;
+        vvResize?.();
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(screen.getByTestId('profile-route')).toBeInTheDocument();
+      const navAfterDirectNav = screen.getByRole('navigation', { name: 'Navegación móvil' });
+      expect(navAfterDirectNav.style.bottom).toBe('0px');
+      expect(document.body.classList.contains('mobile-chat-room-open')).toBe(false);
+      expect(document.documentElement.classList.contains('mobile-chat-room-open')).toBe(false);
+      expect(useUIStore.getState().isMobileChatRoomOpen).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

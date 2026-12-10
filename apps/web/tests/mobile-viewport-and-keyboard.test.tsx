@@ -11,6 +11,7 @@ import { MobileFloatingButton } from '../src/components/layout/MobileFloatingBut
 import { MobileBottomNav } from '../src/components/layout/MobileBottomNav.js';
 import { useAuthStore } from '../src/stores/authStore.js';
 import { useUIStore } from '../src/stores/uiStore.js';
+import { scheduleMobileBottomNavRecovery, snapMobileBottomNav } from '../src/utils/mobileViewportReset.js';
 
 describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
   beforeEach(() => {
@@ -215,10 +216,10 @@ describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
     expect(html).not.toContain('interactive-widget=overlays-content');
 
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf-8');
-    expect(css).toContain('.mobile-bottom-nav');
-    expect(css).toContain('top: auto;');
-    expect(css).toContain('max-height: calc(5.5rem + env(safe-area-inset-bottom, 0px));');
-    expect(css).toContain('transform: translate3d(0, 0, 0);');
+    const bottomNavBlock = css.match(/\.mobile-bottom-nav\s*\{[^}]*\}/)?.[0] || '';
+    expect(bottomNavBlock).toContain('top: auto;');
+    expect(bottomNavBlock).toContain('max-height: calc(5.5rem + env(safe-area-inset-bottom, 0px));');
+    expect(bottomNavBlock).not.toContain('transform: translate3d(0, 0, 0);');
 
     useAuthStore.setState({
       isAuthenticated: true,
@@ -248,6 +249,46 @@ describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
       useUIStore.getState().setMobileChatRoomOpen(false);
     });
     expect(screen.getByRole('navigation', { name: 'Navegación móvil' })).toBeInTheDocument();
+  });
+
+  it('snaps MobileBottomNav back to bottom: 0px and clears keyboard/room classes via mobileViewportReset', () => {
+    window.innerHeight = 800;
+    const mockVv: any = {
+      height: 800,
+      offsetTop: 24,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    (window as any).visualViewport = mockVv;
+
+    const nav = document.createElement('nav');
+    nav.className = 'mobile-bottom-nav';
+    nav.style.bottom = '320px';
+    document.body.appendChild(nav);
+    document.body.classList.add('keyboard-open', 'mobile-chat-room-open');
+    document.documentElement.classList.add('mobile-chat-room-open');
+    document.documentElement.style.setProperty('--keyboard-inset-bottom', '320px');
+
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.useFakeTimers();
+
+    const cancel = scheduleMobileBottomNavRecovery({ navEl: nav, resetScrollTop: false });
+    vi.advanceTimersByTime(600);
+
+    expect(nav.style.bottom).toBe('0px');
+    expect(nav.style.transform).toBe('');
+    expect(document.body.classList.contains('keyboard-open')).toBe(false);
+    expect(document.body.classList.contains('mobile-chat-room-open')).toBe(false);
+    expect(document.documentElement.classList.contains('mobile-chat-room-open')).toBe(false);
+    expect(document.documentElement.style.getPropertyValue('--keyboard-inset-bottom')).toBe('0px');
+    expect(scrollToSpy).toHaveBeenCalled();
+
+    snapMobileBottomNav(nav, false);
+    expect(nav.style.bottom).toBe('0px');
+
+    cancel();
+    vi.useRealTimers();
+    nav.remove();
   });
 });
 

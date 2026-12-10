@@ -45,7 +45,10 @@ export const MobileChatRoom: React.FC<Props> = ({
   } = useChatMessages(chat.id, currentUserId, scrollToBottom);
   const { isKeyboardOpen, viewportStyle } = useMobileChatViewport({
     enabled: isViewActive,
-    onViewportChange: () => syncViewportResize(),
+    onViewportChange: ({ keyboardOpen }) => {
+      syncViewportResize();
+      if (keyboardOpen) scrollToBottom('instant', false);
+    },
   });
 
   const initialAnchoredRef = useRef(false);
