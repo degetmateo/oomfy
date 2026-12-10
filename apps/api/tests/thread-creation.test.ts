@@ -11,10 +11,10 @@ import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { AuthSessionValidator } from '../src/services/auth/AuthSessionValidator.js';
 import { MediaStorageService } from '../src/services/media/MediaStorageService.js';
 
-const FAKE_PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.from([0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01]),
-]);
+const FAKE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+  'base64'
+);
 
 describe('Thread Creation API (POST /publications/threads)', () => {
   const server = new Server(5029);

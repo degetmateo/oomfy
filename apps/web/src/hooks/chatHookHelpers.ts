@@ -1,5 +1,9 @@
+import React from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { PublicUser } from '@oomfy/shared';
+import { ApiClient } from '../services/api.js';
+import { SocketClient } from '../services/socket.js';
+import { useDialogStore } from '../stores/dialogStore.js';
 import { extractMessageSnippet } from '../models/chatModelHelpers.js';
 import { OutgoingChatPayload } from '../components/chat/ChatInputBar.js';
 
@@ -60,4 +64,43 @@ export function buildChatSendBody(chatId: string, payload: OutgoingChatPayload) 
   if (payload.gifUrl) fd.append('gif_url', payload.gifUrl);
   payload.files.forEach((f) => fd.append('images', f));
   return fd;
+}
+
+export function emitChatTypingActivity(
+  chatId: string,
+  lastTypingSentRef: React.MutableRefObject<number>,
+  typingTimerRef: React.MutableRefObject<any>
+): void {
+  const now = Date.now();
+  const socket = SocketClient.getSocket();
+  if (!lastTypingSentRef.current || now - lastTypingSentRef.current > 1800) {
+    lastTypingSentRef.current = now;
+    socket.emit('typing-start', { chatId });
+  }
+  if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+  typingTimerRef.current = setTimeout(() => {
+    lastTypingSentRef.current = 0;
+    socket.emit('typing-stop', { chatId });
+  }, 2500);
+}
+
+export async function confirmAndDeleteChatMessage(
+  msgId: string,
+  setMessages: (updater: any[] | ((prev: any[]) => any[])) => void,
+  queryClient: QueryClient
+): Promise<void> {
+  const confirmed = await useDialogStore.getState().confirm({
+    title: 'Eliminar mensaje',
+    message: '¿Estás seguro de que deseas eliminar este mensaje?',
+    isDanger: true,
+    confirmText: 'Eliminar',
+  });
+  if (!confirmed) return;
+  try {
+    await ApiClient.delete(`/chats/messages/${msgId}`);
+    setMessages((prev) => prev.filter((m) => m.id !== msgId));
+    queryClient.invalidateQueries({ queryKey: ['chats'] });
+  } catch (err: any) {
+    useDialogStore.getState().alert(err.message || 'Error al eliminar el mensaje', 'Error');
+  }
 }

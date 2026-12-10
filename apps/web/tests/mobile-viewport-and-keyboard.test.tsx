@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import React from 'react';
-import { render } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useVirtualKeyboard } from '../src/hooks/useVirtualKeyboard.js';
 import { MobileFloatingButton } from '../src/components/layout/MobileFloatingButton.js';
+import { MobileBottomNav } from '../src/components/layout/MobileBottomNav.js';
 import { useAuthStore } from '../src/stores/authStore.js';
+import { useUIStore } from '../src/stores/uiStore.js';
 
 describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
   beforeEach(() => {
@@ -202,6 +207,47 @@ describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
 
     unmount();
     textarea.remove();
+  });
+
+  it('uses interactive-widget=resizes-content in index.html and hardens MobileBottomNav against vertical stretch', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
+    expect(html).toContain('interactive-widget=resizes-content');
+    expect(html).not.toContain('interactive-widget=overlays-content');
+
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf-8');
+    expect(css).toContain('.mobile-bottom-nav');
+    expect(css).toContain('top: auto;');
+    expect(css).toContain('max-height: calc(5.5rem + env(safe-area-inset-bottom, 0px));');
+    expect(css).toContain('transform: translate3d(0, 0, 0);');
+
+    useAuthStore.setState({
+      isAuthenticated: true,
+      user: { id: 'u1', username: 'alice', role: 'member', name: 'Alice' } as any,
+    });
+    useUIStore.setState({ isMobileChatRoomOpen: false });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/chats']}>
+          <MobileBottomNav />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Navegación móvil' });
+    expect(nav.className).toContain('items-center');
+    expect(nav.className).not.toContain('items-stretch');
+
+    act(() => {
+      useUIStore.getState().setMobileChatRoomOpen(true);
+    });
+    expect(screen.queryByRole('navigation', { name: 'Navegación móvil' })).toBeNull();
+
+    act(() => {
+      useUIStore.getState().setMobileChatRoomOpen(false);
+    });
+    expect(screen.getByRole('navigation', { name: 'Navegación móvil' })).toBeInTheDocument();
   });
 });
 

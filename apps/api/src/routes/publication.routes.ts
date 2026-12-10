@@ -15,8 +15,8 @@ import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { imageFileFilter, validateUploadedImages } from '../middlewares/FileUploadGuard.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
 
-const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: imageFileFilter });
-const threadUpload = multer({ limits: { fileSize: 10 * 1024 * 1024, files: LIMITS.THREAD_MAX_TOTAL_IMAGES }, fileFilter: imageFileFilter });
+const upload = multer({ limits: { fileSize: LIMITS.MEDIA_GIF_MAX_BYTES }, fileFilter: imageFileFilter });
+const threadUpload = multer({ limits: { fileSize: LIMITS.MEDIA_GIF_MAX_BYTES, files: LIMITS.THREAD_MAX_TOTAL_IMAGES }, fileFilter: imageFileFilter });
 const threadFields = Array.from({ length: LIMITS.THREAD_POSTS_MAX }, (_, i) => ({ name: `images_${i}`, maxCount: LIMITS.POST_IMAGES_MAX }));
 const router = Router();
 const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 25, prefix: 'pub-write' });

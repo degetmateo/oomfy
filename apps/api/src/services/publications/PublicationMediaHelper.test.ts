@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import sharp from 'sharp';
 import { PublicationMediaHelper } from './PublicationMediaHelper.js';
 import { PublicationMapper } from '../../infrastructure/repositories/mongo/PublicationMapper.js';
 import { MediaStorageService } from '../media/MediaStorageService.js';
+import { CloudinaryStorageAdapter } from '../../infrastructure/adapters/CloudinaryStorageAdapter.js';
 
 describe('PublicationMediaHelper & PublicationMapper warnings', () => {
   beforeEach(() => {
@@ -19,6 +21,7 @@ describe('PublicationMediaHelper & PublicationMapper warnings', () => {
   });
 
   it('attaches warning and is_gif flags for uploaded files and Tenor/Klipy GIFs', async () => {
+    vi.spyOn(CloudinaryStorageAdapter, 'isConfigured').mockReturnValue(false);
     vi.spyOn(MediaStorageService, 'upload').mockResolvedValue({
       url: 'https://i.ibb.co/test/animated.gif',
       source: 'imgbb',
@@ -28,7 +31,9 @@ describe('PublicationMediaHelper & PublicationMapper warnings', () => {
       imgbb_id: 'img-1',
     });
 
-    const gifHeader = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'binary');
+    const gifHeader = await sharp({
+      create: { width: 4, height: 4, channels: 4, background: { r: 0, g: 220, b: 101, alpha: 1 } },
+    }).gif().toBuffer();
     const items = await PublicationMediaHelper.buildMediaItems(
       [{ buffer: gifHeader, mimetype: 'image/gif' } as Express.Multer.File],
       [{ src: 'https://media.klipy.com/sample.gif', index: 1, warning: 'sensitive' }],

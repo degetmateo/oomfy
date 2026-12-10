@@ -1,3 +1,4 @@
+import { StoredCloudinaryAssetRef } from '@oomfy/shared';
 import { CloudinaryStorageAdapter } from '../../infrastructure/adapters/CloudinaryStorageAdapter.js';
 import { ImgBBStorageAdapter } from '../../infrastructure/adapters/ImgBBStorageAdapter.js';
 import { MongoMediaMigrationRepository } from '../../infrastructure/repositories/mongo/MongoMediaMigrationRepository.js';
@@ -13,7 +14,9 @@ export interface StoredMediaResult {
 
 export interface MediaAssetReference {
   cloudinary_public_id?: string | null;
+  cloudinary_public_ids?: StoredCloudinaryAssetRef[] | null;
   delete_url?: string | null;
+  delete_urls?: string[] | null;
 }
 
 export class MediaStorageService {
@@ -50,17 +53,41 @@ export class MediaStorageService {
     };
   }
 
+  public static async uploadVideo(videoBuffer: Buffer, folder = 'oomfy'): Promise<StoredMediaResult> {
+    const res = await CloudinaryStorageAdapter.uploadVideo(videoBuffer, folder);
+    return {
+      url: res.url,
+      source: 'cloudinary',
+      bytes: res.bytes,
+      cloudinary_public_id: res.public_id,
+      delete_url: null,
+      imgbb_id: null,
+    };
+  }
+
   public static async delete(ref?: MediaAssetReference | null): Promise<void> {
     if (!ref) return;
+    const cloudAssets = new Map<string, 'image' | 'video'>();
+    if (ref.cloudinary_public_id) cloudAssets.set(ref.cloudinary_public_id, 'image');
+    for (const entry of ref.cloudinary_public_ids || []) {
+      if (entry?.public_id) cloudAssets.set(entry.public_id, entry.resource_type === 'video' ? 'video' : 'image');
+    }
+
+    const deleteUrls = new Set<string>();
+    if (ref.delete_url) deleteUrls.add(ref.delete_url);
+    for (const u of ref.delete_urls || []) {
+      if (u) deleteUrls.add(u);
+    }
+
     const tasks: Promise<unknown>[] = [];
-    if (ref.cloudinary_public_id) {
+    for (const [publicId, resourceType] of cloudAssets.entries()) {
       tasks.push(
-        MongoMediaMigrationRepository.cancelByPublicId(ref.cloudinary_public_id).catch(() => {}),
-        CloudinaryStorageAdapter.destroy(ref.cloudinary_public_id).catch(() => false)
+        MongoMediaMigrationRepository.cancelByPublicId(publicId).catch(() => {}),
+        CloudinaryStorageAdapter.destroy(publicId, 10_000, resourceType).catch(() => false)
       );
     }
-    if (ref.delete_url) {
-      tasks.push(ImgBBStorageAdapter.delete(ref.delete_url).catch(() => {}));
+    for (const deleteUrl of deleteUrls) {
+      tasks.push(ImgBBStorageAdapter.delete(deleteUrl).catch(() => {}));
     }
     await Promise.all(tasks);
   }

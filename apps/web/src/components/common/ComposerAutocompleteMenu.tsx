@@ -35,9 +35,17 @@ export const ComposerAutocompleteMenu: React.FC<Props> = ({
         : { position: 'fixed', left, top: rect.bottom + 6, width, zIndex: 110 });
     };
     update();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
-    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
+    return () => {
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
   }, [isOpen, anchorRef, preferredPosition, items.length]);
 
   if (!isOpen || (items.length === 0 && !isSearching) || typeof document === 'undefined') return null;

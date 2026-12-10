@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { PixelNavIcon } from '../icons/PixelNavIcon.js';
 import { useAuthStore } from '../../stores/authStore.js';
+import { useUIStore } from '../../stores/uiStore.js';
 import { buildMobileBottomNavItems } from '../../config/navigation.js';
 import { useNavBadges } from '../../hooks/useNavBadges.js';
 import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
@@ -10,16 +11,17 @@ import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
 const MobileBottomNavBase: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isMobileChatRoomOpen = useUIStore((s) => s.isMobileChatRoomOpen);
   const location = useLocation();
   const queryClient = useQueryClient();
   const badges = useNavBadges();
 
-  if (!isAuthenticated || !user) return null;
+  if (!isAuthenticated || !user || isMobileChatRoomOpen) return null;
 
   const links = buildMobileBottomNavItems(badges);
 
   return (
-    <nav aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg border-t border-dark-border flex justify-around items-stretch gap-1 font-mono select-none touch-manipulation">
+    <nav aria-label="Navegación móvil" className="md:hidden mobile-keyboard-hide mobile-bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-dark-bg border-t border-dark-border flex justify-around items-center gap-1 font-mono select-none touch-manipulation">
       {links.map(({ to, label, icon, badge, end }) => (
         <NavLink
           key={to}

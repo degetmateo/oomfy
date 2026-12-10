@@ -39,7 +39,12 @@ export class DeletePublicationService {
     ]);
 
     for (const img of rawDoc.images || []) {
-      if (img?.cloudinary_public_id || img?.delete_url) {
+      if (
+        img?.cloudinary_public_id ||
+        img?.cloudinary_public_ids?.length ||
+        img?.delete_url ||
+        img?.delete_urls?.length
+      ) {
         MediaStorageService.delete(img).catch(() => {});
       }
     }

@@ -71,7 +71,7 @@ export const ChatMobileAttachMenu: React.FC<Props> = ({
   };
 
   return (
-    <div id={id} ref={containerRef} className="sm:hidden border-b border-dark-border bg-dark-card font-mono">
+    <div id={id} ref={containerRef} className="md:hidden border-b border-dark-border bg-dark-card font-mono">
       <div className="flex items-center justify-between border-b border-dark-border bg-dark-bg/70 px-1.5">
         <div role="tablist" aria-label="Adjuntar en chat" {...({ focusgroup: 'tablist nomemory' } as any)} className="flex items-center overflow-x-auto">
           {TABS.map(({ id: tabId, label, Icon }, idx) => {

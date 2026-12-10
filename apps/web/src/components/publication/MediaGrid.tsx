@@ -16,9 +16,13 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
 
-  const validImages = (images || [])
-    .map((img) => ({ ...img, resolvedUrl: resolveMediaUrl(img?.url) }))
-    .filter((img): img is ResolvedMediaItem => Boolean(img.resolvedUrl && !failedUrls[img.resolvedUrl]))
+  const validImages: ResolvedMediaItem[] = (images || [])
+    .flatMap((img): ResolvedMediaItem[] => {
+      const feedUrl = resolveMediaUrl(img?.variants?.feed || img?.url);
+      if (!feedUrl || failedUrls[feedUrl]) return [];
+      const largeUrl = resolveMediaUrl(img?.variants?.large || img?.variants?.feed || img?.url);
+      return [{ ...img, resolvedUrl: feedUrl, zoomUrl: largeUrl || feedUrl }];
+    })
     .slice(0, 4);
 
   if (validImages.length === 0) return null;
@@ -59,6 +63,7 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
         >
           <MediaTileContent
             img={singleImg}
+            sizes="(max-width: 640px) 100vw, 600px"
             imgClassName={`block max-w-full w-auto h-auto object-contain ${compact ? 'max-h-[280px]' : 'max-h-[560px] sm:max-h-[600px]'}`}
             wrapperClassName={`relative overflow-hidden ${isHiddenWarning ? 'min-w-[240px] min-h-[160px]' : ''}`}
             loadingProps={getImgLoadingProps(singleImg.resolvedUrl, 0)}
@@ -94,6 +99,7 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
           >
             <MediaTileContent
               img={img}
+              sizes="(max-width: 640px) 50vw, 300px"
               imgClassName="block w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
               wrapperClassName="relative w-full h-full overflow-hidden"
               loadingProps={getImgLoadingProps(img.resolvedUrl, i)}

@@ -1,4 +1,4 @@
-import { MediaItem } from '@oomfy/shared';
+import { MediaItem, MediaVariants } from '@oomfy/shared';
 import {
   isHttpUrl,
   normalizeSafeVideoMimeType,
@@ -26,6 +26,24 @@ function sanitizeIframeUrl(raw?: string | null): string | undefined {
     return undefined;
   }
 }
+
+const VARIANT_KEYS: Array<keyof MediaVariants> = ['thumb', 'feed', 'large', 'mp4', 'webm', 'poster'];
+
+function sanitizeVariants(raw: any): MediaVariants | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: MediaVariants = {};
+  let hasAny = false;
+  for (const key of VARIANT_KEYS) {
+    const safe = normalizeAssetUrl(raw[key]);
+    if (safe) {
+      out[key] = safe;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
+const isPositiveNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 export class PublicationMediaSanitizer {
   public static sanitizeEmbeds(rawEmbeds?: any[]): any[] {
@@ -60,12 +78,20 @@ export class PublicationMediaSanitizer {
     return (images || [])
       .map((img: any) => ({ ...img, url: normalizeAssetUrl(img?.url) }))
       .filter((img: any) => Boolean(img.url))
-      .map((img: any, idx: number) => ({
-        url: img.url,
-        source: img.source || 'other',
-        index: typeof img.index === 'number' ? img.index : idx,
-        ...(img.warning === 'spoiler' || img.warning === 'sensitive' ? { warning: img.warning } : {}),
-        ...(img.is_gif === true || img.source === 'tenor' ? { is_gif: true } : {}),
-      }));
+      .map((img: any, idx: number): MediaItem => {
+        const variants = sanitizeVariants(img.variants);
+        return {
+          url: img.url,
+          source: img.source || 'other',
+          index: typeof img.index === 'number' ? img.index : idx,
+          ...(img.type === 'image' || img.type === 'gif_video' ? { type: img.type } : {}),
+          ...(variants ? { variants } : {}),
+          ...(isPositiveNum(img.width) ? { width: img.width } : {}),
+          ...(isPositiveNum(img.height) ? { height: img.height } : {}),
+          ...(isPositiveNum(img.aspectRatio) ? { aspectRatio: img.aspectRatio } : {}),
+          ...(img.warning === 'spoiler' || img.warning === 'sensitive' ? { warning: img.warning } : {}),
+          ...(img.is_gif === true || img.source === 'tenor' ? { is_gif: true } : {}),
+        };
+      });
   }
 }

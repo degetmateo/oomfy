@@ -5,7 +5,11 @@ packages:
 allowBuilds:
   bcrypt: true
   esbuild: true
+  sharp: true
+  ffmpeg-static: true
 
 onlyBuiltDependencies:
   - esbuild
   - bcrypt
+  - sharp
+  - ffmpeg-static

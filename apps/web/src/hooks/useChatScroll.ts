@@ -15,6 +15,7 @@ export function useChatScroll() {
   const highlightTimeoutRef = useRef<any>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
   const lastContentHeightRef = useRef(0);
+  const lastClientHeightRef = useRef(0);
   const isPrependingRef = useRef(false);
   const prependSnapshotRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const programmaticScrollUntilRef = useRef(0);
@@ -151,6 +152,37 @@ export function useChatScroll() {
     }
   }, []);
 
+  const syncViewportResize = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !isViewActiveRef.current || el.clientHeight === 0 || isPrependingRef.current) return;
+    const prevH = lastClientHeightRef.current;
+    const nextH = el.clientHeight;
+    if (prevH === 0) {
+      lastClientHeightRef.current = nextH;
+      if (isAutoScrollRef.current) el.scrollTop = el.scrollHeight;
+      return;
+    }
+    if (nextH === prevH) return;
+    lastClientHeightRef.current = nextH;
+    programmaticTypeRef.current = 'instant';
+    programmaticScrollUntilRef.current = Date.now() + 120;
+    if (isAutoScrollRef.current) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      el.scrollTop = Math.max(0, el.scrollTop + (prevH - nextH));
+    }
+    savedScrollTopRef.current = el.scrollTop;
+  }, []);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    lastClientHeightRef.current = el.clientHeight;
+    const ro = new ResizeObserver(() => syncViewportResize());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncViewportResize]);
+
   useEffect(() => {
     return () => {
       if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
@@ -170,5 +202,6 @@ export function useChatScroll() {
     snapToBottomImmediate,
     beginPrepend,
     restoreScrollAfterPrepend,
+    syncViewportResize,
   };
 }

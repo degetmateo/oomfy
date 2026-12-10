@@ -1,6 +1,5 @@
 import { MediaItem, MediaWarning } from '@oomfy/shared';
-import { MediaStorageService } from '../media/MediaStorageService.js';
-import { isGifBuffer } from '../../utils/GifLoopNormalizer.js';
+import { MediaPipelineService } from '../media/MediaPipelineService.js';
 
 function normalizeWarning(value: unknown): MediaWarning | undefined {
   return value === 'spoiler' || value === 'sensitive' ? value : undefined;
@@ -36,22 +35,13 @@ export class PublicationMediaHelper {
     imageWarnings: Array<MediaWarning | null> = []
   ): Promise<MediaItem[]> {
     const uploadedItems = await Promise.all(
-      imageFiles.slice(0, 4).map(async (file, i): Promise<MediaItem> => {
-        const isGif = isGifBuffer(file.buffer) || file.mimetype === 'image/gif';
-        const warning = normalizeWarning(imageWarnings[i]);
-        const upload = await MediaStorageService.upload(file.buffer, 'oomfy/publications');
-        return {
-          url: upload.url,
-          source: upload.source,
+      imageFiles.slice(0, 4).map((file, i): Promise<MediaItem> =>
+        MediaPipelineService.processAndUpload(file.buffer, {
+          folder: 'oomfy/publications',
           index: i,
-          ...(warning ? { warning } : {}),
-          ...(isGif ? { is_gif: true } : {}),
-          cloudinary_public_id: upload.cloudinary_public_id,
-          delete_url: upload.delete_url,
-          imgbb_id: upload.imgbb_id,
-          bytes: upload.bytes,
-        };
-      })
+          warning: normalizeWarning(imageWarnings[i]),
+        })
+      )
     );
     const mediaItems: MediaItem[] = [...uploadedItems];
     for (const t of tenorList) {
@@ -69,4 +59,3 @@ export class PublicationMediaHelper {
     return mediaItems.slice(0, 4);
   }
 }
-

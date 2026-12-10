@@ -84,7 +84,13 @@ export class ThreadMediaEmbedBatcher {
   }
 
   public static async cleanupUploadedMedia(items: MediaItem[]): Promise<void> {
-    const deletable = items.filter((img) => img.cloudinary_public_id || img.delete_url);
+    const deletable = items.filter(
+      (img) =>
+        img.cloudinary_public_id ||
+        img.cloudinary_public_ids?.length ||
+        img.delete_url ||
+        img.delete_urls?.length
+    );
     if (deletable.length === 0) return;
     await Promise.allSettled(deletable.map((img) => MediaStorageService.delete(img)));
   }
@@ -92,7 +98,7 @@ export class ThreadMediaEmbedBatcher {
   public static enqueueMediaMigrations(publications: Publication[]): void {
     for (const pub of publications) {
       for (const img of pub.images || []) {
-        if (img.source === 'cloudinary' && img.cloudinary_public_id) {
+        if (img.type !== 'gif_video' && img.source === 'cloudinary' && img.cloudinary_public_id) {
           MongoMediaMigrationRepository.enqueue({
             kind: 'publication_image',
             entityId: pub.id,

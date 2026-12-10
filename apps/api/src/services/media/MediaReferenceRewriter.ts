@@ -22,19 +22,24 @@ export class MediaReferenceRewriter {
 
     if (job.kind === 'publication_image') {
       const pubCol = db.collection('publications');
+      const variantKeys = ['thumb', 'feed', 'large', 'poster'] as const;
+      const urlMatchOr = [
+        { 'images.url': job.cloudinary_url },
+        ...variantKeys.map((k) => ({ [`images.variants.${k}`]: job.cloudinary_url })),
+      ];
       const exists = await pubCol.findOne(
-        { $and: [MongoIdHelper.idFilter(entityId), { 'images.url': job.cloudinary_url }] },
+        { $and: [MongoIdHelper.idFilter(entityId), { $or: urlMatchOr }] },
         { projection: { _id: 1 } }
       );
       if (!exists) return { stillReferenced: false };
-      const pubPatch = {
+      const pubPatch: Record<string, any> = {
         'images.$[elem].url': imgbb.url,
         'images.$[elem].source': 'imgbb',
         'images.$[elem].delete_url': imgbb.delete_url,
         'images.$[elem].imgbb_id': imgbb.imgbb_id,
         'images.$[elem].cloudinary_public_id': null,
       };
-      const targetPatch = {
+      const targetPatch: Record<string, any> = {
         'target_publication.images.$[elem].url': imgbb.url,
         'target_publication.images.$[elem].source': 'imgbb',
         'target_publication.images.$[elem].cloudinary_public_id': null,
@@ -43,6 +48,18 @@ export class MediaReferenceRewriter {
       await Promise.all([
         pubCol.updateMany({ ...MongoIdHelper.idFilter(entityId), 'images.url': job.cloudinary_url }, { $set: pubPatch }, filterOpt),
         pubCol.updateMany({ 'target_publication.images.url': job.cloudinary_url }, { $set: targetPatch }, filterOpt),
+        ...variantKeys.flatMap((k) => [
+          pubCol.updateMany(
+            { ...MongoIdHelper.idFilter(entityId), [`images.variants.${k}`]: job.cloudinary_url },
+            { $set: { [`images.$[v].variants.${k}`]: imgbb.url } },
+            { arrayFilters: [{ [`v.variants.${k}`]: job.cloudinary_url }] }
+          ),
+          pubCol.updateMany(
+            { [`target_publication.images.variants.${k}`]: job.cloudinary_url },
+            { $set: { [`target_publication.images.$[v].variants.${k}`]: imgbb.url } },
+            { arrayFilters: [{ [`v.variants.${k}`]: job.cloudinary_url }] }
+          ),
+        ]),
         CassandraMessageMediaRewriter.rewriteQuotedPublicationImageUrl(entityId, job.cloudinary_url, imgbb.url),
         db.collection('notifications').updateMany({ 'target_publication.images.url': job.cloudinary_url }, { $set: targetPatch }, filterOpt),
       ]);

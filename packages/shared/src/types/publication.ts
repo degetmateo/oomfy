@@ -16,15 +16,37 @@ export interface AuthorSnapshot {
 }
 
 export type MediaWarning = 'spoiler' | 'sensitive';
+export type MediaType = 'image' | 'gif_video';
+
+export interface MediaVariants {
+  thumb?: string;
+  feed?: string;
+  large?: string;
+  mp4?: string;
+  webm?: string;
+  poster?: string;
+}
+
+export interface StoredCloudinaryAssetRef {
+  public_id: string;
+  resource_type?: 'image' | 'video';
+}
 
 export interface MediaItem {
   url: string;
   source: 'imgbb' | 'cloudinary' | 'tenor' | 'other';
   index: number;
+  type?: MediaType;
+  variants?: MediaVariants;
+  width?: number;
+  height?: number;
+  aspectRatio?: number;
   warning?: MediaWarning | null;
   is_gif?: boolean;
   cloudinary_public_id?: string | null;
+  cloudinary_public_ids?: StoredCloudinaryAssetRef[];
   delete_url?: string | null;
+  delete_urls?: string[];
   imgbb_id?: string | null;
   bytes?: number | null;
 }

@@ -94,7 +94,7 @@ export class CreatePublicationService {
 
     await MongoPublicationRepository.create(newPublication);
     for (const img of limitedMedia) {
-      if (img.source === 'cloudinary' && img.cloudinary_public_id) {
+      if (img.type !== 'gif_video' && img.source === 'cloudinary' && img.cloudinary_public_id) {
         MongoMediaMigrationRepository.enqueue({
           kind: 'publication_image',
           entityId: newPublication.id,

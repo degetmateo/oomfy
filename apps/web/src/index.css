@@ -320,15 +320,25 @@ dialog::backdrop {
     display: none !important;
   }
 
-  .mobile-chat-container {
-    top: var(--keyboard-offset-top, 0px) !important;
-    height: auto !important;
-    bottom: var(--keyboard-inset-bottom, 0px) !important;
-  }
-
   body.keyboard-open .chat-input-bar-container {
     padding-bottom: 0 !important;
   }
+}
+
+html.mobile-chat-room-open,
+body.mobile-chat-room-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  height: 100% !important;
+}
+
+.mobile-chat-room {
+  height: 100dvh;
+  overscroll-behavior: none;
+}
+
+.mobile-chat-room[data-keyboard-open="true"] .mobile-chat-composer {
+  padding-bottom: 0 !important;
 }
 
 @media (max-width: 767px) {
@@ -571,6 +581,13 @@ dialog::backdrop {
 }
 
 .mobile-bottom-nav {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: auto;
+  max-height: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  transform: translate3d(0, 0, 0);
   padding-top: 0.375rem;
   padding-bottom: max(0.75rem, calc(0.375rem + env(safe-area-inset-bottom, 0px)));
   padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
