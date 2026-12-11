@@ -49,6 +49,7 @@ export function buildMobileDrawerNavItems(user: PublicUser | null): NavItemConfi
   if (!user) return [];
   return [
     { to: `/${user.username}`, label: 'Perfil', icon: 'member' },
+    { to: '/radio', label: 'Radio', icon: 'radio' },
     { to: '/bookmarks', label: 'Guardados', icon: 'bookmarks' },
     { to: '/invites', label: 'Invitaciones', icon: 'invites' },
     { to: '/settings', label: 'Configuración', icon: 'settings' },

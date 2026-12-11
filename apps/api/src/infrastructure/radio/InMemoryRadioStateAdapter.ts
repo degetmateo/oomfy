@@ -3,6 +3,7 @@ import {
   RADIO_CHAT_RATE_MAX,
   RADIO_CHAT_RATE_WINDOW_SEC,
   RADIO_HISTORY_MAX,
+  RADIO_QUEUE_MAX,
   RADIO_ROOM_TTL_SEC,
   RadioStatePort,
 } from './RadioStatePort.js';
@@ -58,10 +59,20 @@ export class InMemoryRadioStateAdapter implements RadioStatePort {
   }
 
   public async pushQueueTrack(roomId: string, track: RadioTrack): Promise<void> {
+    await this.pushQueueTracks(roomId, [track]);
+  }
+
+  public async pushQueueTracks(roomId: string, tracks: RadioTrack[]): Promise<number> {
+    if (tracks.length === 0) return 0;
     this.pruneExpired();
     const list = this.queues.get(roomId)?.value ?? [];
-    list.push(structuredClone(track));
+    const remaining = Math.max(0, RADIO_QUEUE_MAX - list.length);
+    const toPush = tracks.slice(0, remaining);
+    if (toPush.length > 0) {
+      list.push(...toPush.map((t) => structuredClone(t)));
+    }
     this.queues.set(roomId, { value: list, expiresAt: Date.now() + this.ttlMs() });
+    return toPush.length;
   }
 
   public async getQueue(roomId: string): Promise<RadioTrack[]> {

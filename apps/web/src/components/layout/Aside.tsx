@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PublicUser } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
@@ -15,6 +15,8 @@ import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 const AsideBase: React.FC = () => {
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
   const navigate = useStableNavigate();
+  const location = useLocation();
+  const isRadioRoute = location.pathname.startsWith('/radio');
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const currentUser = useAuthStore((s) => s.user);
   const [search, setSearch] = useState('');
@@ -55,7 +57,7 @@ const AsideBase: React.FC = () => {
 
       {isAuthenticated && <OnlineFollowingBanner />}
 
-      {isAuthenticated && <RadioAsideBanner />}
+      {isAuthenticated && !isRadioRoute && <RadioAsideBanner />}
 
       {isAuthenticated && (
         <AsideUsersCard

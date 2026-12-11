@@ -76,8 +76,8 @@ export function registerRadioSocketHandlers(
     void handle(ack, async () => {
       const roomId = parseRoomId(payload?.roomId);
       const parsed = AddRadioTrackSchema.parse(payload ?? {});
-      const room = await RadioService.addTrackToQueue(roomId, user, parsed);
-      return { room };
+      const { room, addedCount } = await RadioService.addTracksToQueue(roomId, user, parsed);
+      return { room, addedCount };
     })
   );
 

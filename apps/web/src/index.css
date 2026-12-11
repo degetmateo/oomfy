@@ -614,6 +614,17 @@ body.mobile-chat-room-open {
   right: max(1rem, env(safe-area-inset-right, 0px));
 }
 
+.mobile-fab-safe-with-radio {
+  bottom: calc(8.75rem + env(safe-area-inset-bottom, 0px));
+  right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+@media (max-width: 767px) {
+  .mobile-radio-minibar-safe {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .safe-top-header {
   padding-top: calc(0.875rem + env(safe-area-inset-top, 0px));
 }

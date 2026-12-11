@@ -14,7 +14,9 @@ interface RadioStoreState {
   chatMessages: RadioChatMessagePayload[];
   reactions: RadioReactionPayload[];
   isCreateModalOpen: boolean;
+  isLoadingRooms: boolean;
   error: string | null;
+  playerError: string | null;
 
   setActiveRooms: (rooms: RadioRoomSummary[], serverTime?: number) => void;
   setCurrentRoom: (room: RadioRoomState | null, serverTime?: number) => void;
@@ -26,7 +28,9 @@ interface RadioStoreState {
   pushReaction: (reaction: RadioReactionPayload) => void;
   pruneReaction: (id: string) => void;
   setCreateModalOpen: (open: boolean) => void;
+  setLoadingRooms: (loading: boolean) => void;
   setError: (error: string | null) => void;
+  setPlayerError: (error: string | null) => void;
   resetRoom: () => void;
   resetAll: () => void;
 }
@@ -41,7 +45,9 @@ export const useRadioStore = create<RadioStoreState>((set) => ({
   chatMessages: [],
   reactions: [],
   isCreateModalOpen: false,
+  isLoadingRooms: false,
   error: null,
+  playerError: null,
 
   setActiveRooms: (rooms, serverTime) =>
     set((s) => ({
@@ -84,7 +90,9 @@ export const useRadioStore = create<RadioStoreState>((set) => ({
     })),
 
   setCreateModalOpen: (isCreateModalOpen) => set({ isCreateModalOpen }),
+  setLoadingRooms: (isLoadingRooms) => set({ isLoadingRooms }),
   setError: (error) => set({ error }),
+  setPlayerError: (playerError) => set({ playerError }),
 
   resetRoom: () =>
     set({
@@ -93,6 +101,7 @@ export const useRadioStore = create<RadioStoreState>((set) => ({
       chatMessages: [],
       reactions: [],
       error: null,
+      playerError: null,
     }),
 
   resetAll: () =>
@@ -104,6 +113,8 @@ export const useRadioStore = create<RadioStoreState>((set) => ({
       chatMessages: [],
       reactions: [],
       isCreateModalOpen: false,
+      isLoadingRooms: false,
       error: null,
+      playerError: null,
     }),
 }));

@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   computeClockOffset,
@@ -13,12 +13,15 @@ import {
   shouldSkipDriftSeek,
 } from '../src/utils/radioSyncMath.js';
 import { RadioAsideBanner } from '../src/components/radio/RadioAsideBanner.js';
+import { RadioRuntimeHost } from '../src/components/radio/RadioRuntimeHost.js';
 import { Aside } from '../src/components/layout/Aside.js';
 import { YouTubeRadioPlayer } from '../src/components/radio/YouTubeRadioPlayer.js';
+import { RadioView } from '../src/views/RadioView.js';
 import { ApiClient } from '../src/services/api.js';
 import { SocketClient } from '../src/services/socket.js';
 import { useAuthStore } from '../src/stores/authStore.js';
 import { useRadioStore } from '../src/stores/radioStore.js';
+import { useUIStore } from '../src/stores/uiStore.js';
 import { resetYouTubeLoaderForTests } from '../src/utils/youtubeIframeLoader.js';
 
 function createMockSocket() {
@@ -162,7 +165,12 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
       }),
     };
 
-    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [sampleRoomSummary], serverTime: Date.now() } as any);
+    vi.spyOn(ApiClient, 'get').mockImplementation(async (url: string) => {
+      if (url.startsWith('/radios')) {
+        return { success: true, data: [sampleRoomSummary], serverTime: Date.now() } as any;
+      }
+      return { success: true, data: [] } as any;
+    });
     mockSocket.emit.mockImplementation((ev: string, _payload: any, ack?: Function) => {
       if (ev === 'radio:join') ack?.({ ok: true, serverTime: Date.now(), room: { ...sampleFullRoom, listenerCount: 5 } });
       if (ev === 'radio:chat_message') ack?.({ ok: true });
@@ -477,5 +485,231 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
     expect(screen.queryByText(/a quién seguir/i)).toBeNull();
     expect(screen.getByText(/¿nuevo en oomfy\?/i)).toBeInTheDocument();
     expect(getSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps YouTube playback running across / -> /chats -> /radio without destroying iframe and renders RadioMiniBar when hidden', async () => {
+    const sampleRoomSummary = {
+      roomId: 'room-bg-1',
+      hostId: 'u2',
+      hostUsername: 'dj_bg',
+      hostName: 'DJ Background',
+      hostIconUrl: null,
+      title: 'Night Drive Radio',
+      description: '',
+      coverUrl: null,
+      status: 'playing' as const,
+      createdAt: Date.now() - 20_000,
+      currentTrack: {
+        id: 't1',
+        trackId: 'dQw4w9WgXcQ',
+        provider: 'youtube' as const,
+        title: 'Midnight Track',
+        durationMs: 180_000,
+        addedBy: 'u2',
+        addedByUsername: 'dj_bg',
+        addedAt: Date.now() - 20_000,
+      },
+      startedAt: Date.now() - 10_000,
+      pausedAtMs: 0,
+      isLoopEnabled: false,
+      listenerCount: 3,
+      queueLength: 0,
+    };
+    const mockPlayer = {
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      seekTo: vi.fn(),
+      mute: vi.fn(),
+      unMute: vi.fn(),
+      setVolume: vi.fn(),
+      getPlayerState: vi.fn().mockReturnValue(1),
+      getCurrentTime: vi.fn().mockReturnValue(10),
+      getDuration: vi.fn().mockReturnValue(180),
+      destroy: vi.fn(),
+    };
+    (window as any).YT = {
+      PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 },
+      Player: vi.fn().mockImplementation((_el: any, opts: any) => {
+        setTimeout(() => opts.events?.onReady?.({ target: mockPlayer }), 0);
+        return mockPlayer;
+      }),
+    };
+
+    vi.spyOn(ApiClient, 'get').mockImplementation(async (url: string) => {
+      if (url.startsWith('/radios')) {
+        return { success: true, data: [sampleRoomSummary], serverTime: Date.now() } as any;
+      }
+      return { success: true, data: [] } as any;
+    });
+    mockSocket.emit.mockImplementation((ev: string, _payload: any, ack?: Function) => {
+      if (ev === 'radio:join') ack?.({ ok: true, serverTime: Date.now(), room: { ...sampleRoomSummary, queue: [], historyCount: 0 } });
+    });
+
+    let navFn: (to: string) => void = () => {};
+    const NavHelper: React.FC = () => {
+      const navigate = useNavigate();
+      navFn = (to: string) => navigate(to);
+      return null;
+    };
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/']}>
+          <RadioRuntimeHost>
+            <NavHelper />
+            <Routes>
+              <Route path="/" element={<Aside />} />
+              <Route path="/chats" element={<div data-testid="chats-placeholder">Chats</div>} />
+              <Route path="/radio" element={<RadioView />} />
+            </Routes>
+          </RadioRuntimeHost>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('Night Drive Radio')).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sintonizar' }));
+    });
+
+    expect(screen.getByTestId('youtube-radio-player-engine')).toBeInTheDocument();
+    expect(screen.getByTestId('radio-track-stage')).toBeInTheDocument();
+    expect(screen.queryByTestId('radio-mini-bar')).toBeNull();
+    expect((window as any).YT.Player).toHaveBeenCalledTimes(1);
+
+    // Navigate to /chats: Aside unmounts, iframe stays alive & RadioMiniBar appears
+    act(() => {
+      navFn('/chats');
+    });
+    expect(screen.getByTestId('chats-placeholder')).toBeInTheDocument();
+    expect(screen.getByTestId('youtube-radio-player-engine')).toBeInTheDocument();
+    expect(screen.getByTestId('radio-mini-bar')).toBeInTheDocument();
+    expect(mockPlayer.destroy).not.toHaveBeenCalled();
+    expect((window as any).YT.Player).toHaveBeenCalledTimes(1);
+
+    // Navigate to /radio: RadioView mounts with RadioTrackStage & RadioMiniBar hides cleanly
+    act(() => {
+      navFn('/radio');
+    });
+    expect(screen.getByTestId('radio-track-stage')).toBeInTheDocument();
+    expect(screen.queryByTestId('radio-mini-bar')).toBeNull();
+    expect(mockPlayer.destroy).not.toHaveBeenCalled();
+    expect((window as any).YT.Player).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports mobile /radio view and hides RadioMiniBar inside active mobile chat rooms without stopping background audio', async () => {
+    window.matchMedia = vi.fn().mockImplementation(() => ({
+      matches: false,
+      media: '',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })) as any;
+    useUIStore.setState({ isMobileChatRoomOpen: false });
+
+    const mobileRoomSummary = {
+      roomId: 'room-mob-1',
+      hostId: 'u2',
+      hostUsername: 'dj_mob',
+      hostName: 'DJ Mobile',
+      hostIconUrl: null,
+      title: 'Pocket FM',
+      description: '',
+      coverUrl: null,
+      status: 'playing' as const,
+      createdAt: Date.now() - 15_000,
+      currentTrack: {
+        id: 'tm1',
+        trackId: 'LXb3EKWsInQ',
+        provider: 'youtube' as const,
+        title: 'Costa Rica Beat',
+        durationMs: 120_000,
+        addedBy: 'u2',
+        addedByUsername: 'dj_mob',
+        addedAt: Date.now() - 15_000,
+      },
+      startedAt: Date.now() - 5_000,
+      pausedAtMs: 0,
+      isLoopEnabled: false,
+      listenerCount: 2,
+      queueLength: 0,
+    };
+    const mockPlayer = {
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      seekTo: vi.fn(),
+      mute: vi.fn(),
+      unMute: vi.fn(),
+      setVolume: vi.fn(),
+      getPlayerState: vi.fn().mockReturnValue(1),
+      getCurrentTime: vi.fn().mockReturnValue(5),
+      getDuration: vi.fn().mockReturnValue(120),
+      destroy: vi.fn(),
+    };
+    (window as any).YT = {
+      PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 },
+      Player: vi.fn().mockImplementation((_el: any, opts: any) => {
+        setTimeout(() => opts.events?.onReady?.({ target: mockPlayer }), 0);
+        return mockPlayer;
+      }),
+    };
+
+    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [mobileRoomSummary], serverTime: Date.now() } as any);
+    mockSocket.emit.mockImplementation((ev: string, _payload: any, ack?: Function) => {
+      if (ev === 'radio:join') ack?.({ ok: true, serverTime: Date.now(), room: { ...mobileRoomSummary, queue: [], historyCount: 0 } });
+    });
+
+    let navFn: (to: string) => void = () => {};
+    const NavHelper: React.FC = () => {
+      const navigate = useNavigate();
+      navFn = (to: string) => navigate(to);
+      return null;
+    };
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/radio']}>
+          <RadioRuntimeHost>
+            <NavHelper />
+            <Routes>
+              <Route path="/radio" element={<RadioView />} />
+              <Route path="/" element={<div data-testid="mobile-home">Home</div>} />
+            </Routes>
+          </RadioRuntimeHost>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('Pocket FM')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /crear/i })).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sintonizar' }));
+    });
+    expect(screen.getByTestId('youtube-radio-player-engine')).toBeInTheDocument();
+    expect(screen.queryByTestId('radio-mini-bar')).toBeNull();
+
+    // Moving to mobile feed shows RadioMiniBar while audio keeps playing
+    act(() => {
+      navFn('/');
+    });
+    expect(screen.getByTestId('radio-mini-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('youtube-radio-player-engine')).toBeInTheDocument();
+
+    // Inside active mobile chat room, RadioMiniBar hides to preserve keyboard/composer UX while player stays mounted
+    act(() => {
+      useUIStore.setState({ isMobileChatRoomOpen: true });
+    });
+    expect(screen.queryByTestId('radio-mini-bar')).toBeNull();
+    expect(screen.getByTestId('youtube-radio-player-engine')).toBeInTheDocument();
+    expect(mockPlayer.destroy).not.toHaveBeenCalled();
+
+    act(() => {
+      useUIStore.setState({ isMobileChatRoomOpen: false });
+    });
   });
 });

@@ -130,7 +130,7 @@ export const RadioCreateModal: React.FC<Props> = ({ isOpen, onClose, onCreate })
 
         <div>
           <label htmlFor="radio-create-track" className="block text-[11px] font-bold uppercase text-dark-muted mb-1">
-            Enlace o ID de YouTube inicial (opcional)
+            Enlace o ID de YouTube inicial o playlist (opcional)
           </label>
           <input
             id="radio-create-track"
@@ -138,7 +138,7 @@ export const RadioCreateModal: React.FC<Props> = ({ isOpen, onClose, onCreate })
             maxLength={300}
             value={initialTrackUrl}
             onChange={(e) => setInitialTrackUrl(e.target.value)}
-            placeholder="https://www.youtube.com/watch?v=..."
+            placeholder="https://www.youtube.com/watch?v=... o playlist?list=..."
             className="w-full px-3 py-2 bg-dark-card border border-dark-border text-xs text-white focus:outline-none focus:border-brand-500"
           />
         </div>

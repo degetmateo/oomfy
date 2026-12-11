@@ -17,8 +17,10 @@ interface Props {
   isHost: boolean;
   isMuted: boolean;
   volume: number;
+  headless?: boolean;
   onTrackEnded: (trackId: string) => void;
   onDurationDetected: (trackId: string, durationMs: number) => void;
+  onPlayerErrorChange?: (error: string | null) => void;
 }
 
 export const YouTubeRadioPlayer: React.FC<Props> = ({
@@ -28,8 +30,10 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
   isHost,
   isMuted,
   volume,
+  headless = false,
   onTrackEnded,
   onDurationDetected,
+  onPlayerErrorChange,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
@@ -39,12 +43,12 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
   const roomRef = useRef(room);
   const clockOffsetRef = useRef(clockOffset);
   const isHostRef = useRef(isHost);
-  const callbacksRef = useRef({ onTrackEnded, onDurationDetected });
+  const callbacksRef = useRef({ onTrackEnded, onDurationDetected, onPlayerErrorChange });
 
   roomRef.current = room;
   clockOffsetRef.current = clockOffset;
   isHostRef.current = isHost;
-  callbacksRef.current = { onTrackEnded, onDurationDetected };
+  callbacksRef.current = { onTrackEnded, onDurationDetected, onPlayerErrorChange };
 
   const [playerReady, setPlayerReady] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(() => computeExpectedPositionMs(room, clockOffset));
@@ -60,6 +64,11 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
     callbacksRef.current.onTrackEnded(endedTrackId);
   };
 
+  const setPlayerErrorSynced = (msg: string | null) => {
+    setPlayerError(msg);
+    callbacksRef.current.onPlayerErrorChange?.(msg);
+  };
+
   useEffect(() => {
     if (!isTunedIn || !trackId || !containerRef.current) {
       try { playerRef.current?.destroy?.(); } catch { /* ignore */ }
@@ -68,10 +77,11 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
       endedReportedKeyRef.current = null;
       setPlayerReady(false);
       setElapsedMs(0);
+      setPlayerErrorSynced(null);
       return;
     }
     let cancelled = false;
-    setPlayerError(null);
+    setPlayerErrorSynced(null);
 
     const mountPlayer = async () => {
       try {
@@ -130,7 +140,7 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
                 }
               },
               onError: () => {
-                if (!cancelled) setPlayerError('No se pudo cargar este video de YouTube.');
+                if (!cancelled) setPlayerErrorSynced('No se pudo cargar este video de YouTube.');
               },
             },
           });
@@ -149,7 +159,7 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
           }
         }
       } catch {
-        if (!cancelled) setPlayerError('No se pudo inicializar el reproductor de YouTube.');
+        if (!cancelled) setPlayerErrorSynced('No se pudo inicializar el reproductor de YouTube.');
       }
     };
 
@@ -242,7 +252,42 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
     return () => window.clearInterval(timer);
   }, [isTunedIn, playerReady, track?.trackId]);
 
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      if (!isTunedIn || !track) {
+        navigator.mediaSession.metadata = null;
+        navigator.mediaSession.playbackState = 'none';
+        return;
+      }
+      if (typeof MediaMetadata !== 'undefined') {
+        const artworkSrc = track.thumbnailUrl || `https://i.ytimg.com/vi/${track.trackId}/hqdefault.jpg`;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title,
+          artist: track.authorName || room.title,
+          album: `Radio Oomfy · ${room.title}`,
+          artwork: artworkSrc ? [{ src: artworkSrc, sizes: '480x360', type: 'image/jpeg' }] : [],
+        });
+      }
+      navigator.mediaSession.playbackState = room.status === 'playing' ? 'playing' : 'paused';
+    } catch {
+      /* ignore unsupported MediaSession operations */
+    }
+  }, [isTunedIn, room.title, room.status, track?.trackId, track?.title, track?.authorName, track?.thumbnailUrl]);
+
   if (!isTunedIn) return null;
+
+  if (headless) {
+    return (
+      <div
+        data-testid="youtube-radio-player-engine"
+        aria-hidden="true"
+        className="fixed bottom-0 right-0 w-[200px] h-[112px] opacity-[0.001] pointer-events-none -z-10 overflow-hidden"
+      >
+        <div ref={containerRef} className="w-full h-full" />
+      </div>
+    );
+  }
 
   const durationMs = track?.durationMs ?? 0;
   const maxVal = durationMs > 0 ? Math.max(1, Math.round(durationMs / 1000)) : 1;

@@ -13,7 +13,7 @@ import { loadSavedTimelineTab } from '../components/publication/HomeTimelineTabs
 const PREFETCH_STALE_MS = 2 * 60 * 1000;
 const STATIC_TOP_ROUTES = new Set([
   'signin', 'signup', 'verify', 'reset-password', 'explore', 'notifications',
-  'chats', 'bookmarks', 'invites', 'settings', 'admin', 'moderation', 'terms', 'privacy', 'external',
+  'chats', 'radio', 'bookmarks', 'invites', 'settings', 'admin', 'moderation', 'terms', 'privacy', 'external',
 ]);
 const nextCursorParam = (lastPage: { data?: Publication[]; next_cursor?: string | null }) => {
   if (lastPage && 'next_cursor' in lastPage) return lastPage.next_cursor || undefined;
@@ -110,6 +110,10 @@ export class RoutePrefetchService {
     }
     if (cleanPath === '/chats') {
       queryClient.prefetchQuery({ queryKey: ['chats'], queryFn: () => ApiClient.get<any>('/chats'), staleTime: PREFETCH_STALE_MS }).catch(() => {});
+      return;
+    }
+    if (cleanPath === '/radio') {
+      queryClient.prefetchQuery({ queryKey: ['active-radios'], queryFn: () => ApiClient.get<any>('/radios?limit=12'), staleTime: PREFETCH_STALE_MS }).catch(() => {});
       return;
     }
     if (cleanPath === '/bookmarks') {

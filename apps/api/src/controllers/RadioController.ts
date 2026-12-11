@@ -42,8 +42,8 @@ export class RadioController {
 
   public static async addTrack(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const room = await RadioService.addTrackToQueue(req.params.roomId, req.user!, req.body);
-      res.status(201).json({ success: true, data: room, serverTime: Date.now() });
+      const { room, addedCount } = await RadioService.addTracksToQueue(req.params.roomId, req.user!, req.body);
+      res.status(201).json({ success: true, data: room, addedCount, serverTime: Date.now() });
     } catch (err) {
       next(err);
     }

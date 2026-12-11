@@ -8,6 +8,7 @@ import { MongoRadioSummaryRepository } from '../src/infrastructure/radio/MongoRa
 import { normalizeRedisHash, UpstashRadioStateAdapter } from '../src/infrastructure/radio/UpstashRadioStateAdapter.js';
 import { RadioLifecycleHelper } from '../src/services/radio/RadioLifecycleHelper.js';
 import { RadioService } from '../src/services/radio/RadioService.js';
+import { YouTubePlaylistResolver } from '../src/services/radio/YouTubePlaylistResolver.js';
 import { SocketGateway } from '../src/socket/SocketGateway.js';
 
 describe('oomfy Radio MVP API & Realtime Sync Service', () => {
@@ -296,5 +297,71 @@ describe('oomfy Radio MVP API & Realtime Sync Service', () => {
     expect(parsed?.isLoopEnabled).toBe(true);
     expect(parsed?.currentTrack?.trackId).toBe('dQw4w9WgXcQ');
     expect(parsed?.peakListeners).toBe(7);
+  });
+
+  it('imports all available YouTube playlist videos when creating a room or adding to queue', async () => {
+    vi.spyOn(YouTubePlaylistResolver, 'fetchPlaylistTracks').mockResolvedValueOnce([
+      {
+        trackId: 'dQw4w9WgXcQ',
+        title: 'Playlist Song 1',
+        thumbnailUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+        durationMs: 180_000,
+      },
+      {
+        trackId: 'LXb3EKWsInQ',
+        title: 'Playlist Song 2',
+        thumbnailUrl: 'https://i.ytimg.com/vi/LXb3EKWsInQ/hqdefault.jpg',
+        durationMs: 210_000,
+      },
+      {
+        trackId: 'jfKfPfy7dkc',
+        title: 'Playlist Song 3',
+        thumbnailUrl: 'https://i.ytimg.com/vi/jfKfPfy7dkc/hqdefault.jpg',
+        durationMs: 150_000,
+      },
+    ]);
+
+    const createRes = await request(server.app)
+      .post('/api/radios')
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({
+        title: 'Playlist FM',
+        initialTrackUrl: 'https://www.youtube.com/playlist?list=PLCreatePlaylist12345',
+      });
+
+    expect(createRes.status).toBe(201);
+    const room = createRes.body.data;
+    expect(room.status).toBe('playing');
+    expect(room.currentTrack?.trackId).toBe('dQw4w9WgXcQ');
+    expect(room.queue.map((t: any) => t.trackId)).toEqual(['LXb3EKWsInQ', 'jfKfPfy7dkc']);
+
+    vi.spyOn(YouTubePlaylistResolver, 'fetchPlaylistTracks').mockResolvedValueOnce([
+      {
+        trackId: '9bZkp7q19f0',
+        title: 'Playlist Song 4',
+        thumbnailUrl: 'https://i.ytimg.com/vi/9bZkp7q19f0/hqdefault.jpg',
+        durationMs: 250_000,
+      },
+      {
+        trackId: 'kJQP7kiw5Fk',
+        title: 'Playlist Song 5',
+        thumbnailUrl: 'https://i.ytimg.com/vi/kJQP7kiw5Fk/hqdefault.jpg',
+        durationMs: 280_000,
+      },
+    ]);
+
+    const queueRes = await request(server.app)
+      .post(`/api/radios/${room.roomId}/queue`)
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ urlOrId: 'https://www.youtube.com/playlist?list=PLQueuePlaylist12345' });
+
+    expect(queueRes.status).toBe(201);
+    expect(queueRes.body.addedCount).toBe(2);
+    expect(queueRes.body.data.queue.map((t: any) => t.trackId)).toEqual([
+      'LXb3EKWsInQ',
+      'jfKfPfy7dkc',
+      '9bZkp7q19f0',
+      'kJQP7kiw5Fk',
+    ]);
   });
 });

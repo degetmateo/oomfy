@@ -2,6 +2,8 @@ import { RadioRoomRecord, RadioTrack } from '@oomfy/shared';
 
 export const RADIO_ROOM_TTL_SEC = 7200; // 2 horas renovables con heartbeat
 export const RADIO_HISTORY_MAX = 100;
+export const RADIO_QUEUE_MAX = 200;
+export const RADIO_PLAYLIST_IMPORT_MAX = 100;
 export const RADIO_CHAT_RATE_WINDOW_SEC = 10;
 export const RADIO_CHAT_RATE_MAX = 5;
 export const RADIO_ACTIVE_ROOMS_KEY = 'radio:active_rooms';
@@ -19,6 +21,7 @@ export interface RadioStatePort {
   refreshRoomTtl(roomId: string): Promise<void>;
 
   pushQueueTrack(roomId: string, track: RadioTrack): Promise<void>;
+  pushQueueTracks(roomId: string, tracks: RadioTrack[]): Promise<number>;
   getQueue(roomId: string): Promise<RadioTrack[]>;
   setQueue(roomId: string, tracks: RadioTrack[]): Promise<void>;
   shiftQueueTrack(roomId: string): Promise<RadioTrack | null>;

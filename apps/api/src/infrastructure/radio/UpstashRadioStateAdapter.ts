@@ -5,6 +5,7 @@ import {
   RADIO_CHAT_RATE_MAX,
   RADIO_CHAT_RATE_WINDOW_SEC,
   RADIO_HISTORY_MAX,
+  RADIO_QUEUE_MAX,
   RADIO_ROOM_TTL_SEC,
   RadioStatePort,
   radioChatRateKey,
@@ -118,11 +119,22 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
   }
 
   public async pushQueueTrack(roomId: string, track: RadioTrack): Promise<void> {
+    await this.pushQueueTracks(roomId, [track]);
+  }
+
+  public async pushQueueTracks(roomId: string, tracks: RadioTrack[]): Promise<number> {
+    if (tracks.length === 0) return 0;
     const qKey = radioQueueKey(roomId);
+    const currentLen = await this.writeClient.llen(qKey);
+    const remaining = Math.max(0, RADIO_QUEUE_MAX - (Number(currentLen) || 0));
+    const toPush = tracks.slice(0, remaining);
+    if (toPush.length === 0) return 0;
     const p = this.writeClient.pipeline();
-    p.rpush(qKey, JSON.stringify(track));
+    p.rpush(qKey, ...toPush.map((t) => JSON.stringify(t)));
+    p.ltrim(qKey, 0, RADIO_QUEUE_MAX - 1);
     p.expire(qKey, RADIO_ROOM_TTL_SEC);
     await p.exec();
+    return toPush.length;
   }
 
   public async getQueue(roomId: string): Promise<RadioTrack[]> {

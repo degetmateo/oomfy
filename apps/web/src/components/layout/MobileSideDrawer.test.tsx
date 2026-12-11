@@ -62,4 +62,12 @@ describe('MobileDrawerTrigger & MobileSideDrawer', () => {
     expect(document.activeElement).not.toBe(profileLink);
     expect(profileLink.className).toContain('outline-none');
   });
+
+  it('includes the Radio option linking to /radio for authenticated users', () => {
+    renderDrawer();
+    fireEvent.click(screen.getByTestId('mobile-drawer-trigger'));
+
+    const radioLink = screen.getByRole('link', { name: /^Radio$/i });
+    expect(radioLink).toHaveAttribute('href', '/radio');
+  });
 });

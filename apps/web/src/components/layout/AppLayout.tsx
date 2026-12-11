@@ -13,6 +13,7 @@ import { PublicationToastBanner } from '../common/PublicationToastBanner.js';
 import { PresenceToastStack } from '../common/PresenceToastStack.js';
 import { TermsAcceptanceModal } from '../legal/TermsAcceptanceModal.js';
 import { PushReconnectBanner } from '../notifications/PushReconnectBanner.js';
+import { RadioRuntimeHost } from '../radio/RadioRuntimeHost.js';
 import { useUIStore } from '../../stores/uiStore.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useVirtualKeyboard } from '../../hooks/useVirtualKeyboard.js';
@@ -26,36 +27,38 @@ export const AppLayout: React.FC = () => {
   useVirtualKeyboard();
 
   return (
-    <div
-      className={`bg-dark-bg text-dark-text flex flex-col md:flex-row justify-center ${
-        isChatsRoute
-          ? 'max-w-[1440px] w-full app-chats-shell overflow-hidden'
-          : 'max-w-7xl min-h-screen'
-      } mx-auto font-mono`}
-    >
-      <Navbar />
-
-      <main
-        data-oomfy-nudge-target="true"
-        className={`relative flex-1 min-w-0 ${
-          isChatsRoute ? 'max-w-none h-full overflow-hidden' : 'max-w-2xl min-h-screen pb-40 md:pb-24'
-        } border-x-0 md:border-r border-dark-border`}
+    <RadioRuntimeHost>
+      <div
+        className={`bg-dark-bg text-dark-text flex flex-col md:flex-row justify-center ${
+          isChatsRoute
+            ? 'max-w-[1440px] w-full app-chats-shell overflow-hidden'
+            : 'max-w-7xl min-h-screen'
+        } mx-auto font-mono`}
       >
-        <PushReconnectBanner />
-        <PersistentViewHost isChatsRoute={isChatsRoute} />
-      </main>
+        <Navbar />
 
-      {!isChatsRoute && <Aside />}
+        <main
+          data-oomfy-nudge-target="true"
+          className={`relative flex-1 min-w-0 ${
+            isChatsRoute ? 'max-w-none h-full overflow-hidden' : 'max-w-2xl min-h-screen pb-40 md:pb-24'
+          } border-x-0 md:border-r border-dark-border`}
+        >
+          <PushReconnectBanner />
+          <PersistentViewHost isChatsRoute={isChatsRoute} />
+        </main>
 
-      <MobileBottomNav />
-      <MobileSideDrawer />
-      {isAuthenticated && <MobileFloatingButton />}
-      <GuestBottomBanner />
-      {isPostModalOpen && <CreatePostModal isOpen={isPostModalOpen} onClose={closePostModal} />}
-      <TermsAcceptanceModal />
-      <PixelDialogModal />
-      <PublicationToastBanner />
-      {isAuthenticated && <PresenceToastStack />}
-    </div>
+        {!isChatsRoute && <Aside />}
+
+        <MobileBottomNav />
+        <MobileSideDrawer />
+        {isAuthenticated && <MobileFloatingButton />}
+        <GuestBottomBanner />
+        {isPostModalOpen && <CreatePostModal isOpen={isPostModalOpen} onClose={closePostModal} />}
+        <TermsAcceptanceModal />
+        <PixelDialogModal />
+        <PublicationToastBanner />
+        {isAuthenticated && <PresenceToastStack />}
+      </div>
+    </RadioRuntimeHost>
   );
 };

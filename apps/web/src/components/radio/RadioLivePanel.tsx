@@ -110,8 +110,8 @@ export const RadioLivePanel: React.FC<Props> = ({
                 type="text"
                 value={trackInput}
                 onChange={(e) => setTrackInput(e.target.value)}
-                aria-label="URL o ID de YouTube"
-                placeholder="Pegar enlace o ID de YouTube..."
+                aria-label="URL o ID de YouTube (video o playlist)"
+                placeholder="Pegar video o playlist de YouTube..."
                 className="flex-1 min-w-0 px-2 py-1 bg-dark-card border border-dark-border text-[11px] text-white focus:outline-none focus:border-brand-500"
               />
               <button

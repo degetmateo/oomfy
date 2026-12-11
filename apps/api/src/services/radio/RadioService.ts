@@ -9,7 +9,7 @@ import {
   RadioRoomSummary,
   RadioSessionSummary,
 } from '@oomfy/shared';
-import { ConflictError, ForbiddenError, NotFoundError, TooManyRequestsError } from '../../errors/AppError.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, TooManyRequestsError } from '../../errors/AppError.js';
 import { InMemoryRadioStateAdapter } from '../../infrastructure/radio/InMemoryRadioStateAdapter.js';
 import { MongoRadioSummaryRepository } from '../../infrastructure/radio/MongoRadioSummaryRepository.js';
 import { RadioStateRegistry } from '../../infrastructure/radio/RadioStateRegistry.js';
@@ -130,15 +130,17 @@ export class RadioService {
     }
 
     const member = await MongoMemberRepository.findById(host.id).catch(() => null);
-    const initialTrack = input.initialTrackUrl?.trim()
-      ? await RadioTrackResolver.resolve({
+    const resolvedTracks = input.initialTrackUrl?.trim()
+      ? await RadioTrackResolver.resolveMany({
           urlOrId: input.initialTrackUrl,
           provider: 'youtube',
           title: input.initialTrackTitle,
           addedBy: host.id,
           addedByUsername: member?.username || host.username,
         })
-      : null;
+      : [];
+    const initialTrack = resolvedTracks[0] ?? null;
+    const queuedTracks = resolvedTracks.slice(1);
 
     const now = Date.now();
     const roomId = uuidv4();
@@ -162,6 +164,9 @@ export class RadioService {
     };
 
     await this.store().saveRoom(record);
+    if (queuedTracks.length > 0) {
+      await this.store().pushQueueTracks(roomId, queuedTracks);
+    }
     await this.store().setActiveRoomScore(roomId, 0);
     this.syncTrackAdvanceTimer(record);
 
@@ -248,31 +253,47 @@ export class RadioService {
     actor: RadioActor,
     input: { urlOrId: string; provider?: RadioProvider; title?: string; durationMs?: number }
   ): Promise<RadioRoomState> {
+    const { room } = await this.addTracksToQueue(roomId, actor, input);
+    return room;
+  }
+
+  public static async addTracksToQueue(
+    roomId: string,
+    actor: RadioActor,
+    input: { urlOrId: string; provider?: RadioProvider; title?: string; durationMs?: number }
+  ): Promise<{ room: RadioRoomState; addedCount: number }> {
     const room = await this.requireRoom(roomId);
     this.assertHost(room, actor.id);
 
-    const track = await RadioTrackResolver.resolve({
+    const tracks = await RadioTrackResolver.resolveMany({
       ...input,
       addedBy: actor.id,
       addedByUsername: actor.username,
     });
 
-    if (!room.currentTrack) {
-      room.currentTrack = track;
+    let addedCount = 0;
+    if (!room.currentTrack && tracks.length > 0) {
+      const [first, ...rest] = tracks;
+      room.currentTrack = first;
       room.status = 'playing';
       room.startedAt = Date.now();
       room.pausedAtMs = 0;
       room.tracksPlayedCount += 1;
       await this.store().saveRoom(room);
       this.syncTrackAdvanceTimer(room);
+      const queuedCount = rest.length > 0 ? await this.store().pushQueueTracks(roomId, rest) : 0;
+      addedCount = 1 + queuedCount;
     } else {
-      await this.store().pushQueueTrack(roomId, track);
+      addedCount = await this.store().pushQueueTracks(roomId, tracks);
+      if (tracks.length > 0 && addedCount === 0) {
+        throw new BadRequestError('La cola alcanzó el límite máximo de canciones.');
+      }
       await this.store().refreshRoomTtl(roomId);
     }
 
     const state = await this.publishRoomState(room, 'queue_add');
     await this.publishDirectory();
-    return state;
+    return { room: state, addedCount };
   }
 
   public static async removeTrackFromQueue(roomId: string, userId: string, trackItemId: string): Promise<RadioRoomState> {

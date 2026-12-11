@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   RadioChatMessagePayload,
   RadioEndedPayload,
@@ -22,29 +22,27 @@ interface SocketAckRes {
   error?: string;
   serverTime?: number;
   room?: RadioRoomState;
+  addedCount?: number;
 }
 
-const SOCKET_ACK_TIMEOUT_MS = 6000;
+const SOCKET_ACK_TIMEOUT_MS = 12000;
 
-export function useRadioController(enabled: boolean) {
+export function useRadioSyncLifecycle(enabled: boolean): void {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const currentUser = useAuthStore((s) => s.user);
   const activeEnabled = Boolean(enabled && isAuthenticated && currentUser?.id);
-  const {
-    activeRooms,
-    currentRoom,
-    isTunedIn,
-    setActiveRooms,
-    setCurrentRoom,
-    updateListenerCount,
-    setTunedIn,
-    appendChatMessage,
-    pushReaction,
-    pruneReaction,
-    setError,
-    resetRoom,
-    resetAll,
-  } = useRadioStore();
+
+  const currentRoomId = useRadioStore((s) => s.currentRoom?.roomId);
+  const currentHostId = useRadioStore((s) => s.currentRoom?.hostId);
+  const setActiveRooms = useRadioStore((s) => s.setActiveRooms);
+  const setCurrentRoom = useRadioStore((s) => s.setCurrentRoom);
+  const updateListenerCount = useRadioStore((s) => s.updateListenerCount);
+  const appendChatMessage = useRadioStore((s) => s.appendChatMessage);
+  const pushReaction = useRadioStore((s) => s.pushReaction);
+  const pruneReaction = useRadioStore((s) => s.pruneReaction);
+  const setLoadingRooms = useRadioStore((s) => s.setLoadingRooms);
+  const resetRoom = useRadioStore((s) => s.resetRoom);
+  const resetAll = useRadioStore((s) => s.resetAll);
 
   const { isLoading } = useQuery<{ success: boolean; data: RadioRoomSummary[]; serverTime?: number }>({
     queryKey: ['active-radios'],
@@ -59,6 +57,11 @@ export function useRadioController(enabled: boolean) {
     staleTime: 25_000,
     refetchInterval: activeEnabled ? 45_000 : false,
   });
+
+  useEffect(() => {
+    if (!activeEnabled) return;
+    setLoadingRooms(isLoading);
+  }, [activeEnabled, isLoading, setLoadingRooms]);
 
   useEffect(() => {
     if (!isAuthenticated || !currentUser?.id) {
@@ -119,10 +122,21 @@ export function useRadioController(enabled: boolean) {
       socket.off('radio:ended', onEnded);
       socket.off('connect', onConnect);
     };
-  }, [activeEnabled, isAuthenticated, currentUser?.id, setActiveRooms, setCurrentRoom, updateListenerCount, appendChatMessage, pushReaction, pruneReaction, resetRoom, resetAll]);
+  }, [
+    activeEnabled,
+    isAuthenticated,
+    currentUser?.id,
+    setActiveRooms,
+    setCurrentRoom,
+    updateListenerCount,
+    appendChatMessage,
+    pushReaction,
+    pruneReaction,
+    resetRoom,
+    resetAll,
+  ]);
 
-  const isHost = Boolean(currentUser?.id && currentRoom?.hostId === currentUser.id);
-  const currentRoomId = currentRoom?.roomId;
+  const isHost = Boolean(currentUser?.id && currentHostId === currentUser.id);
 
   useEffect(() => {
     if (!activeEnabled || !isHost || !currentRoomId) return;
@@ -132,6 +146,23 @@ export function useRadioController(enabled: boolean) {
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [activeEnabled, isHost, currentRoomId]);
+}
+
+export function useRadioActions() {
+  const queryClient = useQueryClient();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const currentUser = useAuthStore((s) => s.user);
+  const activeRooms = useRadioStore((s) => s.activeRooms);
+  const currentRoom = useRadioStore((s) => s.currentRoom);
+  const isTunedIn = useRadioStore((s) => s.isTunedIn);
+  const isLoading = useRadioStore((s) => s.isLoadingRooms);
+  const setCurrentRoom = useRadioStore((s) => s.setCurrentRoom);
+  const setTunedIn = useRadioStore((s) => s.setTunedIn);
+  const setError = useRadioStore((s) => s.setError);
+  const resetRoom = useRadioStore((s) => s.resetRoom);
+
+  const isHost = Boolean(currentUser?.id && currentRoom?.hostId === currentUser.id);
+  const currentRoomId = currentRoom?.roomId;
 
   const emitAck = useCallback(<T extends SocketAckRes>(event: string, payload: Record<string, unknown>) => {
     return new Promise<T>((resolve, reject) => {
@@ -153,29 +184,40 @@ export function useRadioController(enabled: boolean) {
     });
   }, []);
 
-  const tuneIn = useCallback(async (roomId: string) => {
-    try {
-      setError(null);
-      if (isAuthenticated && SocketClient.isConnected()) {
-        try {
-          const res = await emitAck<SocketAckRes>('radio:join', { roomId });
-          if (res.room) setCurrentRoom(res.room, res.serverTime);
-        } catch {
-          const res = await ApiClient.get<{ success: boolean; data: RadioRoomState; serverTime?: number }>(`/radios/${roomId}`);
+  const refreshRooms = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['active-radios'] });
+  }, [queryClient]);
+
+  const tuneIn = useCallback(
+    async (roomId: string) => {
+      try {
+        setError(null);
+        if (isAuthenticated && SocketClient.isConnected()) {
+          try {
+            const res = await emitAck<SocketAckRes>('radio:join', { roomId });
+            if (res.room) setCurrentRoom(res.room, res.serverTime);
+          } catch {
+            const res = await ApiClient.get<{ success: boolean; data: RadioRoomState; serverTime?: number }>(
+              `/radios/${roomId}`
+            );
+            if (res?.data) setCurrentRoom(res.data, res.serverTime);
+          }
+        } else {
+          const res = await ApiClient.get<{ success: boolean; data: RadioRoomState; serverTime?: number }>(
+            `/radios/${roomId}`
+          );
           if (res?.data) setCurrentRoom(res.data, res.serverTime);
+          if (isAuthenticated && SocketClient.getSocket().connected) {
+            SocketClient.getSocket().emit('radio:join', { roomId });
+          }
         }
-      } else {
-        const res = await ApiClient.get<{ success: boolean; data: RadioRoomState; serverTime?: number }>(`/radios/${roomId}`);
-        if (res?.data) setCurrentRoom(res.data, res.serverTime);
-        if (isAuthenticated && SocketClient.getSocket().connected) {
-          SocketClient.getSocket().emit('radio:join', { roomId });
-        }
+        setTunedIn(true);
+      } catch (err: any) {
+        setError(err?.message || 'No se pudo sintonizar la radio.');
       }
-      setTunedIn(true);
-    } catch (err: any) {
-      setError(err?.message || 'No se pudo sintonizar la radio.');
-    }
-  }, [isAuthenticated, emitAck, setCurrentRoom, setTunedIn, setError]);
+    },
+    [isAuthenticated, emitAck, setCurrentRoom, setTunedIn, setError]
+  );
 
   const leaveRoom = useCallback(() => {
     const roomId = useRadioStore.getState().currentRoom?.roomId;
@@ -185,48 +227,76 @@ export function useRadioController(enabled: boolean) {
     resetRoom();
   }, [isAuthenticated, resetRoom]);
 
-  const createRoom = useCallback(async (input: { title: string; description?: string; initialTrackUrl?: string }) => {
-    const res = await ApiClient.post<{ success: boolean; data: RadioRoomState; serverTime?: number }>('/radios', input);
-    if (res?.data) {
-      setCurrentRoom(res.data, res.serverTime);
-      setTunedIn(true);
-      if (SocketClient.getSocket().connected) {
-        SocketClient.getSocket().emit('radio:join', { roomId: res.data.roomId }, (ackRes: SocketAckRes) => {
-          if (ackRes?.ok && ackRes.room) setCurrentRoom(ackRes.room, ackRes.serverTime);
-        });
+  const createRoom = useCallback(
+    async (input: { title: string; description?: string; initialTrackUrl?: string }) => {
+      const res = await ApiClient.post<{ success: boolean; data: RadioRoomState; serverTime?: number }>(
+        '/radios',
+        input
+      );
+      if (res?.data) {
+        setCurrentRoom(res.data, res.serverTime);
+        setTunedIn(true);
+        const totalTracks = (res.data.currentTrack ? 1 : 0) + res.data.queue.length;
+        if (totalTracks > 1) {
+          useToastStore.getState().showToast(`Radio creada con ${totalTracks} canciones de la playlist.`);
+        }
+        if (SocketClient.getSocket().connected) {
+          SocketClient.getSocket().emit('radio:join', { roomId: res.data.roomId }, (ackRes: SocketAckRes) => {
+            if (ackRes?.ok && ackRes.room) setCurrentRoom(ackRes.room, ackRes.serverTime);
+          });
+        }
       }
-    }
-    return res?.data;
-  }, [setCurrentRoom, setTunedIn]);
+      return res?.data;
+    },
+    [setCurrentRoom, setTunedIn]
+  );
 
-  const runHostAction = useCallback(async (socketEvent: string, restEndpoint: string, method: 'POST' | 'DELETE', body?: Record<string, unknown>) => {
-    const roomId = useRadioStore.getState().currentRoom?.roomId;
-    if (!roomId) return;
-    setError(null);
-    if (SocketClient.isConnected()) {
+  const runHostAction = useCallback(
+    async (
+      socketEvent: string,
+      restEndpoint: string,
+      method: 'POST' | 'DELETE',
+      body?: Record<string, unknown>
+    ): Promise<{ addedCount?: number } | undefined> => {
+      const roomId = useRadioStore.getState().currentRoom?.roomId;
+      if (!roomId) return undefined;
+      setError(null);
+      if (SocketClient.isConnected()) {
+        try {
+          const res = await emitAck<SocketAckRes>(socketEvent, { roomId, ...(body || {}) });
+          if (res.room) setCurrentRoom(res.room, res.serverTime);
+          return { addedCount: res.addedCount };
+        } catch {
+          // Fallback automático a REST si el socket falló o perdió el room
+        }
+      }
       try {
-        const res = await emitAck<SocketAckRes>(socketEvent, { roomId, ...(body || {}) });
-        if (res.room) setCurrentRoom(res.room, res.serverTime);
-        return;
-      } catch {
-        // Fallback automático a REST si el socket falló o perdió el room
+        const res =
+          method === 'POST'
+            ? await ApiClient.post<{ success: boolean; data: RadioRoomState; addedCount?: number; serverTime?: number }>(
+                restEndpoint,
+                body || {}
+              )
+            : await ApiClient.delete<{
+                success: boolean;
+                data: RadioRoomState;
+                addedCount?: number;
+                serverTime?: number;
+              }>(restEndpoint);
+        if (res?.data) setCurrentRoom(res.data, res.serverTime);
+        return { addedCount: res?.addedCount };
+      } catch (err: any) {
+        if (err?.status === 404) {
+          resetRoom();
+          useToastStore.getState().showToast('La transmisión de radio ya finalizó.');
+          return undefined;
+        }
+        setError(err?.message || 'Error ejecutando la acción en la radio.');
+        throw err;
       }
-    }
-    try {
-      const res = method === 'POST'
-        ? await ApiClient.post<{ success: boolean; data: RadioRoomState; serverTime?: number }>(restEndpoint, body || {})
-        : await ApiClient.delete<{ success: boolean; data: RadioRoomState; serverTime?: number }>(restEndpoint);
-      if (res?.data) setCurrentRoom(res.data, res.serverTime);
-    } catch (err: any) {
-      if (err?.status === 404) {
-        resetRoom();
-        useToastStore.getState().showToast('La transmisión de radio ya finalizó.');
-        return;
-      }
-      setError(err?.message || 'Error ejecutando la acción en la radio.');
-      throw err;
-    }
-  }, [emitAck, setCurrentRoom, setError, resetRoom]);
+    },
+    [emitAck, setCurrentRoom, setError, resetRoom]
+  );
 
   const endRoom = useCallback(async () => {
     const roomId = useRadioStore.getState().currentRoom?.roomId;
@@ -249,29 +319,44 @@ export function useRadioController(enabled: boolean) {
     }
   }, [emitAck, resetRoom]);
 
-  const sendChat = useCallback(async (content: string) => {
-    const roomId = useRadioStore.getState().currentRoom?.roomId;
-    if (!roomId) return;
-    await emitAck('radio:chat_message', { roomId, content });
-  }, [emitAck]);
+  const sendChat = useCallback(
+    async (content: string) => {
+      const roomId = useRadioStore.getState().currentRoom?.roomId;
+      if (!roomId) return;
+      await emitAck('radio:chat_message', { roomId, content });
+    },
+    [emitAck]
+  );
 
-  const sendReaction = useCallback((emoji: RadioReactionEmoji) => {
-    const roomId = useRadioStore.getState().currentRoom?.roomId;
-    if (!roomId || !isAuthenticated) return;
-    SocketClient.getSocket().emit('radio:reaction', { roomId, emoji });
-  }, [isAuthenticated]);
+  const sendReaction = useCallback(
+    (emoji: RadioReactionEmoji) => {
+      const roomId = useRadioStore.getState().currentRoom?.roomId;
+      if (!roomId || !isAuthenticated) return;
+      SocketClient.getSocket().emit('radio:reaction', { roomId, emoji });
+    },
+    [isAuthenticated]
+  );
 
-  const reportTrackEnded = useCallback((trackId: string) => {
-    const roomId = useRadioStore.getState().currentRoom?.roomId;
-    if (!roomId || !isHost) return;
-    void runHostAction('radio:track_ended', `/radios/${roomId}/control`, 'POST', { action: 'track_ended', trackId }).catch(() => {});
-  }, [isHost, runHostAction]);
+  const reportTrackEnded = useCallback(
+    (trackId: string) => {
+      const roomId = useRadioStore.getState().currentRoom?.roomId;
+      if (!roomId || !isHost) return;
+      void runHostAction('radio:track_ended', `/radios/${roomId}/control`, 'POST', {
+        action: 'track_ended',
+        trackId,
+      }).catch(() => {});
+    },
+    [isHost, runHostAction]
+  );
 
-  const reportDuration = useCallback((trackId: string, durationMs: number) => {
-    const roomId = useRadioStore.getState().currentRoom?.roomId;
-    if (!roomId || !isHost || durationMs <= 0) return;
-    SocketClient.getSocket().emit('radio:report_duration', { roomId, trackId, durationMs });
-  }, [isHost]);
+  const reportDuration = useCallback(
+    (trackId: string, durationMs: number) => {
+      const roomId = useRadioStore.getState().currentRoom?.roomId;
+      if (!roomId || !isHost || durationMs <= 0) return;
+      SocketClient.getSocket().emit('radio:report_duration', { roomId, trackId, durationMs });
+    },
+    [isHost]
+  );
 
   return {
     activeRooms,
@@ -280,24 +365,51 @@ export function useRadioController(enabled: boolean) {
     isHost,
     isLoading,
     isAuthenticated,
+    refreshRooms,
     createRoom,
     tuneIn,
     leaveRoom,
     endRoom,
-    addTrack: (urlOrId: string, title?: string) =>
-      runHostAction('radio:queue_add', `/radios/${currentRoomId}/queue`, 'POST', { urlOrId, provider: 'youtube', title }),
-    removeTrack: (itemId: string) =>
-      runHostAction('radio:queue_remove', `/radios/${currentRoomId}/queue/${itemId}`, 'DELETE', { itemId }),
-    play: () => runHostAction('radio:play', `/radios/${currentRoomId}/control`, 'POST', { action: 'play' }),
-    pause: () => runHostAction('radio:pause', `/radios/${currentRoomId}/control`, 'POST', { action: 'pause' }),
-    skip: () => runHostAction('radio:skip', `/radios/${currentRoomId}/control`, 'POST', { action: 'skip' }),
-    previous: () => runHostAction('radio:previous', `/radios/${currentRoomId}/control`, 'POST', { action: 'previous' }),
-    toggleLoop: () => runHostAction('radio:toggle_loop', `/radios/${currentRoomId}/control`, 'POST', { action: 'toggle_loop' }),
-    seek: (positionMs: number) =>
-      runHostAction('radio:seek', `/radios/${currentRoomId}/control`, 'POST', { action: 'seek', positionMs }),
+    addTrack: async (urlOrId: string, title?: string) => {
+      const res = await runHostAction('radio:queue_add', `/radios/${currentRoomId}/queue`, 'POST', {
+        urlOrId,
+        provider: 'youtube',
+        title,
+      });
+      const addedCount = res?.addedCount ?? 0;
+      if (addedCount > 1) {
+        useToastStore.getState().showToast(`Se agregaron ${addedCount} canciones de la playlist.`);
+      }
+    },
+    removeTrack: async (itemId: string) => {
+      await runHostAction('radio:queue_remove', `/radios/${currentRoomId}/queue/${itemId}`, 'DELETE', { itemId });
+    },
+    play: async () => {
+      await runHostAction('radio:play', `/radios/${currentRoomId}/control`, 'POST', { action: 'play' });
+    },
+    pause: async () => {
+      await runHostAction('radio:pause', `/radios/${currentRoomId}/control`, 'POST', { action: 'pause' });
+    },
+    skip: async () => {
+      await runHostAction('radio:skip', `/radios/${currentRoomId}/control`, 'POST', { action: 'skip' });
+    },
+    previous: async () => {
+      await runHostAction('radio:previous', `/radios/${currentRoomId}/control`, 'POST', { action: 'previous' });
+    },
+    toggleLoop: async () => {
+      await runHostAction('radio:toggle_loop', `/radios/${currentRoomId}/control`, 'POST', { action: 'toggle_loop' });
+    },
+    seek: async (positionMs: number) => {
+      await runHostAction('radio:seek', `/radios/${currentRoomId}/control`, 'POST', { action: 'seek', positionMs });
+    },
     sendChat,
     sendReaction,
     reportTrackEnded,
     reportDuration,
   };
+}
+
+export function useRadioController(enabled: boolean) {
+  useRadioSyncLifecycle(enabled);
+  return useRadioActions();
 }
