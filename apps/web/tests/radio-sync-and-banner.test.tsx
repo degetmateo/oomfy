@@ -13,10 +13,16 @@ import {
   shouldSkipDriftSeek,
 } from '../src/utils/radioSyncMath.js';
 import { RadioAsideBanner } from '../src/components/radio/RadioAsideBanner.js';
+import { RadioMiniBar } from '../src/components/radio/RadioMiniBar.js';
 import { RadioRuntimeHost } from '../src/components/radio/RadioRuntimeHost.js';
 import { Aside } from '../src/components/layout/Aside.js';
 import { YouTubeRadioPlayer } from '../src/components/radio/YouTubeRadioPlayer.js';
 import { RadioView } from '../src/views/RadioView.js';
+import {
+  clampFloatingPosition,
+  getDefaultMiniBarPosition,
+  RADIO_MINIBAR_STORAGE_KEY,
+} from '../src/hooks/useDraggableFloatingPosition.js';
 import { ApiClient } from '../src/services/api.js';
 import { SocketClient } from '../src/services/socket.js';
 import { useAuthStore } from '../src/stores/authStore.js';
@@ -45,6 +51,7 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.removeItem(RADIO_MINIBAR_STORAGE_KEY);
     useRadioStore.getState().resetAll();
     resetYouTubeLoaderForTests();
     useAuthStore.setState({
@@ -69,6 +76,7 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
   afterEach(() => {
     window.matchMedia = origMatchMedia;
     (window as any).YT = origYT;
+    window.localStorage.removeItem(RADIO_MINIBAR_STORAGE_KEY);
     useRadioStore.getState().resetAll();
   });
 
@@ -711,5 +719,117 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
     act(() => {
       useUIStore.setState({ isMobileChatRoomOpen: false });
     });
+  });
+
+  it('allows dragging RadioMiniBar across viewport, clamps bounds, suppresses click after drag, supports arrow keys, and persists position', () => {
+    expect(
+      clampFloatingPosition({ x: -50, y: 2000 }, { width: 288, height: 54 }, { width: 800, height: 600 })
+    ).toEqual({ x: 8, y: 538 });
+    expect(getDefaultMiniBarPosition({ width: 288, height: 54 }, { width: 800, height: 600 })).toEqual({
+      x: 500,
+      y: 72,
+    });
+
+    window.innerWidth = 1024;
+    window.innerHeight = 768;
+
+    useRadioStore.getState().setCurrentRoom({
+      roomId: 'room-drag-1',
+      hostId: 'u2',
+      hostUsername: 'dj_drag',
+      hostName: 'DJ Drag',
+      hostIconUrl: null,
+      title: 'Draggable FM',
+      description: '',
+      coverUrl: null,
+      status: 'playing',
+      createdAt: 1000,
+      startedAt: 1000,
+      pausedAtMs: 0,
+      isLoopEnabled: false,
+      peakListeners: 1,
+      tracksPlayedCount: 1,
+      queue: [],
+      listenerCount: 2,
+      historyCount: 0,
+      currentTrack: {
+        id: 'td1',
+        trackId: 'dQw4w9WgXcQ',
+        provider: 'youtube',
+        title: 'Floating Beat',
+        durationMs: 120_000,
+        addedBy: 'u2',
+        addedByUsername: 'dj_drag',
+        addedAt: 1000,
+      },
+    });
+    useRadioStore.getState().setTunedIn(true);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/chats']}>
+          <Routes>
+            <Route path="/chats" element={<RadioMiniBar />} />
+            <Route path="/radio" element={<div data-testid="radio-page-navigated">Radio Page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const origPointerEvent = (window as any).PointerEvent;
+    (window as any).PointerEvent = window.MouseEvent;
+    try {
+      const bar = screen.getByTestId('radio-mini-bar');
+      const handle = screen.getByTestId('radio-mini-bar-drag-handle');
+      const link = screen.getByRole('link', { name: /Draggable FM/i });
+
+      const defaultPos = getDefaultMiniBarPosition({ width: 288, height: 54 }, { width: 1024, height: 768 });
+      expect(bar.style.transform).toBe(`translate3d(${defaultPos.x}px, ${defaultPos.y}px, 0)`);
+
+      const dispatchWindowPointer = (type: string, coords?: { clientX: number; clientY: number }) => {
+        const ev = new window.MouseEvent(type, { bubbles: true, ...(coords || {}) });
+        if (type === 'pointerdown') Object.assign(ev, { pointerType: 'mouse' });
+        act(() => {
+          window.dispatchEvent(ev);
+        });
+      };
+
+      // Drag via link past 5px threshold -> moves bar, persists position, and prevents accidental navigation click
+      fireEvent.pointerDown(link, { button: 0, clientX: 500, clientY: 100 });
+      dispatchWindowPointer('pointermove', { clientX: 300, clientY: 220 });
+      dispatchWindowPointer('pointerup');
+
+      const expectedAfterDrag = clampFloatingPosition(
+        { x: defaultPos.x - 200, y: defaultPos.y + 120 },
+        { width: 288, height: 54 },
+        { width: 1024, height: 768 }
+      );
+      expect(bar.style.transform).toBe(`translate3d(${expectedAfterDrag.x}px, ${expectedAfterDrag.y}px, 0)`);
+      expect(JSON.parse(window.localStorage.getItem(RADIO_MINIBAR_STORAGE_KEY) || '{}')).toEqual(expectedAfterDrag);
+
+      // Click fired right after drag must NOT navigate away to /radio
+      fireEvent.click(link);
+      expect(screen.queryByTestId('radio-page-navigated')).toBeNull();
+
+      // Keyboard arrow nudge updates position & persists
+      fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+      fireEvent.keyDown(handle, { key: 'ArrowDown' });
+      const expectedAfterArrows = clampFloatingPosition(
+        { x: expectedAfterDrag.x - 24, y: expectedAfterDrag.y + 24 },
+        { width: 288, height: 54 },
+        { width: 1024, height: 768 }
+      );
+      expect(bar.style.transform).toBe(`translate3d(${expectedAfterArrows.x}px, ${expectedAfterArrows.y}px, 0)`);
+      expect(JSON.parse(window.localStorage.getItem(RADIO_MINIBAR_STORAGE_KEY) || '{}')).toEqual(expectedAfterArrows);
+
+      // Clicking without dragging navigates normally to /radio
+      fireEvent.pointerDown(link, { button: 0, clientX: 300, clientY: 220 });
+      dispatchWindowPointer('pointerup');
+      fireEvent.click(link);
+      expect(screen.getByTestId('radio-page-navigated')).toBeInTheDocument();
+    } finally {
+      (window as any).PointerEvent = origPointerEvent;
+    }
   });
 });
