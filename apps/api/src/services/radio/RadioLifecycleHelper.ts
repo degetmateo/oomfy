@@ -124,11 +124,12 @@ export class RadioLifecycleHelper {
   }
 
   public static async hydrateRoomState(store: RadioStatePort, room: RadioRoomRecord): Promise<RadioRoomState> {
-    const [queue, listenerCount] = await Promise.all([
+    const [queue, history, listenerCount] = await Promise.all([
       store.getQueue(room.roomId),
+      store.getHistory(room.roomId),
       store.getListenerCount(room.roomId),
     ]);
-    return { ...room, queue, listenerCount };
+    return { ...room, queue, listenerCount, historyCount: history.length };
   }
 
   public static toDirectorySummary(state: RadioRoomState): RadioRoomSummary {
@@ -146,6 +147,7 @@ export class RadioLifecycleHelper {
       currentTrack: state.currentTrack,
       startedAt: state.startedAt,
       pausedAtMs: state.pausedAtMs,
+      isLoopEnabled: state.isLoopEnabled,
       listenerCount: state.listenerCount,
       queueLength: state.queue.length,
     };

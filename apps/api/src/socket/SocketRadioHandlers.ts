@@ -6,6 +6,7 @@ import {
   RadioReactionSchema,
   RadioRoomIdParamSchema,
   RadioSeekSchema,
+  RadioToggleLoopSchema,
 } from '@oomfy/shared';
 import { radioSocketRoom } from '../services/radio/RadioBroadcastBus.js';
 import { RadioActor, RadioService } from '../services/radio/RadioService.js';
@@ -99,6 +100,18 @@ export function registerRadioSocketHandlers(
 
   socket.on('radio:skip', (payload: { roomId?: string }, ack?: SocketAck) =>
     void handle(ack, async () => ({ room: await RadioService.skip(parseRoomId(payload?.roomId), user.id) }))
+  );
+
+  socket.on('radio:previous', (payload: { roomId?: string }, ack?: SocketAck) =>
+    void handle(ack, async () => ({ room: await RadioService.previous(parseRoomId(payload?.roomId), user.id) }))
+  );
+
+  socket.on('radio:toggle_loop', (payload: { roomId?: string; enabled?: boolean }, ack?: SocketAck) =>
+    void handle(ack, async () => {
+      const roomId = parseRoomId(payload?.roomId);
+      const { enabled } = RadioToggleLoopSchema.parse({ enabled: payload?.enabled });
+      return { room: await RadioService.toggleLoop(roomId, user.id, enabled) };
+    })
   );
 
   socket.on('radio:seek', (payload: { roomId?: string; positionMs?: number }, ack?: SocketAck) =>

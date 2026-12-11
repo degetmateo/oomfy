@@ -4,9 +4,11 @@ import {
   RADIO_ACTIVE_ROOMS_KEY,
   RADIO_CHAT_RATE_MAX,
   RADIO_CHAT_RATE_WINDOW_SEC,
+  RADIO_HISTORY_MAX,
   RADIO_ROOM_TTL_SEC,
   RadioStatePort,
   radioChatRateKey,
+  radioHistoryKey,
   radioListenersKey,
   radioQueueKey,
   radioRoomKey,
@@ -27,6 +29,7 @@ function serializeRoom(room: RadioRoomRecord): Record<string, string> {
     currentTrack: room.currentTrack ? JSON.stringify(room.currentTrack) : '',
     startedAt: String(room.startedAt),
     pausedAtMs: String(room.pausedAtMs),
+    isLoopEnabled: room.isLoopEnabled ? 'true' : 'false',
     peakListeners: String(room.peakListeners),
     tracksPlayedCount: String(room.tracksPlayedCount),
   };
@@ -52,6 +55,7 @@ function parseRoom(raw: Record<string, string> | null): RadioRoomRecord | null {
     currentTrack,
     startedAt: Number(raw.startedAt) || 0,
     pausedAtMs: Number(raw.pausedAtMs) || 0,
+    isLoopEnabled: raw.isLoopEnabled === 'true',
     peakListeners: Number(raw.peakListeners) || 0,
     tracksPlayedCount: Number(raw.tracksPlayedCount) || 0,
   };
@@ -75,7 +79,7 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
 
   public async deleteRoomAllKeys(roomId: string): Promise<void> {
     const p = this.writeClient.pipeline();
-    p.del(radioRoomKey(roomId), radioQueueKey(roomId), radioListenersKey(roomId));
+    p.del(radioRoomKey(roomId), radioQueueKey(roomId), radioHistoryKey(roomId), radioListenersKey(roomId));
     p.zrem(RADIO_ACTIVE_ROOMS_KEY, roomId);
     await p.exec();
   }
@@ -84,6 +88,7 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
     const p = this.writeClient.pipeline();
     p.expire(radioRoomKey(roomId), RADIO_ROOM_TTL_SEC);
     p.expire(radioQueueKey(roomId), RADIO_ROOM_TTL_SEC);
+    p.expire(radioHistoryKey(roomId), RADIO_ROOM_TTL_SEC);
     p.expire(radioListenersKey(roomId), RADIO_ROOM_TTL_SEC);
     await p.exec();
   }
@@ -108,6 +113,36 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
     return parsed;
   }
 
+  private async replaceList(key: string, tracks: RadioTrack[]): Promise<void> {
+    const p = this.writeClient.pipeline();
+    p.del(key);
+    if (tracks.length > 0) {
+      p.rpush(key, ...tracks.map((t) => JSON.stringify(t)));
+      p.expire(key, RADIO_ROOM_TTL_SEC);
+    }
+    await p.exec();
+  }
+
+  public async setQueue(roomId: string, tracks: RadioTrack[]): Promise<void> {
+    await this.replaceList(radioQueueKey(roomId), tracks);
+  }
+
+  public async getHistory(roomId: string): Promise<RadioTrack[]> {
+    const items = await this.readClient.lrange<string>(radioHistoryKey(roomId), 0, -1);
+    if (!Array.isArray(items)) return [];
+    const parsed: RadioTrack[] = [];
+    for (const raw of items) {
+      try {
+        parsed.push(typeof raw === 'string' ? (JSON.parse(raw) as RadioTrack) : (raw as RadioTrack));
+      } catch { /* ignore malformed entry */ }
+    }
+    return parsed;
+  }
+
+  public async setHistory(roomId: string, tracks: RadioTrack[]): Promise<void> {
+    await this.replaceList(radioHistoryKey(roomId), tracks.slice(-RADIO_HISTORY_MAX));
+  }
+
   public async shiftQueueTrack(roomId: string): Promise<RadioTrack | null> {
     const raw = await this.writeClient.lpop<string>(radioQueueKey(roomId));
     if (!raw) return null;
@@ -117,17 +152,10 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
   }
 
   public async removeQueueTrack(roomId: string, trackItemId: string): Promise<boolean> {
-    const qKey = radioQueueKey(roomId);
     const current = await this.getQueue(roomId);
     const next = current.filter((t) => t.id !== trackItemId);
     if (next.length === current.length) return false;
-    const p = this.writeClient.pipeline();
-    p.del(qKey);
-    if (next.length > 0) {
-      p.rpush(qKey, ...next.map((t) => JSON.stringify(t)));
-      p.expire(qKey, RADIO_ROOM_TTL_SEC);
-    }
-    await p.exec();
+    await this.setQueue(roomId, next);
     return true;
   }
 

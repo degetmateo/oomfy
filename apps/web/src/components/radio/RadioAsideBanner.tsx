@@ -1,9 +1,10 @@
 import React from 'react';
-import { Headphones, Pause, Play, Plus, Power, Radio, SkipForward, Volume2, VolumeX, LogOut } from 'lucide-react';
+import { Headphones, Plus, Radio, Volume2, VolumeX, LogOut } from 'lucide-react';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useRadioController } from '../../hooks/useRadioController.js';
 import { useRadioStore } from '../../stores/radioStore.js';
 import { RadioCreateModal } from './RadioCreateModal.js';
+import { RadioHostControls } from './RadioHostControls.js';
 import { RadioLivePanel } from './RadioLivePanel.js';
 import { YouTubeRadioPlayer } from './YouTubeRadioPlayer.js';
 
@@ -38,6 +39,8 @@ const RadioAsideBannerBase: React.FC = () => {
     play,
     pause,
     skip,
+    previous,
+    toggleLoop,
     sendChat,
     sendReaction,
     reportTrackEnded,
@@ -83,10 +86,17 @@ const RadioAsideBannerBase: React.FC = () => {
                 Host @{currentRoom.hostUsername}
               </p>
             </div>
-            <span aria-live="polite" className="inline-flex items-center gap-1 text-[10px] font-bold text-brand-400 px-1.5 py-0.5 border border-brand-500/40 bg-brand-500/10 flex-shrink-0">
-              <Headphones className="w-3 h-3" aria-hidden="true" />
-              {currentRoom.listenerCount}
-            </span>
+            <div className="flex items-center gap-1 flex-shrink-0">
+              {currentRoom.isLoopEnabled && (
+                <span className="text-[9px] font-bold uppercase text-brand-400 px-1 py-0.5 border border-brand-500/40 bg-brand-500/10">
+                  BUCLE
+                </span>
+              )}
+              <span aria-live="polite" className="inline-flex items-center gap-1 text-[10px] font-bold text-brand-400 px-1.5 py-0.5 border border-brand-500/40 bg-brand-500/10">
+                <Headphones className="w-3 h-3" aria-hidden="true" />
+                {currentRoom.listenerCount}
+              </span>
+            </div>
           </div>
 
           {currentRoom.currentTrack && (
@@ -106,60 +116,31 @@ const RadioAsideBannerBase: React.FC = () => {
             onDurationDetected={reportDuration}
           />
 
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMuted(!isMuted)}
-                aria-label={isMuted ? 'Activar sonido' : 'Silenciar radio'}
-                className="p-1 border border-dark-border text-dark-muted hover:text-white"
-              >
-                {isMuted ? <VolumeX className="w-3.5 h-3.5" aria-hidden="true" /> : <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={isMuted ? 0 : volume}
-                aria-label="Volumen de la radio"
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setMuted(v === 0);
-                  setVolume(v);
-                }}
-                className="w-20 accent-brand-500 cursor-pointer"
-              />
-            </div>
-
-            <div className="flex items-center gap-1">
-              {isHost && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void (currentRoom.status === 'playing' ? pause() : play())}
-                    aria-label={currentRoom.status === 'playing' ? 'Pausar radio' : 'Reproducir radio'}
-                    className="p-1.5 bg-brand-500 text-black hover:bg-brand-400"
-                  >
-                    {currentRoom.status === 'playing' ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void skip()}
-                    aria-label="Siguiente canción"
-                    className="p-1.5 border border-dark-border text-white hover:border-brand-500"
-                  >
-                    <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void endRoom()}
-                    aria-label="Finalizar radio"
-                    className="p-1.5 border border-red-500/60 text-red-400 hover:bg-red-500/20"
-                  >
-                    <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </>
-              )}
+          <div className={`flex ${isHost ? 'flex-col gap-2' : 'items-center justify-between gap-2'} pt-1`}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMuted(!isMuted)}
+                  aria-label={isMuted ? 'Activar sonido' : 'Silenciar radio'}
+                  className="p-1 border border-dark-border text-dark-muted hover:text-white"
+                >
+                  {isMuted ? <VolumeX className="w-3.5 h-3.5" aria-hidden="true" /> : <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={isMuted ? 0 : volume}
+                  aria-label="Volumen de la radio"
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setMuted(v === 0);
+                    setVolume(v);
+                  }}
+                  className="w-24 accent-brand-500 cursor-pointer"
+                />
+              </div>
               {!isHost && (
                 <button
                   type="button"
@@ -172,6 +153,22 @@ const RadioAsideBannerBase: React.FC = () => {
                 </button>
               )}
             </div>
+
+            {isHost && (
+              <div className="flex items-center justify-end">
+                <RadioHostControls
+                  status={currentRoom.status}
+                  isLoopEnabled={Boolean(currentRoom.isLoopEnabled)}
+                  hasCurrentTrack={Boolean(currentRoom.currentTrack)}
+                  historyCount={currentRoom.historyCount ?? 0}
+                  onPrevious={() => { void previous().catch(() => {}); }}
+                  onTogglePlay={() => { void (currentRoom.status === 'playing' ? pause() : play()).catch(() => {}); }}
+                  onSkip={() => { void skip().catch(() => {}); }}
+                  onToggleLoop={() => { void toggleLoop().catch(() => {}); }}
+                  onEndRoom={() => { void endRoom().catch(() => {}); }}
+                />
+              </div>
+            )}
           </div>
 
           <RadioLivePanel

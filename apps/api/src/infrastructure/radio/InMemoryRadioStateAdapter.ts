@@ -2,6 +2,7 @@ import { RadioRoomRecord, RadioTrack } from '@oomfy/shared';
 import {
   RADIO_CHAT_RATE_MAX,
   RADIO_CHAT_RATE_WINDOW_SEC,
+  RADIO_HISTORY_MAX,
   RADIO_ROOM_TTL_SEC,
   RadioStatePort,
 } from './RadioStatePort.js';
@@ -14,6 +15,7 @@ interface TimedEntry<T> {
 export class InMemoryRadioStateAdapter implements RadioStatePort {
   private rooms = new Map<string, TimedEntry<RadioRoomRecord>>();
   private queues = new Map<string, TimedEntry<RadioTrack[]>>();
+  private histories = new Map<string, TimedEntry<RadioTrack[]>>();
   private listeners = new Map<string, TimedEntry<Set<string>>>();
   private activeScores = new Map<string, number>();
   private chatRates = new Map<string, { count: number; expiresAt: number }>();
@@ -24,6 +26,7 @@ export class InMemoryRadioStateAdapter implements RadioStatePort {
     const now = Date.now();
     for (const [k, v] of this.rooms.entries()) if (v.expiresAt <= now) this.rooms.delete(k);
     for (const [k, v] of this.queues.entries()) if (v.expiresAt <= now) this.queues.delete(k);
+    for (const [k, v] of this.histories.entries()) if (v.expiresAt <= now) this.histories.delete(k);
     for (const [k, v] of this.listeners.entries()) if (v.expiresAt <= now) this.listeners.delete(k);
     for (const [k, v] of this.chatRates.entries()) if (v.expiresAt <= now) this.chatRates.delete(k);
   }
@@ -41,6 +44,7 @@ export class InMemoryRadioStateAdapter implements RadioStatePort {
   public async deleteRoomAllKeys(roomId: string): Promise<void> {
     this.rooms.delete(roomId);
     this.queues.delete(roomId);
+    this.histories.delete(roomId);
     this.listeners.delete(roomId);
     this.activeScores.delete(roomId);
   }
@@ -49,6 +53,7 @@ export class InMemoryRadioStateAdapter implements RadioStatePort {
     const exp = Date.now() + this.ttlMs();
     const r = this.rooms.get(roomId); if (r) r.expiresAt = exp;
     const q = this.queues.get(roomId); if (q) q.expiresAt = exp;
+    const h = this.histories.get(roomId); if (h) h.expiresAt = exp;
     const l = this.listeners.get(roomId); if (l) l.expiresAt = exp;
   }
 
@@ -62,6 +67,24 @@ export class InMemoryRadioStateAdapter implements RadioStatePort {
   public async getQueue(roomId: string): Promise<RadioTrack[]> {
     this.pruneExpired();
     return structuredClone(this.queues.get(roomId)?.value ?? []);
+  }
+
+  public async setQueue(roomId: string, tracks: RadioTrack[]): Promise<void> {
+    this.pruneExpired();
+    this.queues.set(roomId, { value: structuredClone(tracks), expiresAt: Date.now() + this.ttlMs() });
+  }
+
+  public async getHistory(roomId: string): Promise<RadioTrack[]> {
+    this.pruneExpired();
+    return structuredClone(this.histories.get(roomId)?.value ?? []);
+  }
+
+  public async setHistory(roomId: string, tracks: RadioTrack[]): Promise<void> {
+    this.pruneExpired();
+    this.histories.set(roomId, {
+      value: structuredClone(tracks.slice(-RADIO_HISTORY_MAX)),
+      expiresAt: Date.now() + this.ttlMs(),
+    });
   }
 
   public async shiftQueueTrack(roomId: string): Promise<RadioTrack | null> {
@@ -137,6 +160,7 @@ export class InMemoryRadioStateAdapter implements RadioStatePort {
   public clear(): void {
     this.rooms.clear();
     this.queues.clear();
+    this.histories.clear();
     this.listeners.clear();
     this.activeScores.clear();
     this.chatRates.clear();

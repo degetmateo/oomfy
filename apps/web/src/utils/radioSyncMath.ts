@@ -61,3 +61,33 @@ export function formatRadioTime(ms: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return hours > 0 ? `${hours}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
 }
+
+export const RADIO_END_SEEK_GUARD_MS = 1500;
+
+export function shouldSkipDriftSeek(
+  playerState: number | undefined,
+  expectedMs: number,
+  durationMs: number
+): boolean {
+  if (playerState === 0) {
+    return true;
+  }
+  if (durationMs > 0 && expectedMs >= durationMs - RADIO_END_SEEK_GUARD_MS) {
+    return true;
+  }
+  return false;
+}
+
+export function hasTrackPlaybackRestarted(
+  prevTrackId: string | null,
+  nextTrackId: string | null,
+  prevStartedAt: number,
+  nextStartedAt: number
+): boolean {
+  return (
+    prevTrackId !== null &&
+    prevTrackId === nextTrackId &&
+    nextStartedAt > 0 &&
+    prevStartedAt !== nextStartedAt
+  );
+}

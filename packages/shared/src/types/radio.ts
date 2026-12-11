@@ -29,6 +29,7 @@ export interface RadioRoomRecord {
   currentTrack: RadioTrack | null;
   startedAt: number;
   pausedAtMs: number;
+  isLoopEnabled: boolean;
   peakListeners: number;
   tracksPlayedCount: number;
 }
@@ -36,6 +37,7 @@ export interface RadioRoomRecord {
 export interface RadioRoomState extends RadioRoomRecord {
   queue: RadioTrack[];
   listenerCount: number;
+  historyCount: number;
 }
 
 export interface RadioRoomSummary {
@@ -52,6 +54,7 @@ export interface RadioRoomSummary {
   currentTrack: RadioTrack | null;
   startedAt: number;
   pausedAtMs: number;
+  isLoopEnabled: boolean;
   listenerCount: number;
   queueLength: number;
 }

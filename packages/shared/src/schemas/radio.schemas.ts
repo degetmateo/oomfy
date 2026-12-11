@@ -44,8 +44,14 @@ export const RadioSeekSchema = z.object({
 });
 
 export const RadioControlSchema = z.object({
-  action: z.enum(['play', 'pause', 'skip', 'seek']),
+  action: z.enum(['play', 'pause', 'skip', 'previous', 'seek', 'toggle_loop', 'track_ended']),
   positionMs: z.number().min(0).max(12 * 3600 * 1000).optional(),
+  loopEnabled: z.boolean().optional(),
+  trackId: z.string().trim().max(64).optional(),
+});
+
+export const RadioToggleLoopSchema = z.object({
+  enabled: z.boolean().optional(),
 });
 
 export const RadioChatMessageSchema = z.object({

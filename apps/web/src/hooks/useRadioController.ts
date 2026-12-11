@@ -24,6 +24,8 @@ interface SocketAckRes {
   room?: RadioRoomState;
 }
 
+const SOCKET_ACK_TIMEOUT_MS = 6000;
+
 export function useRadioController(enabled: boolean) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const currentUser = useAuthStore((s) => s.user);
@@ -85,6 +87,14 @@ export function useRadioController(enabled: boolean) {
         useToastStore.getState().showToast('La transmisión de radio ha finalizado.');
       }
     };
+    const onConnect = () => {
+      const state = useRadioStore.getState();
+      if (state.isTunedIn && state.currentRoom?.roomId) {
+        socket.emit('radio:join', { roomId: state.currentRoom.roomId }, (ack?: SocketAckRes) => {
+          if (ack?.ok && ack.room) setCurrentRoom(ack.room, ack.serverTime);
+        });
+      }
+    };
 
     socket.on('radio:rooms_updated', onRoomsUpdated);
     socket.on('radio:state_updated', onStateUpdated);
@@ -92,6 +102,7 @@ export function useRadioController(enabled: boolean) {
     socket.on('radio:chat_message', onChatMessage);
     socket.on('radio:reaction', onReaction);
     socket.on('radio:ended', onEnded);
+    socket.on('connect', onConnect);
 
     return () => {
       socket.off('radio:rooms_updated', onRoomsUpdated);
@@ -100,6 +111,7 @@ export function useRadioController(enabled: boolean) {
       socket.off('radio:chat_message', onChatMessage);
       socket.off('radio:reaction', onReaction);
       socket.off('radio:ended', onEnded);
+      socket.off('connect', onConnect);
     };
   }, [enabled, isAuthenticated, currentUser?.id, setActiveRooms, setCurrentRoom, updateListenerCount, appendChatMessage, pushReaction, pruneReaction, resetRoom]);
 
@@ -131,7 +143,17 @@ export function useRadioController(enabled: boolean) {
   const emitAck = useCallback(<T extends SocketAckRes>(event: string, payload: Record<string, unknown>) => {
     return new Promise<T>((resolve, reject) => {
       const socket = SocketClient.getSocket();
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('Tiempo de espera agotado en la radio.'));
+      }, SOCKET_ACK_TIMEOUT_MS);
+
       socket.emit(event, payload, (res: T) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         if (!res?.ok) reject(new Error(res?.error || 'Error de radio.'));
         else resolve(res);
       });
@@ -142,8 +164,13 @@ export function useRadioController(enabled: boolean) {
     try {
       setError(null);
       if (isAuthenticated && SocketClient.isConnected()) {
-        const res = await emitAck<SocketAckRes>('radio:join', { roomId });
-        if (res.room) setCurrentRoom(res.room, res.serverTime);
+        try {
+          const res = await emitAck<SocketAckRes>('radio:join', { roomId });
+          if (res.room) setCurrentRoom(res.room, res.serverTime);
+        } catch {
+          const res = await ApiClient.get<{ success: boolean; data: RadioRoomState; serverTime?: number }>(`/radios/${roomId}`);
+          if (res?.data) setCurrentRoom(res.data, res.serverTime);
+        }
       } else {
         const res = await ApiClient.get<{ success: boolean; data: RadioRoomState; serverTime?: number }>(`/radios/${roomId}`);
         if (res?.data) setCurrentRoom(res.data, res.serverTime);
@@ -182,26 +209,51 @@ export function useRadioController(enabled: boolean) {
   const runHostAction = useCallback(async (socketEvent: string, restEndpoint: string, method: 'POST' | 'DELETE', body?: Record<string, unknown>) => {
     const roomId = useRadioStore.getState().currentRoom?.roomId;
     if (!roomId) return;
+    setError(null);
     if (SocketClient.isConnected()) {
-      const res = await emitAck<SocketAckRes>(socketEvent, { roomId, ...(body || {}) });
-      if (res.room) setCurrentRoom(res.room, res.serverTime);
-      return;
+      try {
+        const res = await emitAck<SocketAckRes>(socketEvent, { roomId, ...(body || {}) });
+        if (res.room) setCurrentRoom(res.room, res.serverTime);
+        return;
+      } catch {
+        // Fallback automático a REST si el socket falló o perdió el room
+      }
     }
-    const res = method === 'POST'
-      ? await ApiClient.post<{ success: boolean; data: RadioRoomState; serverTime?: number }>(restEndpoint, body || {})
-      : await ApiClient.delete<{ success: boolean; data: RadioRoomState; serverTime?: number }>(restEndpoint);
-    if (res?.data) setCurrentRoom(res.data, res.serverTime);
-  }, [emitAck, setCurrentRoom]);
+    try {
+      const res = method === 'POST'
+        ? await ApiClient.post<{ success: boolean; data: RadioRoomState; serverTime?: number }>(restEndpoint, body || {})
+        : await ApiClient.delete<{ success: boolean; data: RadioRoomState; serverTime?: number }>(restEndpoint);
+      if (res?.data) setCurrentRoom(res.data, res.serverTime);
+    } catch (err: any) {
+      if (err?.status === 404) {
+        resetRoom();
+        useToastStore.getState().showToast('La transmisión de radio ya finalizó.');
+        return;
+      }
+      setError(err?.message || 'Error ejecutando la acción en la radio.');
+      throw err;
+    }
+  }, [emitAck, setCurrentRoom, setError, resetRoom]);
 
   const endRoom = useCallback(async () => {
     const roomId = useRadioStore.getState().currentRoom?.roomId;
-    if (!roomId) return;
-    if (SocketClient.isConnected()) {
-      await emitAck('radio:end', { roomId });
-    } else {
-      await ApiClient.delete(`/radios/${roomId}`);
+    if (!roomId) {
+      resetRoom();
+      return;
     }
-    resetRoom();
+    try {
+      if (SocketClient.isConnected()) {
+        try {
+          await emitAck('radio:end', { roomId });
+          return;
+        } catch {
+          // Fallback REST si falló el socket ack
+        }
+      }
+      await ApiClient.delete(`/radios/${roomId}`).catch(() => {});
+    } finally {
+      resetRoom();
+    }
   }, [emitAck, resetRoom]);
 
   const sendChat = useCallback(async (content: string) => {
@@ -219,8 +271,8 @@ export function useRadioController(enabled: boolean) {
   const reportTrackEnded = useCallback((trackId: string) => {
     const roomId = useRadioStore.getState().currentRoom?.roomId;
     if (!roomId || !isHost) return;
-    SocketClient.getSocket().emit('radio:track_ended', { roomId, trackId });
-  }, [isHost]);
+    void runHostAction('radio:track_ended', `/radios/${roomId}/control`, 'POST', { action: 'track_ended', trackId }).catch(() => {});
+  }, [isHost, runHostAction]);
 
   const reportDuration = useCallback((trackId: string, durationMs: number) => {
     const roomId = useRadioStore.getState().currentRoom?.roomId;
@@ -246,6 +298,8 @@ export function useRadioController(enabled: boolean) {
     play: () => runHostAction('radio:play', `/radios/${currentRoomId}/control`, 'POST', { action: 'play' }),
     pause: () => runHostAction('radio:pause', `/radios/${currentRoomId}/control`, 'POST', { action: 'pause' }),
     skip: () => runHostAction('radio:skip', `/radios/${currentRoomId}/control`, 'POST', { action: 'skip' }),
+    previous: () => runHostAction('radio:previous', `/radios/${currentRoomId}/control`, 'POST', { action: 'previous' }),
+    toggleLoop: () => runHostAction('radio:toggle_loop', `/radios/${currentRoomId}/control`, 'POST', { action: 'toggle_loop' }),
     seek: (positionMs: number) =>
       runHostAction('radio:seek', `/radios/${currentRoomId}/control`, 'POST', { action: 'seek', positionMs }),
     sendChat,

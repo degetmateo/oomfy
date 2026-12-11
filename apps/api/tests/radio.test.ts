@@ -185,4 +185,59 @@ describe('oomfy Radio MVP API & Realtime Sync Service', () => {
     );
     await expect(RadioService.getRoomState(r1.roomId)).rejects.toThrow();
   });
+
+  it('keeps room responsive after final track ends without loop, supports previous(), and cycles tracks indefinitely with loop enabled', async () => {
+    const r = await RadioService.createRoom(hostUser, {
+      title: 'Loop & History FM',
+      initialTrackUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      initialTrackTitle: 'Track Uno',
+    });
+    await RadioService.addTrackToQueue(r.roomId, hostUser, {
+      urlOrId: 'https://youtu.be/LXb3EKWsInQ',
+      title: 'Track Dos',
+      durationMs: 90_000,
+    });
+
+    // Skip to Track Dos -> ends last track without loop
+    const onSecond = await RadioService.skip(r.roomId, hostUser.id);
+    expect(onSecond.currentTrack?.trackId).toBe('LXb3EKWsInQ');
+    expect(onSecond.historyCount).toBe(1);
+
+    const finished = await RadioService.handleTrackEnded(r.roomId, hostUser.id, 'LXb3EKWsInQ');
+    expect(finished.currentTrack).toBeNull();
+    expect(finished.status).toBe('paused');
+    expect(finished.historyCount).toBe(2);
+
+    // Host can press previous() after finishing all tracks without loop
+    const backToDos = await RadioService.previous(r.roomId, hostUser.id);
+    expect(backToDos.currentTrack?.trackId).toBe('LXb3EKWsInQ');
+    expect(backToDos.status).toBe('playing');
+
+    // Host can toggle loop via REST and cycle seamlessly across both tracks
+    const loopRes = await request(server.app)
+      .post(`/api/radios/${r.roomId}/control`)
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ action: 'toggle_loop' });
+    expect(loopRes.status).toBe(200);
+    expect(loopRes.body.data.isLoopEnabled).toBe(true);
+
+    // Ending Track Dos in loop mode wraps cleanly back to Track Uno and queues Track Dos
+    const looped = await RadioService.handleTrackEnded(r.roomId, hostUser.id, 'LXb3EKWsInQ');
+    expect(looped.currentTrack?.trackId).toBe('dQw4w9WgXcQ');
+    expect(looped.status).toBe('playing');
+    expect(looped.queue).toHaveLength(1);
+    expect(looped.queue[0].trackId).toBe('LXb3EKWsInQ');
+
+    // Previous on first track in loop mode wraps to Track Dos
+    const prevWrap = await request(server.app)
+      .post(`/api/radios/${r.roomId}/control`)
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ action: 'previous' });
+    expect(prevWrap.status).toBe(200);
+    expect(prevWrap.body.data.currentTrack?.trackId).toBe('LXb3EKWsInQ');
+
+    // Host can still end the room cleanly at any time
+    const ended = await RadioService.endRoom(r.roomId, hostUser.id, 'host_ended');
+    expect(ended.reason).toBe('host_ended');
+  });
 });

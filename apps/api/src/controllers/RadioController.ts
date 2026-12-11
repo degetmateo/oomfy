@@ -61,7 +61,12 @@ export class RadioController {
   public static async control(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { roomId } = req.params;
-      const { action, positionMs } = req.body as { action: 'play' | 'pause' | 'skip' | 'seek'; positionMs?: number };
+      const { action, positionMs, loopEnabled, trackId } = req.body as {
+        action: 'play' | 'pause' | 'skip' | 'previous' | 'seek' | 'toggle_loop' | 'track_ended';
+        positionMs?: number;
+        loopEnabled?: boolean;
+        trackId?: string;
+      };
       const uid = req.user!.id;
       const room =
         action === 'play'
@@ -70,7 +75,13 @@ export class RadioController {
             ? await RadioService.pause(roomId, uid)
             : action === 'skip'
               ? await RadioService.skip(roomId, uid)
-              : await RadioService.seek(roomId, uid, positionMs ?? 0);
+              : action === 'previous'
+                ? await RadioService.previous(roomId, uid)
+                : action === 'toggle_loop'
+                  ? await RadioService.toggleLoop(roomId, uid, loopEnabled)
+                  : action === 'track_ended'
+                    ? await RadioService.handleTrackEnded(roomId, uid, trackId || '')
+                    : await RadioService.seek(roomId, uid, positionMs ?? 0);
       res.status(200).json({ success: true, data: room, serverTime: Date.now() });
     } catch (err) {
       next(err);

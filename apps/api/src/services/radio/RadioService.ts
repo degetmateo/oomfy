@@ -16,6 +16,7 @@ import { RadioStateRegistry } from '../../infrastructure/radio/RadioStateRegistr
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { RadioBroadcastBus } from './RadioBroadcastBus.js';
 import { RadioLifecycleHelper } from './RadioLifecycleHelper.js';
+import { computeNextTrackTransition, computePreviousTrackTransition } from './RadioPlaylistEngine.js';
 import { RadioTrackResolver } from './RadioTrackResolver.js';
 
 export interface RadioActor {
@@ -57,9 +58,15 @@ export class RadioService {
     const elapsedMs = Math.max(0, Date.now() - room.startedAt);
     const remainingMs = Math.max(0, room.currentTrack.durationMs - elapsedMs);
     const expectedTrackId = room.currentTrack.trackId;
+    const expectedStartedAt = room.startedAt;
     RadioLifecycleHelper.scheduleTrackAdvance(room.roomId, remainingMs, async () => {
       const fresh = await this.store().getRoom(room.roomId);
-      if (!fresh || fresh.status !== 'playing' || fresh.currentTrack?.trackId !== expectedTrackId) return;
+      if (
+        !fresh ||
+        fresh.status !== 'playing' ||
+        fresh.currentTrack?.trackId !== expectedTrackId ||
+        fresh.startedAt !== expectedStartedAt
+      ) return;
       await this.advanceQueueInternal(fresh, 'auto_advance');
     });
   }
@@ -76,26 +83,41 @@ export class RadioService {
     return rooms;
   }
 
-  private static async advanceQueueInternal(room: RadioRoomRecord, reason: string): Promise<RadioRoomState> {
-    const nextTrack = await this.store().shiftQueueTrack(room.roomId);
+  private static async applyTransitionAndPublish(
+    room: RadioRoomRecord,
+    result: { currentTrack: RadioRoomRecord['currentTrack']; queue: any[]; history: any[]; status: 'playing' | 'paused' },
+    reason: string
+  ): Promise<RadioRoomState> {
     const now = Date.now();
-    if (nextTrack) {
-      room.currentTrack = nextTrack;
-      room.status = 'playing';
-      room.startedAt = now;
-      room.pausedAtMs = 0;
-      room.tracksPlayedCount += 1;
-    } else {
-      room.currentTrack = null;
-      room.status = 'paused';
-      room.startedAt = 0;
-      room.pausedAtMs = 0;
-    }
-    await this.store().saveRoom(room);
+    room.currentTrack = result.currentTrack;
+    room.status = result.status;
+    room.startedAt = result.status === 'playing' && result.currentTrack ? now : 0;
+    room.pausedAtMs = 0;
+    if (result.currentTrack) room.tracksPlayedCount += 1;
+
+    await Promise.all([
+      this.store().setQueue(room.roomId, result.queue),
+      this.store().setHistory(room.roomId, result.history),
+      this.store().saveRoom(room),
+    ]);
     this.syncTrackAdvanceTimer(room);
     const state = await this.publishRoomState(room, reason);
     await this.publishDirectory();
     return state;
+  }
+
+  private static async advanceQueueInternal(room: RadioRoomRecord, reason: string): Promise<RadioRoomState> {
+    const [queue, history] = await Promise.all([
+      this.store().getQueue(room.roomId),
+      this.store().getHistory(room.roomId),
+    ]);
+    const result = computeNextTrackTransition({
+      currentTrack: room.currentTrack,
+      queue,
+      history,
+      isLoopEnabled: room.isLoopEnabled,
+    });
+    return this.applyTransitionAndPublish(room, result, reason);
   }
 
   public static async createRoom(host: RadioActor, input: CreateRadioInput): Promise<RadioRoomState> {
@@ -134,6 +156,7 @@ export class RadioService {
       currentTrack: initialTrack,
       startedAt: initialTrack ? now : 0,
       pausedAtMs: 0,
+      isLoopEnabled: false,
       peakListeners: 0,
       tracksPlayedCount: initialTrack ? 1 : 0,
     };
@@ -183,7 +206,7 @@ export class RadioService {
 
     RadioBroadcastBus.broadcastListeners(roomId, { roomId, listenerCount, serverTime: Date.now() });
     await this.publishDirectory();
-    return { ...room, queue: await this.store().getQueue(roomId), listenerCount };
+    return RadioLifecycleHelper.hydrateRoomState(this.store(), room);
   }
 
   public static async leaveRoom(roomId: string, userId: string, socketId: string, viaDisconnect = false): Promise<void> {
@@ -291,6 +314,34 @@ export class RadioService {
     const room = await this.requireRoom(roomId);
     this.assertHost(room, userId);
     return this.advanceQueueInternal(room, 'skip');
+  }
+
+  public static async previous(roomId: string, userId: string): Promise<RadioRoomState> {
+    const room = await this.requireRoom(roomId);
+    this.assertHost(room, userId);
+    const [queue, history] = await Promise.all([
+      this.store().getQueue(room.roomId),
+      this.store().getHistory(room.roomId),
+    ]);
+    const elapsedMs = room.status === 'playing' ? Math.max(0, Date.now() - room.startedAt) : room.pausedAtMs;
+    const result = computePreviousTrackTransition({
+      currentTrack: room.currentTrack,
+      queue,
+      history,
+      isLoopEnabled: room.isLoopEnabled,
+      elapsedMs,
+    });
+    return this.applyTransitionAndPublish(room, result, 'previous');
+  }
+
+  public static async toggleLoop(roomId: string, userId: string, enabled?: boolean): Promise<RadioRoomState> {
+    const room = await this.requireRoom(roomId);
+    this.assertHost(room, userId);
+    room.isLoopEnabled = enabled !== undefined ? Boolean(enabled) : !room.isLoopEnabled;
+    await this.store().saveRoom(room);
+    const state = await this.publishRoomState(room, 'toggle_loop');
+    await this.publishDirectory();
+    return state;
   }
 
   public static async seek(roomId: string, userId: string, positionMs: number): Promise<RadioRoomState> {

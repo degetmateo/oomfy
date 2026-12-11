@@ -3,8 +3,10 @@ import { RadioRoomState } from '@oomfy/shared';
 import {
   computeExpectedPositionMs,
   formatRadioTime,
+  hasTrackPlaybackRestarted,
   RADIO_DRIFT_THRESHOLD_MS,
   shouldCorrectDrift,
+  shouldSkipDriftSeek,
 } from '../../utils/radioSyncMath.js';
 import { loadYouTubeIframeApi, YTPlayerInstance } from '../../utils/youtubeIframeLoader.js';
 
@@ -32,6 +34,8 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const loadedTrackIdRef = useRef<string | null>(null);
+  const endedReportedKeyRef = useRef<string | null>(null);
+  const lastStartedAtRef = useRef<number>(room.startedAt);
   const roomRef = useRef(room);
   const clockOffsetRef = useRef(clockOffset);
   const isHostRef = useRef(isHost);
@@ -49,8 +53,23 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
   const track = room.currentTrack;
   const trackId = track?.trackId ?? null;
 
+  const emitEndedOnce = (endedTrackId: string, startedAt: number) => {
+    const endKey = `${endedTrackId}:${startedAt}`;
+    if (endedReportedKeyRef.current === endKey) return;
+    endedReportedKeyRef.current = endKey;
+    callbacksRef.current.onTrackEnded(endedTrackId);
+  };
+
   useEffect(() => {
-    if (!isTunedIn || !trackId || !containerRef.current) return;
+    if (!isTunedIn || !trackId || !containerRef.current) {
+      try { playerRef.current?.destroy?.(); } catch { /* ignore */ }
+      playerRef.current = null;
+      loadedTrackIdRef.current = null;
+      endedReportedKeyRef.current = null;
+      setPlayerReady(false);
+      setElapsedMs(0);
+      return;
+    }
     let cancelled = false;
     setPlayerError(null);
 
@@ -61,6 +80,7 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
 
         if (!playerRef.current) {
           loadedTrackIdRef.current = trackId;
+          lastStartedAtRef.current = roomRef.current.startedAt;
           const startSec = Math.floor(computeExpectedPositionMs(roomRef.current, clockOffsetRef.current) / 1000);
           playerRef.current = new YT.Player(containerRef.current, {
             videoId: trackId,
@@ -101,7 +121,7 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
                   if (durSec > 0) callbacksRef.current.onDurationDetected(activeTrack.trackId, Math.round(durSec * 1000));
                 }
                 if (data === YT.PlayerState.ENDED && isHostRef.current && activeTrack) {
-                  callbacksRef.current.onTrackEnded(activeTrack.trackId);
+                  emitEndedOnce(activeTrack.trackId, roomRef.current.startedAt);
                 }
               },
               onError: () => {
@@ -114,6 +134,8 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
 
         if (loadedTrackIdRef.current !== trackId) {
           loadedTrackIdRef.current = trackId;
+          endedReportedKeyRef.current = null;
+          lastStartedAtRef.current = roomRef.current.startedAt;
           const startSeconds = computeExpectedPositionMs(roomRef.current, clockOffsetRef.current) / 1000;
           if (roomRef.current.status === 'playing') {
             playerRef.current.loadVideoById?.({ videoId: trackId, startSeconds });
@@ -135,9 +157,10 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
       try { playerRef.current?.destroy?.(); } catch { /* ignore */ }
       playerRef.current = null;
       loadedTrackIdRef.current = null;
+      endedReportedKeyRef.current = null;
       setPlayerReady(false);
     };
-  }, [isTunedIn]);
+  }, []);
 
   useEffect(() => {
     if (!playerReady || !playerRef.current) return;
@@ -153,7 +176,24 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
     const expectedMs = computeExpectedPositionMs(room, clockOffset);
     setElapsedMs(expectedMs);
 
+    const restartedSameTrack = hasTrackPlaybackRestarted(
+      loadedTrackIdRef.current,
+      track.trackId,
+      lastStartedAtRef.current,
+      room.startedAt
+    );
+    lastStartedAtRef.current = room.startedAt;
+
+    if (restartedSameTrack && room.status === 'playing') {
+      endedReportedKeyRef.current = null;
+      playerRef.current.seekTo?.(expectedMs / 1000, true);
+      playerRef.current.playVideo?.();
+      return;
+    }
+
+    const playerState = playerRef.current.getPlayerState?.();
     if (room.status === 'playing') {
+      if (shouldSkipDriftSeek(playerState, expectedMs, track.durationMs)) return;
       playerRef.current.playVideo?.();
       const actualMs = (playerRef.current.getCurrentTime?.() ?? expectedMs / 1000) * 1000;
       if (shouldCorrectDrift(actualMs, expectedMs, RADIO_DRIFT_THRESHOLD_MS)) {
@@ -172,7 +212,21 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
       setElapsedMs(expectedMs);
 
       const player = playerRef.current;
+      const activeTrack = roomRef.current.currentTrack;
       if (!playerReady || !player || roomRef.current.status !== 'playing') return;
+
+      const playerState = player.getPlayerState?.();
+      if (playerState === 0) {
+        if (isHostRef.current && activeTrack) {
+          emitEndedOnce(activeTrack.trackId, roomRef.current.startedAt);
+        }
+        return;
+      }
+
+      if (shouldSkipDriftSeek(playerState, expectedMs, activeTrack?.durationMs ?? 0)) {
+        return;
+      }
+
       const actualSec = player.getCurrentTime?.();
       if (typeof actualSec === 'number' && Number.isFinite(actualSec)) {
         if (shouldCorrectDrift(actualSec * 1000, expectedMs, RADIO_DRIFT_THRESHOLD_MS)) {

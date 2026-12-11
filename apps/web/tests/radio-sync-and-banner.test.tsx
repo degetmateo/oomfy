@@ -7,10 +7,13 @@ import {
   computeClockOffset,
   computeExpectedPositionMs,
   formatRadioTime,
+  hasTrackPlaybackRestarted,
   parseYouTubeUrlOrId,
   shouldCorrectDrift,
+  shouldSkipDriftSeek,
 } from '../src/utils/radioSyncMath.js';
 import { RadioAsideBanner } from '../src/components/radio/RadioAsideBanner.js';
+import { YouTubeRadioPlayer } from '../src/components/radio/YouTubeRadioPlayer.js';
 import { ApiClient } from '../src/services/api.js';
 import { SocketClient } from '../src/services/socket.js';
 import { useAuthStore } from '../src/stores/authStore.js';
@@ -133,11 +136,12 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
       },
       startedAt: Date.now() - 25_000,
       pausedAtMs: 0,
+      isLoopEnabled: false,
       listenerCount: 4,
       queueLength: 1,
     };
 
-    const sampleFullRoom = { ...sampleRoomSummary, queue: [] };
+    const sampleFullRoom = { ...sampleRoomSummary, queue: [], historyCount: 0 };
     const mockPlayer = {
       playVideo: vi.fn(),
       pauseVideo: vi.fn(),
@@ -240,10 +244,12 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
         },
         startedAt: Date.now(),
         pausedAtMs: 0,
+        isLoopEnabled: false,
         peakListeners: 1,
         tracksPlayedCount: 1,
         queue: [],
         listenerCount: 1,
+        historyCount: 0,
       },
     } as any);
 
@@ -268,8 +274,178 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
     });
 
     expect(screen.getByText('Indie Coding Mix')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Canción anterior' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pausar radio' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Siguiente canción' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activar bucle' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Finalizar radio' })).toBeInTheDocument();
+  });
+
+  it('prevents last-second seekTo infinite loop on ENDED state, destroys player when track finishes, supports single-track loop restart, and always unlocks host on endRoom', async () => {
+    expect(shouldSkipDriftSeek(0, 10_000, 150_000)).toBe(true);
+    expect(shouldSkipDriftSeek(1, 148_600, 150_000)).toBe(true);
+    expect(shouldSkipDriftSeek(1, 50_000, 150_000)).toBe(false);
+    expect(hasTrackPlaybackRestarted('dQw4w9WgXcQ', 'dQw4w9WgXcQ', 1000, 2000)).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      const mockPlayer = {
+        playVideo: vi.fn(),
+        pauseVideo: vi.fn(),
+        seekTo: vi.fn(),
+        mute: vi.fn(),
+        unMute: vi.fn(),
+        setVolume: vi.fn(),
+        getPlayerState: vi.fn().mockReturnValue(0), // ENDED
+        getCurrentTime: vi.fn().mockReturnValue(149),
+        getDuration: vi.fn().mockReturnValue(150),
+        destroy: vi.fn(),
+      };
+      (window as any).YT = {
+        PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 },
+        Player: vi.fn().mockImplementation(function (_el: any, opts: any) {
+          opts.events?.onReady?.({ target: mockPlayer });
+          return mockPlayer;
+        }),
+      };
+
+      const onTrackEnded = vi.fn();
+      const baseRoom: any = {
+        roomId: 'room-loop-1',
+        hostId: 'u1',
+        hostUsername: 'host_user',
+        hostName: 'Host User',
+        hostIconUrl: null,
+        title: 'Bugfix FM',
+        description: '',
+        coverUrl: null,
+        status: 'playing',
+        createdAt: 1000,
+        startedAt: Date.now() - 10_000,
+        pausedAtMs: 0,
+        isLoopEnabled: true,
+        peakListeners: 1,
+        tracksPlayedCount: 1,
+        queue: [],
+        listenerCount: 1,
+        historyCount: 0,
+        currentTrack: {
+          id: 't1',
+          trackId: 'dQw4w9WgXcQ',
+          provider: 'youtube',
+          title: 'Last Track',
+          durationMs: 150_000,
+          addedBy: 'u1',
+          addedByUsername: 'host_user',
+          addedAt: 1000,
+        },
+      };
+
+      const { rerender } = render(
+        <YouTubeRadioPlayer
+          room={baseRoom}
+          clockOffset={0}
+          isTunedIn
+          isHost
+          isMuted={false}
+          volume={70}
+          onTrackEnded={onTrackEnded}
+          onDurationDetected={vi.fn()}
+        />
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      mockPlayer.seekTo.mockClear();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+
+      // Crucial regression check: drift interval MUST NOT seekTo while YT player state === ENDED (0)
+      expect(mockPlayer.seekTo).not.toHaveBeenCalled();
+      expect(onTrackEnded).toHaveBeenCalledTimes(1);
+
+      // Single-track loop restarts with a new startedAt -> seeks cleanly back to ~0s
+      await act(async () => {
+        rerender(
+          <YouTubeRadioPlayer
+            room={{ ...baseRoom, startedAt: Date.now() }}
+            clockOffset={0}
+            isTunedIn
+            isHost
+            isMuted={false}
+            volume={70}
+            onTrackEnded={onTrackEnded}
+            onDurationDetected={vi.fn()}
+          />
+        );
+      });
+      expect(mockPlayer.seekTo).toHaveBeenCalled();
+
+      // Transitioning to currentTrack: null destroys the YT player cleanly
+      await act(async () => {
+        rerender(
+          <YouTubeRadioPlayer
+            room={{ ...baseRoom, currentTrack: null, status: 'paused' }}
+            clockOffset={0}
+            isTunedIn
+            isHost
+            isMuted={false}
+            volume={70}
+            onTrackEnded={onTrackEnded}
+            onDurationDetected={vi.fn()}
+          />
+        );
+      });
+      expect(mockPlayer.destroy).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Host endRoom always resets UI even if socket ack fails AND REST delete fails
+    useRadioStore.getState().setCurrentRoom({
+      roomId: 'room-zombie-1',
+      hostId: 'u1',
+      hostUsername: 'host_user',
+      hostName: 'Host User',
+      hostIconUrl: null,
+      title: 'Zombie FM',
+      description: '',
+      coverUrl: null,
+      status: 'paused',
+      createdAt: Date.now(),
+      currentTrack: null,
+      startedAt: 0,
+      pausedAtMs: 0,
+      isLoopEnabled: false,
+      peakListeners: 1,
+      tracksPlayedCount: 1,
+      queue: [],
+      listenerCount: 1,
+      historyCount: 1,
+    });
+    useRadioStore.getState().setTunedIn(true);
+    mockSocket.emit.mockImplementation((_ev: string, _payload: any, ack?: Function) => {
+      ack?.({ ok: false, error: 'Room missing' });
+    });
+    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [], serverTime: Date.now() } as any);
+    vi.spyOn(ApiClient, 'delete').mockRejectedValue(new Error('404'));
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <RadioAsideBanner />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Finalizar radio' }));
+    });
+    expect(useRadioStore.getState().currentRoom).toBeNull();
+    expect(useRadioStore.getState().isTunedIn).toBe(false);
   });
 });
