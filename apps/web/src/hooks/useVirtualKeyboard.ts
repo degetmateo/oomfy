@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { clearTimerList, isEditableElement, resetLockedChatScroll } from './virtualKeyboardHelpers.js';
+import { isStandalonePwa } from '../utils/iosStandaloneViewport.js';
 import { snapMobileBottomNav } from '../utils/mobileViewportReset.js';
 
 export function useVirtualKeyboard(): void {
@@ -20,7 +21,7 @@ export function useVirtualKeyboard(): void {
       document.body.classList.remove('keyboard-open');
       if (forceScrollReset) {
         resetLockedChatScroll();
-        snapMobileBottomNav(null, false);
+        snapMobileBottomNav(null, false, { forceStandaloneReflow: isStandalonePwa() });
       }
     };
 
@@ -82,6 +83,9 @@ export function useVirtualKeyboard(): void {
         resetKeyboardLayout(true);
       };
       blurTimers.push(setTimeout(() => settle(true), 100), setTimeout(() => settle(false), 250), setTimeout(() => settle(false), 550));
+      if (isStandalonePwa()) {
+        blurTimers.push(setTimeout(() => settle(false), 850));
+      }
       blurTimers.push(setTimeout(() => { isDismissing = false; updateKeyboardInset(); }, 650));
     };
 

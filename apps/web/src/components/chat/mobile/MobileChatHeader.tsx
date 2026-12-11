@@ -5,6 +5,7 @@ import { useUserModel } from '../../../hooks/useUserModel.js';
 import { useStableNavigate } from '../../../hooks/useStableNavigate.js';
 import { ApiClient } from '../../../services/api.js';
 import { useToastStore } from '../../../stores/toastStore.js';
+import { blurActiveEditable } from '../../../utils/mobileViewportReset.js';
 
 interface Props {
   chat: any;
@@ -56,7 +57,10 @@ export const MobileChatHeader: React.FC<Props> = ({ chat, getOtherParticipant, o
         <ArrowLeft className="w-6 h-6" aria-hidden="true" />
       </button>
       <PixelAvatar
-        onClick={() => navigate(`/${other.username}`)}
+        onClick={() => {
+          blurActiveEditable();
+          navigate(`/${other.username}`);
+        }}
         src={other.icon_url}
         username={other.username}
         sizeClass="w-10 h-10 hover:cursor-pointer flex-shrink-0"

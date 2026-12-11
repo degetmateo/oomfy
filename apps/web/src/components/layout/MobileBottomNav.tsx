@@ -8,6 +8,7 @@ import { buildMobileBottomNavItems } from '../../config/navigation.js';
 import { useNavBadges } from '../../hooks/useNavBadges.js';
 import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
 import { isEditableElement } from '../../hooks/virtualKeyboardHelpers.js';
+import { isMobileNavVisuallyLifted, isStandalonePwa } from '../../utils/iosStandaloneViewport.js';
 import { scheduleMobileBottomNavRecovery, snapMobileBottomNav } from '../../utils/mobileViewportReset.js';
 
 const MobileBottomNavBase: React.FC = () => {
@@ -27,18 +28,29 @@ const MobileBottomNavBase: React.FC = () => {
   useEffect(() => {
     if (!isAuthenticated || !user || isMobileChatRoomOpen || typeof window === 'undefined') return;
     const isChats = location.pathname.startsWith('/chats');
-    const cancelRecovery = scheduleMobileBottomNavRecovery({ navEl: navRef.current, resetScrollTop: isChats });
+    const standalone = isStandalonePwa();
+    const cancelRecovery = scheduleMobileBottomNavRecovery({
+      navEl: navRef.current,
+      resetScrollTop: isChats,
+      forceStandaloneReflow: standalone,
+    });
     const vv = window.visualViewport;
-    const onResize = () => {
-      if (!vv) return;
-      if (vv.height >= window.innerHeight - 60 && !isEditableElement(document.activeElement)) {
-        snapMobileBottomNav(navRef.current, isChats);
-      }
+    const onViewportChange = () => {
+      if (isEditableElement(document.activeElement)) return;
+      if (vv && vv.height < window.innerHeight - 60) return;
+      const lifted = Boolean(navRef.current && isMobileNavVisuallyLifted(navRef.current));
+      snapMobileBottomNav(navRef.current, isChats, {
+        forceStandaloneReflow: lifted || (standalone && Boolean(vv && vv.offsetTop > 0)),
+      });
     };
-    vv?.addEventListener('resize', onResize);
+    vv?.addEventListener('resize', onViewportChange);
+    vv?.addEventListener('scroll', onViewportChange);
+    window.addEventListener('pageshow', onViewportChange);
     return () => {
       cancelRecovery();
-      vv?.removeEventListener('resize', onResize);
+      vv?.removeEventListener('resize', onViewportChange);
+      vv?.removeEventListener('scroll', onViewportChange);
+      window.removeEventListener('pageshow', onViewportChange);
     };
   }, [isAuthenticated, user, isMobileChatRoomOpen, location.pathname, location.search]);
 

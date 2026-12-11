@@ -1,4 +1,11 @@
 import { isEditableElement, resetWindowScrollTop } from '../hooks/virtualKeyboardHelpers.js';
+import {
+  forceScrollNudge,
+  forceStandaloneWebKitReflow,
+  isIOSDevice,
+  isMobileNavVisuallyLifted,
+  isStandalonePwa,
+} from './iosStandaloneViewport.js';
 
 export function blurActiveEditable(): void {
   if (typeof document === 'undefined') return;
@@ -8,7 +15,11 @@ export function blurActiveEditable(): void {
   }
 }
 
-export function snapMobileBottomNav(navEl?: HTMLElement | null, resetScrollTop = false): void {
+export function snapMobileBottomNav(
+  navEl?: HTMLElement | null,
+  resetScrollTop = false,
+  options?: { forceStandaloneReflow?: boolean }
+): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   if (!isEditableElement(document.activeElement)) {
@@ -22,16 +33,20 @@ export function snapMobileBottomNav(navEl?: HTMLElement | null, resetScrollTop =
     document.body.classList.remove('mobile-chat-room-open');
   }
 
+  const standalone = isStandalonePwa();
   const vv = window.visualViewport;
   if (resetScrollTop) {
-    resetWindowScrollTop();
-  } else if (vv && vv.offsetTop > 0 && typeof window.scrollTo === 'function') {
-    const y = window.scrollY || 0;
-    try {
-      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
-    } catch {
-      window.scrollTo(0, y);
+    if (standalone || isIOSDevice()) {
+      forceScrollNudge(0);
+    } else {
+      resetWindowScrollTop();
     }
+  } else if (vv && vv.offsetTop > 0) {
+    forceScrollNudge(window.scrollY || 0);
+  }
+
+  if (options?.forceStandaloneReflow && standalone && !isEditableElement(document.activeElement)) {
+    forceStandaloneWebKitReflow(resetScrollTop);
   }
 
   const nav = navEl || document.querySelector<HTMLElement>('.mobile-bottom-nav');
@@ -46,30 +61,38 @@ export function snapMobileBottomNav(navEl?: HTMLElement | null, resetScrollTop =
 export function scheduleMobileBottomNavRecovery(options?: {
   navEl?: HTMLElement | null;
   resetScrollTop?: boolean;
+  forceStandaloneReflow?: boolean;
 }): () => void {
   if (typeof window === 'undefined') return () => {};
   const navEl = options?.navEl ?? null;
   const resetScrollTop = Boolean(options?.resetScrollTop);
+  const allowReflow = Boolean(options?.forceStandaloneReflow || isStandalonePwa());
   const timers: Array<ReturnType<typeof setTimeout>> = [];
   let rafId = 0;
 
-  const runSnap = () => snapMobileBottomNav(navEl, resetScrollTop);
+  const runSnap = (triggerReflow: boolean) => {
+    const nav = navEl || document.querySelector<HTMLElement>('.mobile-bottom-nav');
+    const lifted = Boolean(nav && isMobileNavVisuallyLifted(nav));
+    snapMobileBottomNav(navEl, resetScrollTop, {
+      forceStandaloneReflow: allowReflow && (triggerReflow || lifted),
+    });
+  };
 
   if (typeof requestAnimationFrame === 'function') {
-    rafId = requestAnimationFrame(runSnap);
+    rafId = requestAnimationFrame(() => runSnap(false));
   } else {
-    runSnap();
+    runSnap(false);
   }
 
-  for (const delay of [120, 300, 550]) {
-    timers.push(setTimeout(runSnap, delay));
+  for (const delay of [140, 320, 580, 920]) {
+    timers.push(setTimeout(() => runSnap(delay >= 320), delay));
   }
 
   const vv = window.visualViewport;
   const onViewportEvent = () => {
     if (!vv) return;
     if (vv.height >= window.innerHeight - 60 && !isEditableElement(document.activeElement)) {
-      runSnap();
+      runSnap(true);
     }
   };
   vv?.addEventListener('resize', onViewportEvent);
@@ -78,7 +101,7 @@ export function scheduleMobileBottomNavRecovery(options?: {
   const detachTimer = setTimeout(() => {
     vv?.removeEventListener('resize', onViewportEvent);
     vv?.removeEventListener('scroll', onViewportEvent);
-  }, 800);
+  }, 1400);
   timers.push(detachTimer);
 
   return () => {

@@ -62,14 +62,17 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
     prevRecoveryOpenRef.current = isRoomOpen;
     if (wasOpen && !isRoomOpen) {
       recoveryRef.current?.();
-      recoveryRef.current = scheduleMobileBottomNavRecovery({ resetScrollTop: isViewActive });
+      recoveryRef.current = scheduleMobileBottomNavRecovery({
+        resetScrollTop: isViewActive,
+        forceStandaloneReflow: true,
+      });
     }
   }, [isRoomOpen, isViewActive]);
 
   useEffect(() => () => {
     if (prevRoomOpenRef.current) {
       blurActiveEditable();
-      scheduleMobileBottomNavRecovery({ resetScrollTop: false });
+      scheduleMobileBottomNavRecovery({ resetScrollTop: false, forceStandaloneReflow: true });
     }
     useUIStore.getState().setMobileChatRoomOpen(false);
   }, []);

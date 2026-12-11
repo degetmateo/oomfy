@@ -435,4 +435,110 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
       vi.useRealTimers();
     }
   });
+
+  it('locks iOS standalone PWA MobileChatRoom height, prevents chrome touchmove panning, and blurs input on header avatar navigation', () => {
+    const origStandalone = Object.getOwnPropertyDescriptor(window.navigator, 'standalone');
+    Object.defineProperty(window.navigator, 'standalone', { configurable: true, value: true });
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('display-mode: standalone') || query.includes('max-width: 767px') || query.includes('max-width: 768px'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as any;
+
+    window.innerHeight = 844;
+    let vvResize: (() => void) | null = null;
+    const mockVv: any = {
+      height: 844,
+      offsetTop: 0,
+      addEventListener: vi.fn((ev, cb) => { if (ev === 'resize') vvResize = cb; }),
+      removeEventListener: vi.fn(),
+    };
+    (window as any).visualViewport = mockVv;
+
+    chatIdentityMap.ingestMessages('chat-a', [
+      { id: 'm-1', chat_id: 'chat-a', sender_id: 'u-ana', sender: { id: 'u-ana', username: 'ana', name: 'Ana' }, content: 'Hola PWA', created_at: '2026-12-01T10:00:00Z' },
+    ], 'replace', Date.now(), true, false);
+    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [] } as any);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={['/chats?id=chat-a']}>
+            <Routes>
+              <Route
+                path="/chats"
+                element={
+                  <MobileChatRoom
+                    chatId="chat-a"
+                    fallbackChat={chatA}
+                    currentUserId="u-me"
+                    getOtherParticipant={() => ({ id: 'u-ana', username: 'ana', name: 'Ana' })}
+                    onBack={vi.fn()}
+                  />
+                }
+              />
+              <Route path="/:username" element={<div data-testid="avatar-nav-profile">Perfil</div>} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+
+      const room = container.querySelector('[data-mobile-chat-room="true"]') as HTMLElement;
+      const textarea = screen.getByPlaceholderText('Escribe un mensaje...');
+
+      // Focus -> shrinks to keyboard visualViewport
+      act(() => {
+        textarea.focus();
+        textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        mockVv.height = 504;
+        mockVv.offsetTop = 18;
+        vvResize?.();
+      });
+      expect(room.style.height).toBe('504px');
+      expect(room.style.top).toBe('18px');
+
+      // Blur -> standalone stays pinned to explicit visualViewport pixels instead of falling back to 100dvh/auto
+      act(() => {
+        textarea.blur();
+        textarea.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        mockVv.height = 844;
+        mockVv.offsetTop = 0;
+        vvResize?.();
+        vi.advanceTimersByTime(300);
+      });
+      expect(room.style.height).toBe('844px');
+      expect(room.style.top).toBe('0px');
+
+      // Touchmove on header chrome calls preventDefault(), inside chat scroller does not
+      const header = room.querySelector('header') as HTMLElement;
+      const chromeTouch = new Event('touchmove', { bubbles: true, cancelable: true });
+      header.dispatchEvent(chromeTouch);
+      expect(chromeTouch.defaultPrevented).toBe(true);
+
+      const scroller = room.querySelector('.chat-scroll-container') as HTMLElement;
+      const listTouch = new Event('touchmove', { bubbles: true, cancelable: true });
+      scroller.dispatchEvent(listTouch);
+      expect(listTouch.defaultPrevented).toBe(false);
+
+      // Clicking avatar in header blurs active textarea immediately before route navigation
+      act(() => {
+        textarea.focus();
+      });
+      expect(document.activeElement).toBe(textarea);
+
+      fireEvent.click(screen.getByText('AN'));
+      expect(document.activeElement).not.toBe(textarea);
+      expect(screen.getByTestId('avatar-nav-profile')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      if (origStandalone) Object.defineProperty(window.navigator, 'standalone', origStandalone);
+      else delete (window.navigator as any).standalone;
+    }
+  });
 });

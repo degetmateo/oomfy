@@ -332,9 +332,25 @@ body.mobile-chat-room-open {
   height: 100% !important;
 }
 
+.app-chats-shell {
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
 .mobile-chat-room {
   height: 100dvh;
   overscroll-behavior: none;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app-chats-shell {
+    height: 100vh;
+    max-height: 100vh;
+  }
+
+  .mobile-chat-room {
+    height: 100vh;
+  }
 }
 
 .mobile-chat-room[data-keyboard-open="true"] .mobile-chat-composer {

@@ -14,12 +14,15 @@ import { useUIStore } from '../src/stores/uiStore.js';
 import { scheduleMobileBottomNavRecovery, snapMobileBottomNav } from '../src/utils/mobileViewportReset.js';
 
 describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
+  const origMatchMedia = window.matchMedia;
+
   beforeEach(() => {
     document.body.className = '';
     vi.restoreAllMocks();
   });
 
   afterEach(() => {
+    window.matchMedia = origMatchMedia;
     document.body.className = '';
   });
 
@@ -289,6 +292,122 @@ describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
     cancel();
     vi.useRealTimers();
     nav.remove();
+  });
+
+  it('uses 100vh instead of 100dvh in standalone/fullscreen media queries for .app-chats-shell and .mobile-chat-room', () => {
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf-8');
+    expect(css).toContain('.app-chats-shell');
+    expect(css).toContain('@media (display-mode: standalone), (display-mode: fullscreen)');
+    const standaloneBlock =
+      css.match(/@media \(display-mode: standalone\), \(display-mode: fullscreen\)\s*\{[\s\S]*?\n\}/)?.[0] || '';
+    expect(standaloneBlock).toContain('.app-chats-shell');
+    expect(standaloneBlock).toContain('height: 100vh;');
+    expect(standaloneBlock).toContain('.mobile-chat-room');
+  });
+
+  it('recovers lifted MobileBottomNav in iOS standalone PWA with non-noop scroll nudge, #root reflow, and scroller preservation', () => {
+    const origStandalone = Object.getOwnPropertyDescriptor(window.navigator, 'standalone');
+    Object.defineProperty(window.navigator, 'standalone', { configurable: true, value: true });
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('display-mode: standalone') || query.includes('max-width: 767px'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })) as any;
+
+    window.innerHeight = 844;
+    const listeners: Record<string, Array<() => void>> = {};
+    const mockVv: any = {
+      height: 844,
+      offsetTop: 0,
+      addEventListener: vi.fn((ev: string, cb: () => void) => {
+        (listeners[ev] ||= []).push(cb);
+      }),
+      removeEventListener: vi.fn(),
+    };
+    (window as any).visualViewport = mockVv;
+
+    const rootEl = document.createElement('div');
+    rootEl.id = 'root';
+    const scroller = document.createElement('div');
+    scroller.className = 'chat-scroll-container';
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1000 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 500 });
+    let scrollerTop = 320;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => scrollerTop,
+      set: (v: number) => { scrollerTop = v; },
+    });
+    rootEl.appendChild(scroller);
+    document.body.appendChild(rootEl);
+
+    const displayDuringReflow: string[] = [];
+    vi.spyOn(rootEl, 'offsetHeight', 'get').mockImplementation(() => {
+      displayDuringReflow.push(rootEl.style.display);
+      return 844;
+    });
+
+    const scrollPositions: number[] = [];
+    let currentScrollY = 0;
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => currentScrollY);
+    vi.spyOn(window, 'scrollTo').mockImplementation((arg: any, yArg?: number) => {
+      const next = typeof arg === 'object' ? (arg.top ?? 0) : (yArg ?? 0);
+      currentScrollY = next;
+      scrollPositions.push(next);
+    });
+
+    useAuthStore.setState({
+      isAuthenticated: true,
+      user: { id: 'u1', username: 'alice', role: 'member', name: 'Alice' } as any,
+    });
+    useUIStore.setState({ isMobileChatRoomOpen: false });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.useFakeTimers();
+    try {
+      render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={['/chats']}>
+            <MobileBottomNav />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+
+      const nav = screen.getByRole('navigation', { name: 'Navegación móvil' });
+      vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue({
+        bottom: 480,
+        height: 64,
+        top: 416,
+        left: 0,
+        right: 390,
+        width: 390,
+        x: 0,
+        y: 416,
+        toJSON: () => ({}),
+      } as DOMRect);
+
+      // Even when window.scrollY === 0, visualViewport scroll self-heals via nudge + #root reflow
+      act(() => {
+        vi.advanceTimersByTime(350);
+        for (const cb of listeners['scroll'] || []) cb();
+      });
+
+      expect(scrollPositions).toContain(1);
+      expect(scrollPositions[scrollPositions.length - 1]).toBe(0);
+      expect(currentScrollY).toBe(0);
+      expect(displayDuringReflow).toContain('none');
+      expect(rootEl.style.display).toBe('');
+      expect(scroller.scrollTop).toBe(320);
+      expect(nav.style.bottom).toBe('0px');
+    } finally {
+      vi.useRealTimers();
+      rootEl.remove();
+      if (origStandalone) Object.defineProperty(window.navigator, 'standalone', origStandalone);
+      else delete (window.navigator as any).standalone;
+    }
   });
 });
 

@@ -51,7 +51,25 @@ export const MobileChatRoom: React.FC<Props> = ({
     },
   });
 
+  const roomRef = useRef<HTMLElement | null>(null);
   const initialAnchoredRef = useRef(false);
+
+  useEffect(() => {
+    const roomEl = roomRef.current;
+    if (!roomEl || !isViewActive) return;
+    const onTouchMove = (e: TouchEvent) => {
+      if (!e.cancelable) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const scrollable = target.closest('.chat-scroll-container, .overflow-y-auto, [role="dialog"], [role="listbox"], [role="tabpanel"]');
+      if (scrollable) return;
+      const textarea = target.closest('textarea');
+      if (textarea && textarea.scrollHeight > textarea.clientHeight) return;
+      e.preventDefault();
+    };
+    roomEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => roomEl.removeEventListener('touchmove', onTouchMove);
+  }, [isViewActive]);
   useLayoutEffect(() => {
     if (!isViewActive) return;
     if (restoreScrollAfterPrepend()) return;
@@ -86,6 +104,7 @@ export const MobileChatRoom: React.FC<Props> = ({
 
   return (
     <section
+      ref={roomRef}
       data-mobile-chat-room="true"
       data-chat-thread-id={chat.id}
       data-keyboard-open={isKeyboardOpen ? 'true' : 'false'}

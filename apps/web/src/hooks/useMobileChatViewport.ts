@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { clearTimerList, isEditableElement, resetWindowScrollTop } from './virtualKeyboardHelpers.js';
 import { blurActiveEditable } from '../utils/mobileViewportReset.js';
+import { forceScrollNudge, forceStandaloneWebKitReflow, isStandalonePwa } from '../utils/iosStandaloneViewport.js';
 
 interface Options {
   enabled: boolean;
@@ -29,7 +30,8 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
 
     document.documentElement.classList.add('mobile-chat-room-open');
     document.body.classList.add('mobile-chat-room-open');
-    resetWindowScrollTop();
+    if (isStandalonePwa()) forceScrollNudge(0);
+    else resetWindowScrollTop();
 
     let rafId = 0;
     const focusTimers: Array<ReturnType<typeof setTimeout>> = [];
@@ -41,6 +43,7 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       const vvHeight = vv ? Math.round(vv.height) : layoutHeight;
       const vvOffsetTop = vv ? Math.max(0, Math.round(vv.offsetTop || 0)) : 0;
       const editableActive = isEditableElement(document.activeElement);
+      const standalone = isStandalonePwa();
 
       if (!editableActive && vvHeight > baselineHeightRef.current) {
         baselineHeightRef.current = vvHeight;
@@ -50,7 +53,8 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       const contentDelta = Math.max(0, baselineHeightRef.current - vvHeight);
       const nextKeyboardOpen =
         visualDelta > 60 || (contentDelta > 100 && (editableActive || contentDelta > 120));
-      const useInlineBox = Boolean(vv) && (nextKeyboardOpen || visualDelta > 2 || vvOffsetTop > 1);
+      const useInlineBox =
+        Boolean(vv) && vvHeight > 0 && (standalone || nextKeyboardOpen || visualDelta > 2 || vvOffsetTop > 1);
       const nextStyle: React.CSSProperties = useInlineBox
         ? { top: `${vvOffsetTop}px`, height: `${vvHeight}px`, bottom: 'auto' }
         : DEFAULT_STYLE;
@@ -59,7 +63,10 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       const prevHeight = prevStateRef.current.height;
       prevStateRef.current = { keyboardOpen: nextKeyboardOpen, height: vvHeight };
 
-      if (wasKeyboardOpen && !nextKeyboardOpen) resetWindowScrollTop();
+      if (wasKeyboardOpen && !nextKeyboardOpen) {
+        if (standalone) forceStandaloneWebKitReflow(true);
+        else resetWindowScrollTop();
+      }
       setIsKeyboardOpen(nextKeyboardOpen);
       setViewportStyle((prev) =>
         prev.top === nextStyle.top && prev.height === nextStyle.height && prev.bottom === nextStyle.bottom
@@ -83,17 +90,31 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       clearTimerList(focusTimers);
       sync(true);
       scheduleRafSync();
-      focusTimers.push(setTimeout(() => sync(true), 60), setTimeout(() => sync(true), 180), setTimeout(() => sync(true), 350));
+      for (const delay of [60, 180, 350, 550]) {
+        focusTimers.push(setTimeout(() => sync(true), delay));
+      }
     };
 
     const onFocusOut = () => {
       clearTimerList(focusTimers);
       clearTimerList(blurTimers);
-      const settle = () => {
-        if (!isEditableElement(document.activeElement)) resetWindowScrollTop();
+      const settle = (triggerReflow: boolean) => {
+        if (!isEditableElement(document.activeElement)) {
+          if (isStandalonePwa()) {
+            if (triggerReflow) forceStandaloneWebKitReflow(true);
+            else forceScrollNudge(0);
+          } else {
+            resetWindowScrollTop();
+          }
+        }
         sync();
       };
-      blurTimers.push(setTimeout(settle, 80), setTimeout(settle, 220), setTimeout(settle, 420));
+      blurTimers.push(
+        setTimeout(() => settle(false), 100),
+        setTimeout(() => settle(true), 260),
+        setTimeout(() => settle(false), 480),
+        setTimeout(() => settle(true), 780)
+      );
     };
 
     const onOrientationChange = () => {
@@ -127,7 +148,8 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       blurActiveEditable();
       document.documentElement.classList.remove('mobile-chat-room-open');
       document.body.classList.remove('mobile-chat-room-open');
-      resetWindowScrollTop();
+      if (isStandalonePwa()) forceScrollNudge(0);
+      else resetWindowScrollTop();
     };
   }, [enabled]);
 

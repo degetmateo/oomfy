@@ -29,7 +29,7 @@ export const AppLayout: React.FC = () => {
     <div
       className={`bg-dark-bg text-dark-text flex flex-col md:flex-row justify-center ${
         isChatsRoute
-          ? 'max-w-[1440px] w-full h-[100dvh] max-h-[100dvh] overflow-hidden'
+          ? 'max-w-[1440px] w-full app-chats-shell overflow-hidden'
           : 'max-w-7xl min-h-screen'
       } mx-auto font-mono`}
     >
