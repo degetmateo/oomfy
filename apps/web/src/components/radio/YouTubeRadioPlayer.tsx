@@ -84,16 +84,21 @@ export const YouTubeRadioPlayer: React.FC<Props> = ({
           const startSec = Math.floor(computeExpectedPositionMs(roomRef.current, clockOffsetRef.current) / 1000);
           playerRef.current = new YT.Player(containerRef.current, {
             videoId: trackId,
+            host: 'https://www.youtube.com',
             width: '100%',
             height: '100%',
             playerVars: {
               autoplay: roomRef.current.status === 'playing' ? 1 : 0,
+              enablejsapi: 1,
               controls: 0,
               disablekb: 1,
               modestbranding: 1,
               rel: 0,
               playsinline: 1,
               start: startSec,
+              ...(typeof window !== 'undefined' && window.location?.origin
+                ? { origin: window.location.origin }
+                : {}),
             },
             events: {
               onReady: ({ target }) => {

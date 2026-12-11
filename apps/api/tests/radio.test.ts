@@ -5,6 +5,7 @@ import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { AuthSessionValidator } from '../src/services/auth/AuthSessionValidator.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoRadioSummaryRepository } from '../src/infrastructure/radio/MongoRadioSummaryRepository.js';
+import { normalizeRedisHash, UpstashRadioStateAdapter } from '../src/infrastructure/radio/UpstashRadioStateAdapter.js';
 import { RadioLifecycleHelper } from '../src/services/radio/RadioLifecycleHelper.js';
 import { RadioService } from '../src/services/radio/RadioService.js';
 import { SocketGateway } from '../src/socket/SocketGateway.js';
@@ -239,5 +240,54 @@ describe('oomfy Radio MVP API & Realtime Sync Service', () => {
     // Host can still end the room cleanly at any time
     const ended = await RadioService.endRoom(r.roomId, hostUser.id, 'host_ended');
     expect(ended.reason).toBe('host_ended');
+  });
+
+  it('UpstashRadioStateAdapter parses flat alternating hgetall arrays returned under automaticDeserialization=false', async () => {
+    const sampleTrack = {
+      id: 'item-1',
+      trackId: 'dQw4w9WgXcQ',
+      provider: 'youtube',
+      title: 'Upstash Song',
+      durationMs: 120_000,
+      addedBy: 'host-1',
+      addedByUsername: 'dj_host',
+      addedAt: 1000,
+    };
+    const mockWriteClient: any = {
+      hgetall: vi.fn(async (key: string) => {
+        if (key === 'radio:room:missing') return [];
+        return [
+          'roomId', 'room-upstash-1',
+          'hostId', 'host-1',
+          'hostUsername', 'dj_host',
+          'hostName', 'DJ Host',
+          'hostIconUrl', '',
+          'title', 'Upstash FM',
+          'description', 'Live',
+          'coverUrl', '',
+          'status', 'playing',
+          'createdAt', '1000',
+          'currentTrack', JSON.stringify(sampleTrack),
+          'startedAt', '2000',
+          'pausedAtMs', '0',
+          'isLoopEnabled', 'true',
+          'peakListeners', '7',
+          'tracksPlayedCount', '3',
+        ];
+      }),
+    };
+    const adapter = new UpstashRadioStateAdapter(mockWriteClient, mockWriteClient);
+
+    expect(normalizeRedisHash([])).toBeNull();
+    expect(await adapter.getRoom('missing')).toBeNull();
+
+    const parsed = await adapter.getRoom('room-upstash-1');
+    expect(parsed).toBeTruthy();
+    expect(parsed?.roomId).toBe('room-upstash-1');
+    expect(parsed?.hostId).toBe('host-1');
+    expect(parsed?.title).toBe('Upstash FM');
+    expect(parsed?.isLoopEnabled).toBe(true);
+    expect(parsed?.currentTrack?.trackId).toBe('dQw4w9WgXcQ');
+    expect(parsed?.peakListeners).toBe(7);
   });
 });

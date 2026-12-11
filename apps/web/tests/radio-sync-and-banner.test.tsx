@@ -185,6 +185,16 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
     });
 
     expect(screen.getByTestId('youtube-radio-player')).toBeInTheDocument();
+    expect((window as any).YT.Player).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        host: 'https://www.youtube.com',
+        playerVars: expect.objectContaining({
+          enablejsapi: 1,
+          origin: window.location.origin,
+        }),
+      })
+    );
     expect(screen.getByText('5')).toBeInTheDocument();
 
     // Live listener update via Socket.IO

@@ -35,7 +35,31 @@ function serializeRoom(room: RadioRoomRecord): Record<string, string> {
   };
 }
 
-function parseRoom(raw: Record<string, string> | null): RadioRoomRecord | null {
+export function normalizeRedisHash(raw: unknown): Record<string, string> | null {
+  if (raw === null || raw === undefined) {
+    return null;
+  }
+  if (Array.isArray(raw)) {
+    const obj: Record<string, string> = {};
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const k = String(raw[i]);
+      const v = raw[i + 1];
+      obj[k] = v === null || v === undefined ? '' : String(v);
+    }
+    return Object.keys(obj).length > 0 ? obj : null;
+  }
+  if (typeof raw === 'object') {
+    const obj: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      obj[key] = value === null || value === undefined ? '' : String(value);
+    }
+    return Object.keys(obj).length > 0 ? obj : null;
+  }
+  return null;
+}
+
+function parseRoom(rawInput: unknown): RadioRoomRecord | null {
+  const raw = normalizeRedisHash(rawInput);
   if (!raw || !raw.roomId || !raw.hostId) return null;
   let currentTrack: RadioTrack | null = null;
   if (raw.currentTrack) {
@@ -73,7 +97,7 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
   }
 
   public async getRoom(roomId: string): Promise<RadioRoomRecord | null> {
-    const raw = await this.readClient.hgetall<Record<string, string>>(radioRoomKey(roomId));
+    const raw = await this.writeClient.hgetall<Record<string, unknown>>(radioRoomKey(roomId));
     return parseRoom(raw);
   }
 
@@ -102,7 +126,7 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
   }
 
   public async getQueue(roomId: string): Promise<RadioTrack[]> {
-    const items = await this.readClient.lrange<string>(radioQueueKey(roomId), 0, -1);
+    const items = await this.writeClient.lrange<string>(radioQueueKey(roomId), 0, -1);
     if (!Array.isArray(items)) return [];
     const parsed: RadioTrack[] = [];
     for (const raw of items) {
@@ -128,7 +152,7 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
   }
 
   public async getHistory(roomId: string): Promise<RadioTrack[]> {
-    const items = await this.readClient.lrange<string>(radioHistoryKey(roomId), 0, -1);
+    const items = await this.writeClient.lrange<string>(radioHistoryKey(roomId), 0, -1);
     if (!Array.isArray(items)) return [];
     const parsed: RadioTrack[] = [];
     for (const raw of items) {
@@ -179,11 +203,11 @@ export class UpstashRadioStateAdapter implements RadioStatePort {
   }
 
   public async getListenerCount(roomId: string): Promise<number> {
-    return Number(await this.readClient.scard(radioListenersKey(roomId))) || 0;
+    return Number(await this.writeClient.scard(radioListenersKey(roomId))) || 0;
   }
 
   public async listActiveRoomIds(offset: number, limit: number): Promise<string[]> {
-    const ids = await this.readClient.zrange<string[]>(RADIO_ACTIVE_ROOMS_KEY, offset, offset + limit - 1, { rev: true });
+    const ids = await this.writeClient.zrange<string[]>(RADIO_ACTIVE_ROOMS_KEY, offset, offset + limit - 1, { rev: true });
     return Array.isArray(ids) ? ids.map(String) : [];
   }
 

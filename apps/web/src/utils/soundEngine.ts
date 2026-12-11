@@ -24,10 +24,19 @@ class SoundEngineImpl {
     return win.AudioContext || win.webkitAudioContext || null;
   }
 
-  private ensureContext(): AudioContext | null {
+  private ensureContext(requireActivation = false): AudioContext | null {
     const Ctor = this.getAudioContextCtor();
     if (!Ctor) return null;
     if (!this.ctx || this.ctx.state === 'closed') {
+      if (
+        requireActivation &&
+        typeof navigator !== 'undefined' &&
+        'userActivation' in navigator &&
+        navigator.userActivation &&
+        !navigator.userActivation.hasBeenActive
+      ) {
+        return null;
+      }
       try {
         this.ctx = new Ctor();
       } catch {
@@ -35,6 +44,15 @@ class SoundEngineImpl {
       }
     }
     if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+      if (
+        requireActivation &&
+        typeof navigator !== 'undefined' &&
+        'userActivation' in navigator &&
+        navigator.userActivation &&
+        !navigator.userActivation.hasBeenActive
+      ) {
+        return null;
+      }
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -58,7 +76,7 @@ class SoundEngineImpl {
   public playChatMessage(volume = 0.7, bypassThrottle = false): boolean {
     const now = Date.now();
     if (!bypassThrottle && now - this.lastChatMsgAt < CHAT_MSG_THROTTLE_MS) return false;
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(!bypassThrottle);
     if (!ctx) return false;
     this.lastChatMsgAt = now;
 
@@ -99,7 +117,7 @@ class SoundEngineImpl {
   public playNudge(volume = 0.7, bypassThrottle = false): boolean {
     const now = Date.now();
     if (!bypassThrottle && now - this.lastNudgeAt < NUDGE_THROTTLE_MS) return false;
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(!bypassThrottle);
     if (!ctx) return false;
     this.lastNudgeAt = now;
 
@@ -147,7 +165,7 @@ class SoundEngineImpl {
   public playUiSelect(volume = 0.7, bypassThrottle = false): boolean {
     const now = Date.now();
     if (!bypassThrottle && now - this.lastUiSelectAt < UI_SELECT_THROTTLE_MS) return false;
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(!bypassThrottle);
     if (!ctx) return false;
     this.lastUiSelectAt = now;
 
@@ -175,7 +193,7 @@ class SoundEngineImpl {
   public playUiHover(volume = 0.7, bypassThrottle = false): boolean {
     const now = Date.now();
     if (!bypassThrottle && now - this.lastUiHoverAt < UI_HOVER_THROTTLE_MS) return false;
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(!bypassThrottle);
     if (!ctx) return false;
     this.lastUiHoverAt = now;
 
@@ -203,7 +221,7 @@ class SoundEngineImpl {
   public playKeyTick(volume = 0.7, bypassThrottle = false): boolean {
     const now = Date.now();
     if (!bypassThrottle && now - this.lastKeyTickAt < KEY_TICK_THROTTLE_MS) return false;
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(!bypassThrottle);
     if (!ctx) return false;
     this.lastKeyTickAt = now;
 
@@ -240,7 +258,7 @@ class SoundEngineImpl {
   public playUserOnline(volume = 0.7, bypassThrottle = false): boolean {
     const now = Date.now();
     if (!bypassThrottle && now - this.lastUserOnlineAt < USER_ONLINE_THROTTLE_MS) return false;
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(!bypassThrottle);
     if (!ctx) return false;
     this.lastUserOnlineAt = now;
 

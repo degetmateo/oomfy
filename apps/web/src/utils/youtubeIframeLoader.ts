@@ -18,6 +18,7 @@ export interface YTNamespace {
     element: HTMLElement | string,
     options: {
       videoId?: string;
+      host?: string;
       width?: string | number;
       height?: string | number;
       playerVars?: Record<string, string | number>;
