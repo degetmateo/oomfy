@@ -18,6 +18,7 @@ import inviteRoutes from './invite.routes.js';
 import legalRoutes from './legal.routes.js';
 import { adminRouter } from './admin.routes.js';
 import seoRoutes from './seo.routes.js';
+import radioRoutes from './radio.routes.js';
 
 const apiRouter = Router();
 apiRouter.use(createRateLimiter({ windowMs: 60_000, max: 180, prefix: 'global' }));
@@ -41,5 +42,6 @@ apiRouter.use('/settings', settingsRoutes);
 apiRouter.use('/reports', reportRoutes);
 apiRouter.use('/staff/reports', reportRoutes);
 apiRouter.use('/admin', adminRouter);
+apiRouter.use('/radios', radioRoutes);
 
 export default apiRouter;

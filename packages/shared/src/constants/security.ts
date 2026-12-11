@@ -1,6 +1,6 @@
 export const CSP_DIRECTIVES: Record<string, string[]> = {
   defaultSrc: ["'self'"],
-  scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://static.cloudflareinsights.com'],
+  scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://static.cloudflareinsights.com', 'https://www.youtube.com'],
   styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
   fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
   imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
@@ -40,7 +40,7 @@ export function buildCspHeader(directives: Record<string, string[]> = CSP_DIRECT
 export function buildDevCspHeader(): string {
   const devDirectives: Record<string, string[]> = {
     ...CSP_DIRECTIVES,
-    scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"],
+    scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://www.youtube.com'],
     connectSrc: ["'self'", 'blob:', 'data:', 'https:', 'http:', 'ws:', 'wss:'],
   };
   delete devDirectives.upgradeInsecureRequests;

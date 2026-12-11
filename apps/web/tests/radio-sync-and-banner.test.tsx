@@ -1,0 +1,275 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  computeClockOffset,
+  computeExpectedPositionMs,
+  formatRadioTime,
+  parseYouTubeUrlOrId,
+  shouldCorrectDrift,
+} from '../src/utils/radioSyncMath.js';
+import { RadioAsideBanner } from '../src/components/radio/RadioAsideBanner.js';
+import { ApiClient } from '../src/services/api.js';
+import { SocketClient } from '../src/services/socket.js';
+import { useAuthStore } from '../src/stores/authStore.js';
+import { useRadioStore } from '../src/stores/radioStore.js';
+import { resetYouTubeLoaderForTests } from '../src/utils/youtubeIframeLoader.js';
+
+function createMockSocket() {
+  const listeners = new Map<string, Set<Function>>();
+  return {
+    connected: true,
+    on: (ev: string, fn: Function) => {
+      if (!listeners.has(ev)) listeners.set(ev, new Set());
+      listeners.get(ev)!.add(fn);
+    },
+    off: (ev: string, fn: Function) => listeners.get(ev)?.delete(fn),
+    emit: vi.fn(),
+    trigger: (ev: string, data?: any) => listeners.get(ev)?.forEach((fn) => fn(data)),
+  };
+}
+
+describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
+  const origMatchMedia = window.matchMedia;
+  const origYT = (window as any).YT;
+  let mockSocket: ReturnType<typeof createMockSocket>;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    useRadioStore.getState().resetAll();
+    resetYouTubeLoaderForTests();
+    useAuthStore.setState({
+      isAuthenticated: true,
+      token: 'tok',
+      user: { id: 'u1', username: 'host_user', name: 'Host User', role: 'member' } as any,
+      isLoading: false,
+    });
+    mockSocket = createMockSocket();
+    vi.spyOn(SocketClient, 'getSocket').mockReturnValue(mockSocket as any);
+    vi.spyOn(SocketClient, 'isConnected').mockReturnValue(true);
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({
+      matches: q.includes('min-width: 1024px'),
+      media: q,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })) as any;
+  });
+
+  afterEach(() => {
+    window.matchMedia = origMatchMedia;
+    (window as any).YT = origYT;
+    useRadioStore.getState().resetAll();
+  });
+
+  it('computes clockOffset, expected playback position, >2s drift threshold, and parses YouTube URLs', () => {
+    expect(computeClockOffset(105_000, 100_000)).toBe(5000);
+    expect(
+      computeExpectedPositionMs(
+        {
+          status: 'playing',
+          startedAt: 90_000,
+          pausedAtMs: 0,
+          currentTrack: {
+            id: '1', trackId: 'dQw4w9WgXcQ', provider: 'youtube', title: 'Rick',
+            durationMs: 150_000, addedBy: 'u1', addedByUsername: 'u1', addedAt: 1,
+          },
+        },
+        5000,
+        100_000
+      )
+    ).toBe(15_000);
+
+    expect(
+      computeExpectedPositionMs(
+        {
+          status: 'paused',
+          startedAt: 90_000,
+          pausedAtMs: 32_500,
+          currentTrack: {
+            id: '1', trackId: 'dQw4w9WgXcQ', provider: 'youtube', title: 'Rick',
+            durationMs: 150_000, addedBy: 'u1', addedByUsername: 'u1', addedAt: 1,
+          },
+        },
+        5000,
+        100_000
+      )
+    ).toBe(32_500);
+
+    expect(shouldCorrectDrift(15_000, 16_900, 2000)).toBe(false);
+    expect(shouldCorrectDrift(15_000, 17_100, 2000)).toBe(true);
+
+    expect(parseYouTubeUrlOrId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(parseYouTubeUrlOrId('https://www.youtube.com/shorts/jfKfPfy7dkc')).toBe('jfKfPfy7dkc');
+    expect(parseYouTubeUrlOrId('https://youtu.be/LXb3EKWsInQ')).toBe('LXb3EKWsInQ');
+    expect(parseYouTubeUrlOrId('not-a-valid-id')).toBeNull();
+    expect(formatRadioTime(125_000)).toBe('2:05');
+  });
+
+  it('hides RadioAsideBanner on mobile and gates YouTube player mount behind explicit "Sintonizar" click on desktop', async () => {
+    const sampleRoomSummary = {
+      roomId: 'room-12345678',
+      hostId: 'u2',
+      hostUsername: 'dj_luna',
+      hostName: 'DJ Luna',
+      hostIconUrl: null,
+      title: 'Synthwave Radio',
+      description: 'Solo temazos',
+      coverUrl: null,
+      status: 'playing' as const,
+      createdAt: Date.now() - 30_000,
+      currentTrack: {
+        id: 't1',
+        trackId: 'dQw4w9WgXcQ',
+        provider: 'youtube' as const,
+        title: 'Rick Astley - Never Gonna Give You Up',
+        durationMs: 150_000,
+        addedBy: 'u2',
+        addedByUsername: 'dj_luna',
+        addedAt: Date.now() - 30_000,
+      },
+      startedAt: Date.now() - 25_000,
+      pausedAtMs: 0,
+      listenerCount: 4,
+      queueLength: 1,
+    };
+
+    const sampleFullRoom = { ...sampleRoomSummary, queue: [] };
+    const mockPlayer = {
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      seekTo: vi.fn(),
+      mute: vi.fn(),
+      unMute: vi.fn(),
+      setVolume: vi.fn(),
+      getCurrentTime: vi.fn().mockReturnValue(25),
+      getDuration: vi.fn().mockReturnValue(150),
+      destroy: vi.fn(),
+    };
+    (window as any).YT = {
+      PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 },
+      Player: vi.fn().mockImplementation((_el: any, opts: any) => {
+        setTimeout(() => opts.events?.onReady?.({ target: mockPlayer }), 0);
+        return mockPlayer;
+      }),
+    };
+
+    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [sampleRoomSummary], serverTime: Date.now() } as any);
+    mockSocket.emit.mockImplementation((ev: string, _payload: any, ack?: Function) => {
+      if (ev === 'radio:join') ack?.({ ok: true, serverTime: Date.now(), room: { ...sampleFullRoom, listenerCount: 5 } });
+      if (ev === 'radio:chat_message') ack?.({ ok: true });
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { findByText } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <RadioAsideBanner />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(await findByText('Synthwave Radio')).toBeInTheDocument();
+    // Browser autoplay gate: player must NOT mount until explicit click on "Sintonizar"
+    expect(screen.queryByTestId('youtube-radio-player')).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sintonizar' }));
+    });
+
+    expect(screen.getByTestId('youtube-radio-player')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
+
+    // Live listener update via Socket.IO
+    act(() => {
+      mockSocket.trigger('radio:listeners_updated', { roomId: 'room-12345678', listenerCount: 12, serverTime: Date.now() });
+    });
+    expect(screen.getByText('12')).toBeInTheDocument();
+
+    // Ephemeral chat tab + reaction + message
+    fireEvent.click(screen.getByRole('tab', { name: /chat/i }));
+    act(() => {
+      mockSocket.trigger('radio:chat_message', {
+        id: 'c1', roomId: 'room-12345678', userId: 'u2', username: 'dj_luna',
+        name: 'DJ Luna', iconUrl: null, content: 'Bienvenidos!', createdAt: new Date().toISOString(),
+      });
+    });
+    expect(screen.getByText('Bienvenidos!')).toBeInTheDocument();
+
+    // Mobile viewport (< 1024px) hides desktop RadioAsideBanner completely
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false } as any);
+    const mobileQc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const mobileView = render(
+      <QueryClientProvider client={mobileQc}>
+        <MemoryRouter>
+          <RadioAsideBanner />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(mobileView.container.firstChild).toBeNull();
+  });
+
+  it('opens accessible <dialog closedby="any"> modal to create a radio and exposes host playback controls', async () => {
+    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [], serverTime: Date.now() } as any);
+    vi.spyOn(ApiClient, 'post').mockResolvedValue({
+      success: true,
+      serverTime: Date.now(),
+      data: {
+        roomId: 'room-created-1',
+        hostId: 'u1',
+        hostUsername: 'host_user',
+        hostName: 'Host User',
+        hostIconUrl: null,
+        title: 'Indie Coding Mix',
+        description: '',
+        coverUrl: null,
+        status: 'playing',
+        createdAt: Date.now(),
+        currentTrack: {
+          id: 't1',
+          trackId: 'jfKfPfy7dkc',
+          provider: 'youtube',
+          title: 'Lofi Beats',
+          durationMs: 0,
+          addedBy: 'u1',
+          addedByUsername: 'host_user',
+          addedAt: Date.now(),
+        },
+        startedAt: Date.now(),
+        pausedAtMs: 0,
+        peakListeners: 1,
+        tracksPlayedCount: 1,
+        queue: [],
+        listenerCount: 1,
+      },
+    } as any);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <RadioAsideBanner />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('closedby', 'any');
+
+    fireEvent.change(screen.getByLabelText(/título de la sala/i), { target: { value: 'Indie Coding Mix' } });
+    fireEvent.change(screen.getByLabelText(/enlace o id de youtube inicial/i), { target: { value: 'https://www.youtube.com/shorts/jfKfPfy7dkc' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /salir al aire/i }));
+    });
+
+    expect(screen.getByText('Indie Coding Mix')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pausar radio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Siguiente canción' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finalizar radio' })).toBeInTheDocument();
+  });
+});

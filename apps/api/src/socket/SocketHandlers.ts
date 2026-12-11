@@ -5,7 +5,9 @@ import { MessageService } from '../services/chat/MessageService.js';
 import { SocketGateway } from './SocketGateway.js';
 import { registerInteractionSocketHandlers } from './SocketInteractionHandlers.js';
 import { registerSocketLifecycleHandlers } from './SocketLifecycleHandlers.js';
+import { registerRadioSocketHandlers } from './SocketRadioHandlers.js';
 import { PresenceService } from '../services/presence/PresenceService.js';
+import { RadioService } from '../services/radio/RadioService.js';
 
 export async function hasChatAccess(socket: Socket, chatId: string, userId: string): Promise<boolean> {
   if (typeof chatId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(chatId)) return false;
@@ -59,9 +61,11 @@ export function registerSocketHandlers(socket: Socket): void {
   });
   registerInteractionSocketHandlers(socket, user, isWithinSocketQuota);
   registerSocketLifecycleHandlers(socket, user, isWithinSocketQuota, hasChatAccess);
+  registerRadioSocketHandlers(socket, user, isWithinSocketQuota);
   socket.on('disconnect', () => {
     SocketGateway.clearSocketPresence(socket.id);
     PresenceService.handleSocketDisconnected(socket.id, user.id);
+    void RadioService.handleSocketDisconnected(socket.id, user.id);
   });
 }
 

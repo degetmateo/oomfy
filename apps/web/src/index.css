@@ -826,3 +826,42 @@ body.mobile-chat-room-open {
     }
   }
 }
+
+/* Radio Oomfy progress bar (native <progress> with isolated vendor pseudo-elements) */
+.oomfy-radio-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  background-color: rgb(var(--oomfy-card));
+}
+
+.oomfy-radio-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.oomfy-radio-progress::-webkit-progress-value {
+  background-color: rgb(var(--oomfy-brand-500));
+  transition: inline-size 0.3s linear;
+}
+
+.oomfy-radio-progress::-moz-progress-bar {
+  background-color: rgb(var(--oomfy-brand-500));
+  transition: inline-size 0.3s linear;
+}
+
+@keyframes oomfy-radio-float {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 4px, 0) scale(0.95);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oomfy-radio-reaction {
+    animation: oomfy-radio-float 2.1s ease-out forwards;
+  }
+}

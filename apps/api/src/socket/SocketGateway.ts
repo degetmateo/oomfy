@@ -152,4 +152,10 @@ export class SocketGateway {
     this.io?.to(`chat:${chatId}`).emit('delete-message', { chatId, messageId });
     for (const p of participants) this.io?.to(`user:${p}`).emit('delete-message', { chatId, messageId });
   }
+  public static emitToRoom(room: string, event: string, data: unknown): void {
+    this.io?.to(room).emit(event, data);
+  }
+  public static emitAll(event: string, data: unknown): void {
+    this.io?.emit(event, data);
+  }
 }

@@ -1,0 +1,222 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { RadioRoomState } from '@oomfy/shared';
+import {
+  computeExpectedPositionMs,
+  formatRadioTime,
+  RADIO_DRIFT_THRESHOLD_MS,
+  shouldCorrectDrift,
+} from '../../utils/radioSyncMath.js';
+import { loadYouTubeIframeApi, YTPlayerInstance } from '../../utils/youtubeIframeLoader.js';
+
+interface Props {
+  room: RadioRoomState;
+  clockOffset: number;
+  isTunedIn: boolean;
+  isHost: boolean;
+  isMuted: boolean;
+  volume: number;
+  onTrackEnded: (trackId: string) => void;
+  onDurationDetected: (trackId: string, durationMs: number) => void;
+}
+
+export const YouTubeRadioPlayer: React.FC<Props> = ({
+  room,
+  clockOffset,
+  isTunedIn,
+  isHost,
+  isMuted,
+  volume,
+  onTrackEnded,
+  onDurationDetected,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<YTPlayerInstance | null>(null);
+  const loadedTrackIdRef = useRef<string | null>(null);
+  const roomRef = useRef(room);
+  const clockOffsetRef = useRef(clockOffset);
+  const isHostRef = useRef(isHost);
+  const callbacksRef = useRef({ onTrackEnded, onDurationDetected });
+
+  roomRef.current = room;
+  clockOffsetRef.current = clockOffset;
+  isHostRef.current = isHost;
+  callbacksRef.current = { onTrackEnded, onDurationDetected };
+
+  const [playerReady, setPlayerReady] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(() => computeExpectedPositionMs(room, clockOffset));
+  const [playerError, setPlayerError] = useState<string | null>(null);
+
+  const track = room.currentTrack;
+  const trackId = track?.trackId ?? null;
+
+  useEffect(() => {
+    if (!isTunedIn || !trackId || !containerRef.current) return;
+    let cancelled = false;
+    setPlayerError(null);
+
+    const mountPlayer = async () => {
+      try {
+        const YT = await loadYouTubeIframeApi();
+        if (cancelled || !containerRef.current) return;
+
+        if (!playerRef.current) {
+          loadedTrackIdRef.current = trackId;
+          const startSec = Math.floor(computeExpectedPositionMs(roomRef.current, clockOffsetRef.current) / 1000);
+          playerRef.current = new YT.Player(containerRef.current, {
+            videoId: trackId,
+            width: '100%',
+            height: '100%',
+            playerVars: {
+              autoplay: roomRef.current.status === 'playing' ? 1 : 0,
+              controls: 0,
+              disablekb: 1,
+              modestbranding: 1,
+              rel: 0,
+              playsinline: 1,
+              start: startSec,
+            },
+            events: {
+              onReady: ({ target }) => {
+                if (cancelled) return;
+                setPlayerReady(true);
+                if (isMuted) target.mute?.();
+                else target.unMute?.();
+                target.setVolume?.(volume);
+                const expectedSec = computeExpectedPositionMs(roomRef.current, clockOffsetRef.current) / 1000;
+                if (expectedSec > 1) target.seekTo?.(expectedSec, true);
+                if (roomRef.current.status === 'playing') target.playVideo?.();
+                else target.pauseVideo?.();
+
+                const durSec = target.getDuration?.() ?? 0;
+                const activeTrack = roomRef.current.currentTrack;
+                if (isHostRef.current && activeTrack && activeTrack.durationMs === 0 && durSec > 0) {
+                  callbacksRef.current.onDurationDetected(activeTrack.trackId, Math.round(durSec * 1000));
+                }
+              },
+              onStateChange: ({ target, data }) => {
+                if (cancelled) return;
+                const activeTrack = roomRef.current.currentTrack;
+                if (data === YT.PlayerState.PLAYING && isHostRef.current && activeTrack && activeTrack.durationMs === 0) {
+                  const durSec = target.getDuration?.() ?? 0;
+                  if (durSec > 0) callbacksRef.current.onDurationDetected(activeTrack.trackId, Math.round(durSec * 1000));
+                }
+                if (data === YT.PlayerState.ENDED && isHostRef.current && activeTrack) {
+                  callbacksRef.current.onTrackEnded(activeTrack.trackId);
+                }
+              },
+              onError: () => {
+                if (!cancelled) setPlayerError('No se pudo cargar este video de YouTube.');
+              },
+            },
+          });
+          return;
+        }
+
+        if (loadedTrackIdRef.current !== trackId) {
+          loadedTrackIdRef.current = trackId;
+          const startSeconds = computeExpectedPositionMs(roomRef.current, clockOffsetRef.current) / 1000;
+          if (roomRef.current.status === 'playing') {
+            playerRef.current.loadVideoById?.({ videoId: trackId, startSeconds });
+          } else {
+            playerRef.current.cueVideoById?.({ videoId: trackId, startSeconds });
+          }
+        }
+      } catch {
+        if (!cancelled) setPlayerError('No se pudo inicializar el reproductor de YouTube.');
+      }
+    };
+
+    void mountPlayer();
+    return () => { cancelled = true; };
+  }, [isTunedIn, trackId]);
+
+  useEffect(() => {
+    return () => {
+      try { playerRef.current?.destroy?.(); } catch { /* ignore */ }
+      playerRef.current = null;
+      loadedTrackIdRef.current = null;
+      setPlayerReady(false);
+    };
+  }, [isTunedIn]);
+
+  useEffect(() => {
+    if (!playerReady || !playerRef.current) return;
+    if (isMuted) playerRef.current.mute?.();
+    else {
+      playerRef.current.unMute?.();
+      playerRef.current.setVolume?.(volume);
+    }
+  }, [playerReady, isMuted, volume]);
+
+  useEffect(() => {
+    if (!playerReady || !playerRef.current || !track) return;
+    const expectedMs = computeExpectedPositionMs(room, clockOffset);
+    setElapsedMs(expectedMs);
+
+    if (room.status === 'playing') {
+      playerRef.current.playVideo?.();
+      const actualMs = (playerRef.current.getCurrentTime?.() ?? expectedMs / 1000) * 1000;
+      if (shouldCorrectDrift(actualMs, expectedMs, RADIO_DRIFT_THRESHOLD_MS)) {
+        playerRef.current.seekTo?.(expectedMs / 1000, true);
+      }
+    } else {
+      playerRef.current.pauseVideo?.();
+      playerRef.current.seekTo?.(expectedMs / 1000, true);
+    }
+  }, [playerReady, room.status, room.startedAt, room.pausedAtMs, track?.trackId, clockOffset]);
+
+  useEffect(() => {
+    if (!isTunedIn || !track) return;
+    const timer = window.setInterval(() => {
+      const expectedMs = computeExpectedPositionMs(roomRef.current, clockOffsetRef.current);
+      setElapsedMs(expectedMs);
+
+      const player = playerRef.current;
+      if (!playerReady || !player || roomRef.current.status !== 'playing') return;
+      const actualSec = player.getCurrentTime?.();
+      if (typeof actualSec === 'number' && Number.isFinite(actualSec)) {
+        if (shouldCorrectDrift(actualSec * 1000, expectedMs, RADIO_DRIFT_THRESHOLD_MS)) {
+          player.seekTo?.(expectedMs / 1000, true);
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isTunedIn, playerReady, track?.trackId]);
+
+  if (!isTunedIn) return null;
+
+  const durationMs = track?.durationMs ?? 0;
+  const maxVal = durationMs > 0 ? Math.max(1, Math.round(durationMs / 1000)) : 1;
+  const curVal = durationMs > 0 ? Math.min(maxVal, Math.round(elapsedMs / 1000)) : 0;
+
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="youtube-radio-player">
+      {track ? (
+        <>
+          <div className="relative w-full aspect-video bg-black border border-dark-border overflow-hidden">
+            <div ref={containerRef} className="w-full h-full" />
+            {playerError && (
+              <p className="absolute inset-0 flex items-center justify-center bg-black/85 p-2 text-center text-[11px] text-red-400">
+                {playerError}
+              </p>
+            )}
+          </div>
+          <progress
+            className="oomfy-radio-progress w-full h-1.5"
+            value={curVal}
+            max={maxVal}
+            aria-label="Progreso de la canción actual"
+          />
+          <div className="flex items-center justify-between text-[10px] text-dark-muted font-mono">
+            <span>{formatRadioTime(elapsedMs)}</span>
+            <span>{durationMs > 0 ? formatRadioTime(durationMs) : 'EN VIVO'}</span>
+          </div>
+        </>
+      ) : (
+        <p className="px-2 py-3 text-center text-[11px] text-dark-muted border border-dashed border-dark-border font-sans">
+          {isHost ? 'Agrega un enlace de YouTube en la cola para comenzar.' : 'Esperando que el anfitrión ponga una canción...'}
+        </p>
+      )}
+    </div>
+  );
+};

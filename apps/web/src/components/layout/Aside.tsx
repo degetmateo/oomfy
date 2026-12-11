@@ -8,6 +8,7 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { userIdentityMap } from '../../models/UserIdentityMap.js';
 import { AsideUsersCard } from './AsideUsersCard.js';
 import { OnlineFollowingBanner } from './OnlineFollowingBanner.js';
+import { RadioAsideBanner } from '../radio/RadioAsideBanner.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useStableNavigate } from '../../hooks/useStableNavigate.js';
 
@@ -53,6 +54,8 @@ const AsideBase: React.FC = () => {
       )}
 
       {isAuthenticated && <OnlineFollowingBanner />}
+
+      <RadioAsideBanner />
 
       <AsideUsersCard
         suggestedMembers={suggestedMembers}
