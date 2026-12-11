@@ -132,9 +132,16 @@ describe('oomfy Radio MVP API & Realtime Sync Service', () => {
     expect(endRes.status).toBe(200);
     expect(endRes.body.data.tracksPlayedCount).toBe(3);
 
-    const listAfterEnd = await request(server.app).get('/api/radios');
+    const listAfterEnd = await request(server.app)
+      .get('/api/radios')
+      .set('Authorization', `Bearer ${hostToken}`);
     expect(listAfterEnd.status).toBe(200);
     expect(listAfterEnd.body.data).toHaveLength(0);
+
+    // Unauthenticated guests cannot list/read radios or fetch suggested members
+    expect((await request(server.app).get('/api/radios')).status).toBe(401);
+    expect((await request(server.app).get(`/api/radios/${room.roomId}`)).status).toBe(401);
+    expect((await request(server.app).get('/api/aux/suggested-members')).status).toBe(401);
   });
 
   it('tracks live listeners accurately, orders active rooms by listenerCount, rate-limits chat, and closes after host grace period', async () => {

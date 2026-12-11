@@ -7,6 +7,7 @@ import { getAccessToken } from '../services/sessionTokenMemory.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
 import { usePresenceStore } from '../stores/presenceStore.js';
+import { useRadioStore } from '../stores/radioStore.js';
 import { useSoundStore } from '../stores/soundStore.js';
 import { useToastStore } from '../stores/toastStore.js';
 import { SoundEngine } from '../utils/soundEngine.js';
@@ -38,6 +39,7 @@ export function useRealtimeSync(): void {
       leftAtRef.current = 0;
       useEntityRegistryStore.getState().clearRegistry();
       usePresenceStore.getState().clear();
+      useRadioStore.getState().resetAll();
       notificationIdentityMap.clear();
       chatIdentityMap.clear();
       if (wasAuthRef.current) queryClient.clear();

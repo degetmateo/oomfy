@@ -55,12 +55,14 @@ const AsideBase: React.FC = () => {
 
       {isAuthenticated && <OnlineFollowingBanner />}
 
-      <RadioAsideBanner />
+      {isAuthenticated && <RadioAsideBanner />}
 
-      <AsideUsersCard
-        suggestedMembers={suggestedMembers}
-        isAuthenticated={isAuthenticated}
-      />
+      {isAuthenticated && (
+        <AsideUsersCard
+          suggestedMembers={suggestedMembers}
+          isAuthenticated={isAuthenticated}
+        />
+      )}
 
       {!isAuthenticated && (
         <div className="p-3 border border-dark-border bg-dark-card/30 flex flex-col gap-2">

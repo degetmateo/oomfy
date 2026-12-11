@@ -48,15 +48,19 @@ interface Props {
 export const AsideUsersCard: React.FC<Props> = ({
   suggestedMembers,
   isAuthenticated,
-}) => (
-  <div className="flex flex-col gap-4">
-    <div className="p-3 border border-dark-border bg-dark-card/50">
-      <h3 className="font-bold text-xs uppercase tracking-wider text-white mb-3">A quién seguir</h3>
-      <div className="flex flex-col gap-3">
-        {suggestedMembers.slice(0, 4).map((m) => (
-          <SuggestedMemberRow key={m.id} member={m} isAuthenticated={isAuthenticated} />
-        ))}
+}) => {
+  if (!isAuthenticated) return null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="p-3 border border-dark-border bg-dark-card/50">
+        <h3 className="font-bold text-xs uppercase tracking-wider text-white mb-3">A quién seguir</h3>
+        <div className="flex flex-col gap-3">
+          {suggestedMembers.slice(0, 4).map((m) => (
+            <SuggestedMemberRow key={m.id} member={m} isAuthenticated={isAuthenticated} />
+          ))}
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};

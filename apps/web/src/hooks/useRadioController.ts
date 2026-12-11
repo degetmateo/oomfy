@@ -29,6 +29,7 @@ const SOCKET_ACK_TIMEOUT_MS = 6000;
 export function useRadioController(enabled: boolean) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const currentUser = useAuthStore((s) => s.user);
+  const activeEnabled = Boolean(enabled && isAuthenticated && currentUser?.id);
   const {
     activeRooms,
     currentRoom,
@@ -42,6 +43,7 @@ export function useRadioController(enabled: boolean) {
     pruneReaction,
     setError,
     resetRoom,
+    resetAll,
   } = useRadioStore();
 
   const { isLoading } = useQuery<{ success: boolean; data: RadioRoomSummary[]; serverTime?: number }>({
@@ -53,13 +55,17 @@ export function useRadioController(enabled: boolean) {
       }
       return res;
     },
-    enabled,
+    enabled: activeEnabled,
     staleTime: 25_000,
-    refetchInterval: enabled ? 45_000 : false,
+    refetchInterval: activeEnabled ? 45_000 : false,
   });
 
   useEffect(() => {
-    if (!enabled || !isAuthenticated || !currentUser?.id) return;
+    if (!isAuthenticated || !currentUser?.id) {
+      resetAll();
+      return;
+    }
+    if (!activeEnabled) return;
     const socket = SocketClient.getSocket();
 
     const onRoomsUpdated = (p: RadioRoomsUpdatedPayload) => {
@@ -113,32 +119,19 @@ export function useRadioController(enabled: boolean) {
       socket.off('radio:ended', onEnded);
       socket.off('connect', onConnect);
     };
-  }, [enabled, isAuthenticated, currentUser?.id, setActiveRooms, setCurrentRoom, updateListenerCount, appendChatMessage, pushReaction, pruneReaction, resetRoom]);
+  }, [activeEnabled, isAuthenticated, currentUser?.id, setActiveRooms, setCurrentRoom, updateListenerCount, appendChatMessage, pushReaction, pruneReaction, resetRoom, resetAll]);
 
   const isHost = Boolean(currentUser?.id && currentRoom?.hostId === currentUser.id);
   const currentRoomId = currentRoom?.roomId;
 
   useEffect(() => {
-    if (!enabled || !isAuthenticated || !isHost || !currentRoomId) return;
+    if (!activeEnabled || !isHost || !currentRoomId) return;
     const timer = window.setInterval(() => {
       const socket = SocketClient.getSocket();
       if (socket.connected) socket.emit('radio:heartbeat', { roomId: currentRoomId });
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [enabled, isAuthenticated, isHost, currentRoomId]);
-
-  useEffect(() => {
-    if (!enabled || isAuthenticated || !isTunedIn || !currentRoomId) return;
-    const pollTimer = window.setInterval(async () => {
-      try {
-        const res = await ApiClient.get<{ success: boolean; data: RadioRoomState; serverTime?: number }>(`/radios/${currentRoomId}`);
-        if (res?.data) setCurrentRoom(res.data, res.serverTime);
-      } catch {
-        resetRoom();
-      }
-    }, 10_000);
-    return () => window.clearInterval(pollTimer);
-  }, [enabled, isAuthenticated, isTunedIn, currentRoomId, setCurrentRoom, resetRoom]);
+  }, [activeEnabled, isHost, currentRoomId]);
 
   const emitAck = useCallback(<T extends SocketAckRes>(event: string, payload: Record<string, unknown>) => {
     return new Promise<T>((resolve, reject) => {

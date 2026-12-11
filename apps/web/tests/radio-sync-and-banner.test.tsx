@@ -13,6 +13,7 @@ import {
   shouldSkipDriftSeek,
 } from '../src/utils/radioSyncMath.js';
 import { RadioAsideBanner } from '../src/components/radio/RadioAsideBanner.js';
+import { Aside } from '../src/components/layout/Aside.js';
 import { YouTubeRadioPlayer } from '../src/components/radio/YouTubeRadioPlayer.js';
 import { ApiClient } from '../src/services/api.js';
 import { SocketClient } from '../src/services/socket.js';
@@ -457,5 +458,24 @@ describe('oomfy Radio Sync Math & Desktop Interactive Banner', () => {
     });
     expect(useRadioStore.getState().currentRoom).toBeNull();
     expect(useRadioStore.getState().isTunedIn).toBe(false);
+  });
+
+  it('hides Radio Oomfy and "A quién seguir" banners and fetches zero endpoints when unauthenticated', () => {
+    useAuthStore.setState({ isAuthenticated: false, token: null, user: null, isLoading: false });
+    const getSpy = vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [] } as any);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <Aside />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(screen.queryByText(/radio oomfy/i)).toBeNull();
+    expect(screen.queryByText(/a quién seguir/i)).toBeNull();
+    expect(screen.getByText(/¿nuevo en oomfy\?/i)).toBeInTheDocument();
+    expect(getSpy).not.toHaveBeenCalled();
   });
 });

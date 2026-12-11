@@ -2,6 +2,7 @@ import React from 'react';
 import { Headphones, Plus, Radio, Volume2, VolumeX, LogOut } from 'lucide-react';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useRadioController } from '../../hooks/useRadioController.js';
+import { useAuthStore } from '../../stores/authStore.js';
 import { useRadioStore } from '../../stores/radioStore.js';
 import { RadioCreateModal } from './RadioCreateModal.js';
 import { RadioHostControls } from './RadioHostControls.js';
@@ -10,6 +11,7 @@ import { YouTubeRadioPlayer } from './YouTubeRadioPlayer.js';
 
 const RadioAsideBannerBase: React.FC = () => {
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
+  const storeAuth = useAuthStore((s) => s.isAuthenticated);
   const {
     clockOffset,
     isMuted,
@@ -45,9 +47,9 @@ const RadioAsideBannerBase: React.FC = () => {
     sendReaction,
     reportTrackEnded,
     reportDuration,
-  } = useRadioController(isDesktop);
+  } = useRadioController(isDesktop && storeAuth);
 
-  if (!isDesktop) return null;
+  if (!isDesktop || !storeAuth || !isAuthenticated) return null;
 
   return (
     <section aria-label="Radio Oomfy" className="flex flex-col border border-dark-border bg-dark-card/40">
