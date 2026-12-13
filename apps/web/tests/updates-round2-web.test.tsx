@@ -188,7 +188,10 @@ describe('Frontend 8 Updates Verification Suite', () => {
 
     expect(screen.getByText('Carol')).toBeInTheDocument();
     expect(screen.getByText('y 2 más indicaron que les gusta tu publicación.')).toBeInTheDocument();
-    expect(container.querySelector('[data-icon="paw"]')).toBeInTheDocument();
+    const pawIcon = container.querySelector('[data-icon="paw"]');
+    expect(pawIcon).toBeInTheDocument();
+    expect(pawIcon?.querySelectorAll('ellipse')).toHaveLength(4);
+    expect(pawIcon?.querySelectorAll('path')).toHaveLength(1);
     expect(container.querySelector('.lucide-thumbs-up')).toBeNull();
     expect(container.querySelector('.lucide-heart')).toBeNull();
 
