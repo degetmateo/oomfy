@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bookmark } from 'lucide-react';
-import { PixelThumb } from '../icons/PixelThumb.js';
+import { PixelPaw } from '../icons/PixelPaw.js';
 import { PixelShare } from '../icons/PixelShare.js';
 import { PixelQuote } from '../icons/PixelQuote.js';
 import { PixelComment } from '../icons/PixelComment.js';
@@ -71,7 +71,7 @@ export const PublicationActions: React.FC<Props> = ({
         <PixelQuote active={state.is_quoted} size={19} /><span>{quotes}</span>
       </button>
       <button type="button" onClick={toggleUpvote} title="Me gusta" aria-label={`Me gusta (${upvotes})`} aria-pressed={state.is_upvoted} className={`flex items-center gap-1.5 py-1 px-1.5 -mx-1 rounded hover:bg-dark-border/40 transition-colors ${state.is_upvoted ? 'text-brand-400' : 'hover:text-brand-400'}`}>
-        <PixelThumb active={state.is_upvoted} size={19} /><span>{upvotes}</span>
+        <PixelPaw active={state.is_upvoted} size={19} /><span>{upvotes}</span>
       </button>
       <div className="flex items-center gap-2">
         <button

@@ -7,7 +7,7 @@ interface Props {
 export const ChatTypingIndicator: React.FC<Props> = ({ typingUser }) => {
   return (
     <div
-      className="h-6 px-3 text-xs sm:text-sm text-brand-400 font-mono flex items-center gap-2 select-none bg-dark-bg border-t border-dark-border/40 overflow-hidden flex-shrink-0 transition-opacity duration-150"
+      className="h-6 px-3 text-xs sm:text-sm text-brand-400 font-mono flex items-center gap-2 select-none bg-dark-bg border-dark-border/40 overflow-hidden flex-shrink-0 transition-opacity duration-150"
       aria-live="polite"
       aria-atomic="true"
     >

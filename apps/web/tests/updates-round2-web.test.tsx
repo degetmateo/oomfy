@@ -158,8 +158,8 @@ describe('Frontend 8 Updates Verification Suite', () => {
     expect(publicationIdentityMap.get('p-419')).toBeDefined();
   });
 
-  // 4. Grouped like & share notifications + thumbs-up icon
-  it('renders PixelThumb for upvote notifications, grouped copy, and coalesces realtime pendingCount', () => {
+  // 4. Grouped like & share notifications + paw icon
+  it('renders PixelPaw for upvote notifications, grouped copy, and coalesces realtime pendingCount', () => {
     const alice = makeUser({ id: 'u1', username: 'alice', name: 'Alice' });
     const bob = makeUser({ id: 'u2', username: 'bob', name: 'Bob' });
     const carol = makeUser({ id: 'u3', username: 'carol', name: 'Carol' });
@@ -188,7 +188,8 @@ describe('Frontend 8 Updates Verification Suite', () => {
 
     expect(screen.getByText('Carol')).toBeInTheDocument();
     expect(screen.getByText('y 2 más indicaron que les gusta tu publicación.')).toBeInTheDocument();
-    expect(container.querySelector('[data-icon="thumb"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-icon="paw"]')).toBeInTheDocument();
+    expect(container.querySelector('.lucide-thumbs-up')).toBeNull();
     expect(container.querySelector('.lucide-heart')).toBeNull();
 
     const groupedShare: Notification = { ...groupedUpvote, id: 'n-sh-1', type: 'share', actors_count: 4 };

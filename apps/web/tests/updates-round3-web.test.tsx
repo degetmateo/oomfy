@@ -10,6 +10,7 @@ import { NotificationsView } from '../src/views/NotificationsView.js';
 import { NotificationItem } from '../src/components/notifications/NotificationItem.js';
 import { Navbar } from '../src/components/layout/Navbar.js';
 import { MobileBottomNav } from '../src/components/layout/MobileBottomNav.js';
+import { PixelPaw } from '../src/components/icons/PixelPaw.js';
 import { PixelThumb } from '../src/components/icons/PixelThumb.js';
 import { PixelShare } from '../src/components/icons/PixelShare.js';
 import { PixelQuote } from '../src/components/icons/PixelQuote.js';
@@ -133,6 +134,7 @@ describe('Round 3 Frontend Updates Suite', () => {
         <QueryClientProvider client={qc}>
           <Navbar />
           <MobileBottomNav />
+          <PixelPaw active />
           <PixelThumb active />
           <PixelShare active />
           <PixelQuote active />
@@ -144,7 +146,8 @@ describe('Round 3 Frontend Updates Suite', () => {
     expect(container.querySelector('img[src*="/assets/nav/"]')).toBeNull();
     expect(container.querySelector('[data-nav-icon="home"]')).not.toBeNull();
     expect(container.querySelector('[data-nav-icon="bookmarks"]')).not.toBeNull();
-    expect(container.querySelector('[data-icon="thumb"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-icon="paw"]').length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('[data-icon="thumb"]')).toBeNull();
     expect(container.querySelector('[data-icon="share"]')).not.toBeNull();
     expect(container.querySelector('[data-icon="quote"]')).not.toBeNull();
     expect(container.querySelector('[data-icon="comment"]')).not.toBeNull();

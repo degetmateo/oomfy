@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bell, UserPlus, AtSign } from 'lucide-react';
 import { AuthorSnapshot, Notification } from '@oomfy/shared';
 import { PixelAvatar } from '../common/PixelAvatar.js';
-import { PixelThumb } from '../icons/PixelThumb.js';
+import { PixelPaw } from '../icons/PixelPaw.js';
 import { PixelShare } from '../icons/PixelShare.js';
 import { formatNotificationTime, formatExactDateTime } from '../../utils/formatTime.js';
 import { useUserModel } from '../../hooks/useUserModel.js';
@@ -21,7 +21,7 @@ interface Props {
 
 const renderIcon = (type: string) => {
   switch (type) {
-    case 'upvote': return <PixelThumb active size={20} className="mt-0.5 flex-shrink-0" />;
+    case 'upvote': return <PixelPaw active size={20} className="mt-0.5 flex-shrink-0" />;
     case 'share': return <PixelShare active size={20} className="mt-0.5 flex-shrink-0" />;
     case 'follow': return <UserPlus className="w-5 h-5 text-brand-400 mt-0.5 flex-shrink-0" aria-hidden="true" />;
     case 'mention': return <AtSign className="w-5 h-5 text-brand-400 mt-0.5 flex-shrink-0" aria-hidden="true" />;
