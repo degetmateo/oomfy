@@ -12,6 +12,7 @@ import { AffinityUpdateService } from '../topics/AffinityUpdateService.js';
 import { PublicationTopicClassifier } from '../topics/PublicationTopicClassifier.js';
 import { AuthorProfileResolver } from './AuthorProfileResolver.js';
 import { ResolvedThreadDraft, ThreadMediaEmbedBatcher } from './ThreadMediaEmbedBatcher.js';
+import { ThreadMentionAccumulatorService } from './ThreadMentionAccumulatorService.js';
 import { ThreadNotificationHelper } from './ThreadNotificationHelper.js';
 
 export class CreateThreadService {
@@ -82,6 +83,10 @@ export class CreateThreadService {
         })),
       });
 
+      const mentionCtx = await ThreadMentionAccumulatorService.resolveForThreadChain({
+        publications, targetPublication, rootType, replierId: user.id,
+      });
+
       await MongoPublicationRepository.createMany(publications);
       await MongoMemberRepository.incrementCounters(user.id, { publication_count: publications.length });
       let didIncrementQuote = false;
@@ -93,7 +98,7 @@ export class CreateThreadService {
       }
 
       ThreadMediaEmbedBatcher.enqueueMediaMigrations(publications);
-      await ThreadNotificationHelper.notifyThreadCreated(publications, targetPublication, rootType, user);
+      await ThreadNotificationHelper.notifyThreadCreated(publications, targetPublication, rootType, user, mentionCtx);
       if (targetPublication && (rootType === 'reply' || rootType === 'quote')) {
         AffinityUpdateService.dispatchInteraction(user.id, targetPublication, rootType === 'reply' ? 'comment' : 'quote');
       }

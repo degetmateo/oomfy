@@ -1,5 +1,6 @@
 import { CreatePollInput, MediaWarning, Publication, PublicUser } from '@oomfy/shared';
 import { PollDomainHelper } from '../models/PollDomainHelper.js';
+import { computeNextReplyMentions } from '../utils/replyMentionHelpers.js';
 
 const blobUrlTracker = new Map<string, string[]>();
 
@@ -66,6 +67,14 @@ export function buildOptimisticPublication(input: {
     created_at: new Date().toISOString(),
     parent_publication_id: input.targetPublication?.id || null,
     root_publication_id: input.targetPublication?.root_publication_id || input.targetPublication?.id || null,
+    ...(input.type === 'reply' && input.targetPublication
+      ? {
+          reply_mentions: computeNextReplyMentions(input.targetPublication, input.user.id, input.user.username),
+          ...(input.targetPublication.unmentioned_usernames?.length
+            ? { unmentioned_usernames: input.targetPublication.unmentioned_usernames }
+            : {}),
+        }
+      : {}),
     images: [...fileImages, ...gifImages],
     embeds: [],
     poll: input.poll ? PollDomainHelper.buildOptimisticPoll(input.poll) : null,

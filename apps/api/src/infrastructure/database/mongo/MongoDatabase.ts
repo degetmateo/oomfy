@@ -15,6 +15,10 @@ export class MongoDatabase {
     return this.db;
   }
 
+  public static isConnected(): boolean {
+    return this.db !== null;
+  }
+
   public static getDb(): Db {
     if (!this.db) {
       throw new Error('MongoDB no ha sido inicializado. Llame a MongoDatabase.connect() primero.');

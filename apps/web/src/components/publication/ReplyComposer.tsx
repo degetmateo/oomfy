@@ -1,20 +1,23 @@
 import React, { useState, useId, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { LIMITS } from '@oomfy/shared';
+import { LIMITS, Publication } from '@oomfy/shared';
 import { useAuthStore } from '../../stores/authStore.js';
 import { ComposerAttachmentPreviews } from '../common/ComposerAttachmentPreviews.js';
 import { ComposerDropFeedback, ComposerDropOverlay } from '../common/ComposerDropOverlay.js';
 import { PublicationComposerToolbar } from './PublicationComposerToolbar.js';
+import { PublicationReplyBanner } from './PublicationReplyBanner.js';
 import { useComposerMedia } from '../../hooks/useComposerMedia.js';
+import { computeNextReplyMentions } from '../../utils/replyMentionHelpers.js';
 import type { OptimisticMeta } from '../../controllers/optimisticPublicationHelpers.js';
 
 interface Props {
   targetId: string;
+  parentPublication?: Publication | null;
   onSubmit: (data: FormData, meta: OptimisticMeta) => void;
   isSubmitting?: boolean;
 }
 
-export const ReplyComposer: React.FC<Props> = ({ targetId, onSubmit, isSubmitting = false }) => {
+export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, onSubmit, isSubmitting = false }) => {
   const inputId = useId();
   const { isAuthenticated, user } = useAuthStore();
   const [content, setContent] = useState('');
@@ -37,6 +40,9 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, onSubmit, isSubmittin
   }
 
   const hasContent = Boolean(content.trim() || media.files.length > 0 || media.gifs.length > 0);
+  const replyMentionsPreview = parentPublication
+    ? computeNextReplyMentions(parentPublication, user?.id, user?.username)
+    : [];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +88,16 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, onSubmit, isSubmittin
         remainingSlots={media.remainingSlots}
         maxTotal={media.maxTotal}
       />
+      {replyMentionsPreview.length > 0 && (
+        <div className="mb-2">
+          <PublicationReplyBanner
+            prefix="Respondiendo a"
+            replyMentions={replyMentionsPreview}
+            unmentionedUsernames={parentPublication?.unmentioned_usernames}
+            parentPublicationId={targetId}
+          />
+        </div>
+      )}
       <label htmlFor={inputId} className="sr-only">Publicar tu respuesta</label>
       <textarea
         id={inputId} name="content" ref={media.attachTextareaRef} rows={2} value={content}

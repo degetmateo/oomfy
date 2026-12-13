@@ -35,6 +35,8 @@ export const PublicationDetailArticle: React.FC<Props> = ({
       )}
       {publication.type === 'reply' && (
         <PublicationReplyBanner
+          replyMentions={publication.reply_mentions}
+          unmentionedUsernames={publication.unmentioned_usernames}
           parentAuthorUsername={publication.target_publication?.author?.username}
           parentPublicationId={publication.parent_publication_id}
         />
@@ -62,6 +64,7 @@ export const PublicationDetailArticle: React.FC<Props> = ({
           authorId={publication.author.id}
           authorUsername={publication.author.username}
           content={publication.content}
+          post={publication}
           canDelete={canDelete}
           onDelete={onDelete}
         />

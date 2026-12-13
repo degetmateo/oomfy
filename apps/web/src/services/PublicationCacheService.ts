@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { Publication } from '@oomfy/shared';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
+import { applyUnmentionToPublication } from '../utils/replyMentionHelpers.js';
 
 export const PUBLICATION_LIST_KEYS = ['feed', 'user-posts', 'explore-posts', 'topic-hub'] as const;
 
@@ -76,6 +77,40 @@ export class PublicationCacheService {
         ancestors: Array.isArray(old.ancestors) ? old.ancestors.map((p: Publication) => mapPub(p, id, updater)) : old.ancestors,
         replies: Array.isArray(old.replies) ? old.replies.map((p: Publication) => mapPub(p, id, updater)) : old.replies,
         thread: Array.isArray(old.thread) ? old.thread.map((p: Publication) => mapPub(p, id, updater)) : old.thread,
+      };
+    });
+  }
+
+  public static applyThreadUnmention(
+    queryClient: QueryClient | null | undefined,
+    rootPublicationId: string,
+    userId: string,
+    username: string
+  ): void {
+    const apply = (p: Publication) => applyUnmentionToPublication(p, rootPublicationId, userId, username);
+    publicationIdentityMap.patchWhere(apply);
+    if (!queryClient) return;
+
+    const mapOpt = (p: Publication | null | undefined) => (p ? apply(p) : p);
+    for (const prefix of PUBLICATION_LIST_KEYS) {
+      queryClient.setQueriesData({ queryKey: [prefix] }, (old: any) => {
+        if (!old) return old;
+        if (Array.isArray(old.pages)) {
+          return { ...old, pages: old.pages.map((page: any) => ({ ...page, data: Array.isArray(page.data) ? page.data.map(mapOpt) : page.data })) };
+        }
+        if (Array.isArray(old.data)) return { ...old, data: old.data.map(mapOpt) };
+        return old;
+      });
+    }
+
+    queryClient.setQueriesData({ queryKey: ['publication'] }, (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        publication: mapOpt(old.publication),
+        ancestors: Array.isArray(old.ancestors) ? old.ancestors.map(mapOpt) : old.ancestors,
+        replies: Array.isArray(old.replies) ? old.replies.map(mapOpt) : old.replies,
+        thread: Array.isArray(old.thread) ? old.thread.map(mapOpt) : old.thread,
       };
     });
   }

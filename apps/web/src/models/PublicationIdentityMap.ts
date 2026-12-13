@@ -133,6 +133,18 @@ export class PublicationIdentityMap {
     return next;
   }
 
+  public patchWhere(updater: (prev: Publication) => Publication): void {
+    const changed: string[] = [];
+    for (const [key, pub] of this.entities.entries()) {
+      const next = updater(pub);
+      if (next !== pub) {
+        this.entities.set(key, next);
+        changed.push(key);
+      }
+    }
+    if (changed.length > 0) this.subject.notifyMany(changed);
+  }
+
   public syncAuthor(user: Partial<PublicUser> & { username: string; id?: string }): void {
     const changed: string[] = [];
     for (const [key, pub] of this.entities.entries()) {

@@ -51,7 +51,15 @@ const PublicationContentBlocksBase: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-3 min-w-0">
-      {post.content && <FormattedText text={post.content} authorId={post.author.id} className={textClass} enlargeEmoteOnly />}
+      {post.content && (
+        <FormattedText
+          text={post.content}
+          authorId={post.author.id}
+          unmentionedUsernames={post.unmentioned_usernames}
+          className={textClass}
+          enlargeEmoteOnly
+        />
+      )}
       <MediaGrid images={post.images || []} priority={priority} />
       {post.poll && <PublicationPollCard postId={post.id} poll={post.poll} />}
       <LinkPreviewCard embeds={post.embeds} targetPublication={resolvedQuoteTarget || undefined} />

@@ -8,6 +8,7 @@ import { CassandraChatMaintenanceRepository } from '../../infrastructure/reposit
 import { CassandraMessageMaintenanceRepository } from '../../infrastructure/repositories/cassandra/CassandraMessageMaintenanceRepository.js';
 import { MongoBookmarkRepository } from '../../infrastructure/repositories/mongo/MongoBookmarkRepository.js';
 import { MongoAffinityRepository } from '../../infrastructure/repositories/mongo/MongoAffinityRepository.js';
+import { MongoThreadUnmentionRepository } from '../../infrastructure/repositories/mongo/MongoThreadUnmentionRepository.js';
 import { ForYouCacheRegistry } from '../../infrastructure/cache/ForYouCacheRegistry.js';
 import { PushSubscriptionRepository } from '../../infrastructure/repositories/mongo/PushSubscriptionRepository.js';
 import { PostgresSessionRepository } from '../../infrastructure/repositories/postgres/PostgresSessionRepository.js';
@@ -30,7 +31,7 @@ export class AccountLifecycleService {
 
     const db = MongoDatabase.getDb();
     const variants = MongoIdHelper.idVariants(userId);
-    const [mongoProfile, sessions, publications, follows, notifications, chats, messages, pushPrefs, topicAffinities] = await Promise.all([
+    const [mongoProfile, sessions, publications, follows, notifications, chats, messages, pushPrefs, topicAffinities, threadUnmentions] = await Promise.all([
       MongoMemberRepository.findRawById(userId).catch(() => null),
       PostgresSessionRepository.listByUser(userId),
       db.collection('publications').find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }).toArray(),
@@ -40,6 +41,7 @@ export class AccountLifecycleService {
       CassandraMessageMaintenanceRepository.listBySender(userId),
       PushSubscriptionRepository.getPreferences(userId),
       MongoAffinityRepository.getAllTopics(userId),
+      MongoThreadUnmentionRepository.findByUserId(userId),
     ]);
 
     return {
@@ -67,6 +69,7 @@ export class AccountLifecycleService {
       messages,
       push_preferences: pushPrefs.preferences,
       topic_affinities: topicAffinities,
+      thread_unmentions: threadUnmentions,
     };
   }
 
@@ -113,6 +116,11 @@ export class AccountLifecycleService {
       PushSubscriptionRepository.deleteByUserId(userId),
       MongoBookmarkRepository.deleteByUserId(userId),
       MongoAffinityRepository.deleteByUserId(userId),
+      MongoThreadUnmentionRepository.deleteByUserId(userId),
+      db.collection('publications').updateMany(
+        { $or: [{ 'reply_mentions.user_id': { $in: variants } }, { 'reply_mentions.id': { $in: variants } }] },
+        { $pull: { reply_mentions: { $or: [{ id: { $in: variants } }, { user_id: { $in: variants } }] } } as any }
+      ),
       ForYouCacheRegistry.get().purgeUser(userId),
       MongoMemberRepository.deleteById(userId),
     ]);

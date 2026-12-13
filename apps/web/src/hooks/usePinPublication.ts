@@ -1,5 +1,5 @@
-import React from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { useContext } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore.js';
 import { useDialogStore } from '../stores/dialogStore.js';
 import { ApiClient } from '../services/api.js';
@@ -8,7 +8,7 @@ import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
 
 export function usePinPublication(postId: string) {
   const { user, isAuthenticated, setUser } = useAuthStore();
-  const queryClient = useQueryClient();
+  const queryClient = useContext(QueryClientContext);
   const dialog = useDialogStore();
   const isPinned = Boolean(user && user.pinned_publication_id === postId);
 
@@ -39,8 +39,8 @@ export function usePinPublication(postId: string) {
         userIdentityMap.patch(user.username, (u) => ({ ...u, pinned_publication_id: postId, pinned_publication: pinnedPub }));
         setUser({ ...base, pinned_publication_id: postId, pinned_publication: null });
       }
-      queryClient.invalidateQueries({ queryKey: ['profile'] });
-      queryClient.invalidateQueries({ queryKey: ['user-posts'] });
+      queryClient?.invalidateQueries({ queryKey: ['profile'] });
+      queryClient?.invalidateQueries({ queryKey: ['user-posts'] });
     } catch (err: any) {
       dialog.alert(err.message || 'Error al procesar la solicitud');
     }

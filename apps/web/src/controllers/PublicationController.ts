@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { UnmentionThreadResponse } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useToastStore } from '../stores/toastStore.js';
@@ -128,5 +129,20 @@ export class PublicationController {
     }
     publicationIdentityMap.remove(postId);
     if (queryClient) PublicationCacheService.invalidatePublicationLists(queryClient);
+  }
+
+  public static async unmentionThread(postId: string, queryClient?: QueryClient | null): Promise<UnmentionThreadResponse> {
+    const user = useAuthStore.getState().user;
+    const res = await ApiClient.post<{ success?: boolean; data?: UnmentionThreadResponse }>(`/publications/${postId}/unmention`, {});
+    const data = res?.data;
+    if (data?.root_publication_id && user) {
+      PublicationCacheService.applyThreadUnmention(queryClient, data.root_publication_id, user.id, user.username);
+    }
+    if (queryClient) {
+      queryClient.invalidateQueries({ queryKey: ['publication'] });
+      PublicationCacheService.invalidatePublicationLists(queryClient);
+    }
+    useToastStore.getState().showToast('Dejaste de ser mencionado en este hilo', 'success');
+    return data!;
   }
 }

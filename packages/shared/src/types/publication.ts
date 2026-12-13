@@ -5,6 +5,18 @@ import type { PublicationTopic, PublicationMetrics } from './topic.js';
 
 export type PublicationType = 'default' | 'reply' | 'quote' | 'shared';
 
+export interface ReplyMention {
+  id: string; // UUID
+  username: string;
+}
+
+export interface UnmentionThreadResponse {
+  root_publication_id: string;
+  unmentioned: boolean;
+  already_unmentioned: boolean;
+  updated_replies_count: number;
+}
+
 export interface AuthorSnapshot {
   id: string; // UUID
   username: string;
@@ -149,6 +161,9 @@ export interface Publication {
   subthread_preview?: Publication[];
   subthread_remaining_count?: number;
   has_author_reply?: boolean;
+  reply_mentions?: ReplyMention[];
+  unmentioned_usernames?: string[];
+  is_unmentioned_in_thread?: boolean;
 }
 
 export interface CreateThreadResponse {

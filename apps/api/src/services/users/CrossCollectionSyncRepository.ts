@@ -27,6 +27,15 @@ export class CrossCollectionSyncRepository {
     await Promise.all(promises);
   }
 
+  public static async updateReplyMentionsUsername(variants: any[], newUsername: string): Promise<void> {
+    const col = MongoDatabase.getDb().collection('publications');
+    await col.updateMany(
+      { $or: [{ 'reply_mentions.user_id': { $in: variants } }, { 'reply_mentions.id': { $in: variants } }] },
+      { $set: { 'reply_mentions.$[m].username': newUsername } },
+      { arrayFilters: [{ $or: [{ 'm.user_id': { $in: variants } }, { 'm.id': { $in: variants } }] }] }
+    );
+  }
+
   public static async updateFollows(
     variants: any[],
     username: string,

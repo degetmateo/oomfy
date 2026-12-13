@@ -3,6 +3,7 @@ import { MongoIdHelper } from '../../infrastructure/repositories/mongo/MongoIdHe
 import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
 import { CrossCollectionSyncRepository } from './CrossCollectionSyncRepository.js';
 import { ChatAndAuxSyncRepository } from './ChatAndAuxSyncRepository.js';
+import { MongoThreadUnmentionRepository } from '../../infrastructure/repositories/mongo/MongoThreadUnmentionRepository.js';
 
 export interface UserProfileSyncInput {
   name?: string;
@@ -91,6 +92,8 @@ export class UserSyncService {
       () => ChatAndAuxSyncRepository.updateChatsAndMessages(userId, oldUsername, { username: newUsername }),
       () => CrossCollectionSyncRepository.updateFollows(variants, oldUsername, { 'follower.username': newUsername }, { 'followed.username': newUsername }),
       () => CrossCollectionSyncRepository.updateNotifications(variants, oldUsername, { 'sender.username': newUsername }),
+      () => CrossCollectionSyncRepository.updateReplyMentionsUsername(variants, newUsername),
+      () => MongoThreadUnmentionRepository.syncUsername(userId, newUsername),
       () => ChatAndAuxSyncRepository.updateAuxCollections(variants, oldUsername, newUsername),
     ];
   }

@@ -103,7 +103,7 @@ const OnlineFollowingBannerBase: React.FC = () => {
         <p className="px-3 py-2.5 text-[11px] text-dark-muted font-sans">Buscando...</p>
       ) : onlineFollowing.length === 0 ? (
         <p className="px-3 py-2.5 text-[11px] text-dark-muted font-sans leading-relaxed">
-          Nadie que sigues está conectado ahora.
+          Ningún oomfie de los que sigues está conectado ahora.
         </p>
       ) : (
         <>

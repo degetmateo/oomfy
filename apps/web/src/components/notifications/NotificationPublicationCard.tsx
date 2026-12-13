@@ -53,7 +53,7 @@ const NotificationPublicationCardBase: React.FC<Props> = ({ notif, isUnread }) =
 
   const basePost = livePub || buildFallbackPublication(notif);
   const postToRender: Publication =
-    basePost.type === 'reply' && !basePost.target_publication && currentUser
+    basePost.type === 'reply' && !basePost.target_publication && !Array.isArray(basePost.reply_mentions) && currentUser
       ? {
           ...basePost,
           target_publication: {

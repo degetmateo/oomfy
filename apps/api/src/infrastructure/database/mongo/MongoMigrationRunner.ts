@@ -25,6 +25,7 @@ export class MongoMigrationRunner {
     await this.safeCreateIndex(publications, { 'author.id': 1, type: 1 });
     await this.safeCreateIndex(publications, { parent_publication_id: 1 });
     await this.safeCreateIndex(publications, { root_publication_id: 1 });
+    await this.safeCreateIndex(publications, { root_publication_id: 1, type: 1 });
 
     const members = db.collection('members');
     await this.safeCreateIndex(members, { id: 1 });
@@ -77,6 +78,10 @@ export class MongoMigrationRunner {
     const pollVotes = db.collection('poll_votes');
     await this.safeCreateIndex(pollVotes, { publication_id: 1, user_id: 1 }, { unique: true });
     await this.safeCreateIndex(pollVotes, { publication_id: 1 });
+
+    const threadUnmentions = db.collection('thread_unmentions');
+    await this.safeCreateIndex(threadUnmentions, { root_publication_id: 1, user_id: 1 }, { unique: true });
+    await this.safeCreateIndex(threadUnmentions, { user_id: 1 });
 
     await ForYouMigrationService.ensureIndexes(db, this.safeCreateIndex.bind(this));
     await PlatformMigrationService.ensureIndexes(db, this.safeCreateIndex.bind(this));

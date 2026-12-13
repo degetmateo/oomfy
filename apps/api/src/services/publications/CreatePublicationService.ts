@@ -6,6 +6,7 @@ import { ContentEmbedResolver } from './ContentEmbedResolver.js';
 import { AuthorProfileResolver } from './AuthorProfileResolver.js';
 import { PublicationMediaHelper } from './PublicationMediaHelper.js';
 import { MentionNotificationHelper } from './MentionNotificationHelper.js';
+import { ThreadMentionAccumulatorService } from './ThreadMentionAccumulatorService.js';
 import { BadRequestError, ForbiddenError } from '../../errors/AppError.js';
 import { SystemSettingsService } from '../admin/SystemSettingsService.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
@@ -72,6 +73,7 @@ export class CreatePublicationService {
     let rootPublicationId: string | null = null;
     const threadIds: string[] = [];
     let didIncrementQuote = false;
+    let replyMentionsCtx: { replyMentions: Publication['reply_mentions']; unmentionedIds: Set<string>; blockedIds: Set<string> } | null = null;
     if (targetPublication && pubType === 'quote') {
       await MongoPublicationRepository.incrementCounters(targetPublication.id, { quotes_count: 1 });
       didIncrementQuote = true;
@@ -80,6 +82,9 @@ export class CreatePublicationService {
       rootPublicationId = targetPublication.root_publication_id || targetPublication.id;
       if (targetPublication.thread_ids?.length) threadIds.push(...targetPublication.thread_ids);
       threadIds.push(targetPublication.id);
+      replyMentionsCtx = await ThreadMentionAccumulatorService.resolveForReply({
+        parentPublication: targetPublication, replierId: user.id, threadRootId: rootPublicationId,
+      });
       await MongoPublicationRepository.incrementCounters(targetPublication.id, { comments_count: 1 });
     }
 
@@ -88,7 +93,9 @@ export class CreatePublicationService {
       author: { id: user.id, username: user.username, name: user.name, role: user.role, icon_url: iconUrl, banner_url: bannerUrl, badges },
       type: pubType as any, content: content || null, created_at: new Date().toISOString(),
       parent_publication_id: targetPublication?.id || input.target_id || null,
-      root_publication_id: rootPublicationId, thread_ids: threadIds, images: limitedMedia, embeds, poll, topics, views_count: 0,
+      root_publication_id: rootPublicationId, thread_ids: threadIds,
+      ...(replyMentionsCtx ? { reply_mentions: replyMentionsCtx.replyMentions } : {}),
+      images: limitedMedia, embeds, poll, topics, views_count: 0,
       upvotes_count: 0, shares_count: 0, quotes_count: 0, comments_count: 0, target_publication: targetPublication,
     };
 
@@ -105,7 +112,13 @@ export class CreatePublicationService {
       }
     }
     await MongoMemberRepository.incrementCounters(user.id, { publication_count: 1 });
-    await MentionNotificationHelper.notifyPublicationCreated(newPublication, targetPublication, pubType, user);
+    await MentionNotificationHelper.notifyPublicationCreated(
+      newPublication,
+      targetPublication,
+      pubType,
+      user,
+      replyMentionsCtx ? { unmentionedIds: replyMentionsCtx.unmentionedIds, blockedIds: replyMentionsCtx.blockedIds } : undefined
+    );
     if (targetPublication && (pubType === 'reply' || pubType === 'quote')) {
       AffinityUpdateService.dispatchInteraction(user.id, targetPublication, pubType === 'reply' ? 'comment' : 'quote');
     }

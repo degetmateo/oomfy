@@ -67,6 +67,8 @@ const PublicationCardBase: React.FC<Props> = ({
       connectBottom={showLine ? 'card' : false}
       replyBanner={post.type === 'reply' ? (
         <PublicationReplyBanner
+          replyMentions={post.reply_mentions}
+          unmentionedUsernames={post.unmentioned_usernames}
           parentAuthorUsername={post.target_publication?.author?.username}
           parentPublicationId={post.parent_publication_id}
         />
@@ -78,7 +80,7 @@ const PublicationCardBase: React.FC<Props> = ({
           role={post.author.role}
           badges={post.author.badges}
           createdAt={post.created_at}
-          rightSlot={<PublicationMenu postId={post.id} authorId={post.author.id} authorUsername={post.author.username} content={post.content} canDelete={canDelete} onDelete={handleDelete} />}
+          rightSlot={<PublicationMenu postId={post.id} authorId={post.author.id} authorUsername={post.author.username} content={post.content} post={post} canDelete={canDelete} onDelete={handleDelete} />}
         />
       )}
     >

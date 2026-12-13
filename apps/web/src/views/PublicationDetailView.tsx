@@ -94,7 +94,7 @@ const PublicationDetailContent: React.FC<{ id: string }> = ({ id }) => {
         <PublicationDetailArticle publication={publication} repliesCount={isAuthenticated ? replies.length : 0} canDelete={canDelete} isAuthenticated={isAuthenticated} articleRef={targetArticleRef} onDelete={handleDelete} onQuote={() => (isAuthenticated ? openPostModal(publication) : navigate('/signin'))} />
         {isAuthenticated ? (
           <>
-            <ReplyComposer targetId={id} onSubmit={(fd, meta) => submitOptimisticReply(queryClient, fd, user, publication, meta)} />
+            <ReplyComposer targetId={id} parentPublication={publication} onSubmit={(fd, meta) => submitOptimisticReply(queryClient, fd, user, publication, meta)} />
             <div>
               {replies.length > 0 ? replies.map((c) => <ReplyThreadGroup key={c.id} reply={c} rootAuthorId={publication.author.id} rootAuthorUsername={publication.author.username} />) : isFetching ? (
                 <div className="p-8 text-center text-xs text-dark-muted flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin text-brand-400" /><span>Cargando respuestas...</span></div>

@@ -54,6 +54,16 @@ export class MongoMemberRepository {
     return doc ? MongoMemberMapper.toDomain(doc) : null;
   }
 
+  public static async findManyByUsernames(usernames: string[]): Promise<PublicUser[]> {
+    const unique = Array.from(new Set(usernames.map((u) => u.trim().toLowerCase()).filter(Boolean)));
+    if (unique.length === 0) return [];
+    const regexes = unique.map((u) => new RegExp(`^${MongoIdHelper.escapeRegex(u)}$`, 'i'));
+    const docs = await this.getCollection()
+      .find({ $and: [ACTIVE_MEMBER_FILTER, { $or: regexes.map((r) => ({ username: { $regex: r } })) }] })
+      .toArray();
+    return docs.map(MongoMemberMapper.toDomain);
+  }
+
   public static async findById(id: string): Promise<PublicUser | null> {
     const doc = await this.getCollection().findOne({ ...MongoIdHelper.idFilter(id), ...ACTIVE_MEMBER_FILTER });
     return doc ? MongoMemberMapper.toDomain(doc) : null;

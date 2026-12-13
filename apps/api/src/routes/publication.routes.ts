@@ -32,6 +32,7 @@ router.get('/:id/subthread', AuthGuard.requireAuth, ValidateRequest.params(Entit
 router.get('/:id', AuthGuard.optionalAuth, ValidateRequest.params(EntityIdParamSchema), PublicationController.getById);
 router.post('/:id/pin', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationPinController.pin);
 router.delete('/:id/pin', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationPinController.unpin);
+router.post('/:id/unmention', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationController.unmention);
 router.post('/:id/poll/vote', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.body(VotePollSchema), PollController.vote);
 router.post('/', AuthGuard.requireAuth, writeLimiter, upload.array('images', 4), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(CreatePublicationFormSchema, CreatePublicationAdminFormSchema), PublicationController.create);
 router.delete('/:id', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationController.delete);

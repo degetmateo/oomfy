@@ -22,6 +22,8 @@ export class PublicationMapper {
     delete clean.is_quoted;
     delete clean.is_bookmarked;
     delete clean.metrics;
+    delete clean.unmentioned_usernames;
+    delete clean.is_unmentioned_in_thread;
     if (clean.poll) clean.poll = PollMapper.stripViewerFlags(clean.poll);
     if (clean.target_publication && typeof clean.target_publication === 'object') {
       clean.target_publication = PublicationMapper.stripViewerFlags(clean.target_publication);
@@ -59,6 +61,16 @@ export class PublicationMapper {
       created_at: doc.created_at ? new Date(doc.created_at).toISOString() : new Date().toISOString(),
       parent_publication_id: parentId, root_publication_id: rootId,
       thread_ids: (doc.thread_ids || []).map((t: any) => t.toString()),
+      ...(Array.isArray(doc.reply_mentions)
+        ? {
+            reply_mentions: doc.reply_mentions
+              .map((m: any) => ({
+                id: String(m?.id || m?.user_id || m?._id || ''),
+                username: String(m?.username || ''),
+              }))
+              .filter((m: { id: string; username: string }) => Boolean(m.id && m.username)),
+          }
+        : {}),
       images: PublicationMediaSanitizer.sanitizeImages(doc.images),
       embeds: PublicationMediaSanitizer.sanitizeEmbeds(doc.embeds),
       poll: PollMapper.toDomain(doc.poll),
@@ -90,6 +102,15 @@ export class PublicationMapper {
       target_publication_id: parentMongoId,
       root_publication_id: rootMongoId,
       thread_ids: publication.thread_ids?.map((t) => MongoIdHelper.toMongoId(t)) || [],
+      ...(Array.isArray(publication.reply_mentions)
+        ? {
+            reply_mentions: publication.reply_mentions.map((m) => ({
+              user_id: MongoIdHelper.toMongoId(m.id),
+              id: String(m.id),
+              username: m.username,
+            })),
+          }
+        : {}),
       author: { ...publication.author, _id: authorMongoId, id: String(publication.author?.id || '') },
       poll: PollMapper.toPersistence(publication.poll),
       topics: (publication.topics || []).map((t) => ({

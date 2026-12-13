@@ -20,6 +20,7 @@ export class UuidMigrationService {
     'user_topic_affinity',
     'user_author_affinity',
     'media_migration_jobs',
+    'thread_unmentions',
   ];
 
   public static async migrateCollection(colName: string): Promise<number> {

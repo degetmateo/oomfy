@@ -415,6 +415,35 @@ body.mobile-chat-room-open {
   }
 }
 
+/* Reply mentions overflow popover with CSS Anchor Positioning + safe fallback */
+.reply-mentions-popover {
+  z-index: 9999;
+}
+
+@supports (position-area: block-end) {
+  [popover].reply-mentions-popover {
+    inset: auto;
+    margin: 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  [popover].reply-mentions-popover {
+    position: fixed;
+    inset: auto 1rem 1rem 1rem;
+    margin: 0 auto;
+    max-width: 18rem;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .reply-mentions-popover:not([data-open="true"]) {
+    display: none;
+  }
+}
+
 /* Chat scroll container & bottom-start target */
 .chat-scroll-container,
 .notifications-list-container {

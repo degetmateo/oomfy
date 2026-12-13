@@ -14,6 +14,7 @@ interface Props {
   className?: string;
   authorId?: string;
   enlargeEmoteOnly?: boolean;
+  unmentionedUsernames?: string[];
 }
 
 const EMPTY_EMOTE_MAP: Record<string, CustomEmote> = {};
@@ -25,9 +26,14 @@ const FormattedTextBase: React.FC<Props> = ({
   className = '',
   authorId,
   enlargeEmoteOnly = false,
+  unmentionedUsernames,
 }) => {
   const navigate = useStableNavigate();
   const viewerId = useAuthStore((s) => s.user?.id);
+  const unmentionedSet = useMemo(
+    () => new Set((unmentionedUsernames || []).map((u) => u.toLowerCase())),
+    [unmentionedUsernames]
+  );
   const hasEmoteSyntax = useMemo(() => Boolean(text && /:([a-zA-Z0-9_]{2,32}):/.test(text)), [text]);
   const emoteMap = useEmoteStore((s) => (hasEmoteSyntax ? s.emoteMap : EMPTY_EMOTE_MAP));
   const userEmoteMap = useEmoteStore((s) => (hasEmoteSyntax ? s.userEmoteMap : EMPTY_USER_EMOTE_MAP));
@@ -158,7 +164,13 @@ const FormattedTextBase: React.FC<Props> = ({
         case 'strike': return <del key={key} className="line-through opacity-75">{renderInline(tok.children, key)}</del>;
         case 'md_link': return renderAnchor(key, tok.url, tok.label);
         case 'url': return renderAnchor(key, tok.url, tok.url);
-        case 'mention': return <Link key={key} to={`/${tok.username.slice(1)}`} onClick={handleTokenNav} title={`Ver perfil de ${tok.username}`} className="text-brand-400 font-bold hover:underline cursor-pointer">{tok.username}</Link>;
+        case 'mention': {
+          const unameLower = tok.username.slice(1).toLowerCase();
+          if (unmentionedSet.has(unameLower)) {
+            return <span key={key} title="Usuario dejó de ser mencionado en este hilo" className="text-dark-muted font-normal">{tok.username}</span>;
+          }
+          return <Link key={key} to={`/${tok.username.slice(1)}`} onClick={handleTokenNav} title={`Ver perfil de ${tok.username}`} className="text-brand-400 font-bold hover:underline cursor-pointer">{tok.username}</Link>;
+        }
         case 'hashtag': return <Link key={key} to={`/t/${encodeURIComponent(tok.tag.slice(1).toLowerCase())}`} onClick={handleTokenNav} title={`Explorar ${tok.tag}`} className="text-brand-400 hover:underline cursor-pointer">{tok.tag}</Link>;
         case 'emote': {
           const emote = resolveEmote(tok.name);
