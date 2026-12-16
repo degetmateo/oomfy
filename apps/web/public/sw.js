@@ -164,11 +164,39 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
+function readBackupRefreshTokenFromIdb() {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') { resolve(null); return; }
+      const req = indexedDB.open('oomfy_auth_meta', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('session')) req.result.createObjectStore('session');
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('session')) { resolve(null); return; }
+          const tx = db.transaction('session', 'readonly');
+          const getReq = tx.objectStore('session').get('refresh_token');
+          getReq.onsuccess = () => resolve(typeof getReq.result === 'string' && getReq.result ? getReq.result : null);
+          getReq.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      };
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil((async () => {
     try {
       const apiBase = getApiBase();
-      const refreshRes = await fetch(`${apiBase}/auth/refresh`, { method: 'POST', credentials: 'include' });
+      const backupRt = await readBackupRefreshTokenFromIdb();
+      const refreshRes = await fetch(`${apiBase}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        ...(backupRt ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: backupRt }) } : {}),
+      });
       if (!refreshRes.ok) return;
       const refreshData = await refreshRes.json();
       if (!refreshData?.accessToken) return;

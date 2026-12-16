@@ -2,6 +2,7 @@ import { io, Socket } from 'socket.io-client';
 import { ClientPresencePayload } from '@oomfy/shared';
 import { getSocketBaseUrl } from '../utils/apiBase.js';
 import { getAccessToken } from './sessionTokenMemory.js';
+import { ApiClient } from './api.js';
 
 const MAX_TRACKED_CHATS = 20;
 
@@ -11,15 +12,33 @@ export class SocketClient {
   private static activeChatId: string | null = null;
   private static viewingNotifications = false;
   private static lastEmittedPresenceKey: string | null = null;
+  private static lastAuthRetryAt = 0;
+
+  private static attachAuthErrorHandler(sock: Socket): void {
+    if (typeof sock?.on !== 'function') return;
+    sock.on('connect_error', (err: Error) => {
+      const msg = String(err?.message || '').toLowerCase();
+      if (!msg.includes('token') && !msg.includes('expirado') && !msg.includes('inválido') && !msg.includes('sesión')) return;
+      const now = Date.now();
+      if (now - this.lastAuthRetryAt < 5_000) return;
+      this.lastAuthRetryAt = now;
+      void ApiClient.refreshAccessToken().then((fresh) => {
+        if (!this.socket) return;
+        if (fresh) {
+          this.socket.auth = { token: fresh };
+          if (!this.socket.connected) this.socket.connect();
+        } else if (ApiClient.getLastRefreshStatus() === 'revoked' && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        }
+      });
+    });
+  }
 
   public static getSocket(token?: string): Socket {
     const resolvedToken = token || getAccessToken();
     if (!this.socket) {
-      this.socket = io(getSocketBaseUrl(), {
-        auth: { token: resolvedToken },
-        withCredentials: true,
-        transports: ['websocket', 'polling'],
-      });
+      this.socket = io(getSocketBaseUrl(), { auth: { token: resolvedToken }, withCredentials: true, transports: ['websocket', 'polling'] });
+      this.attachAuthErrorHandler(this.socket);
     } else if (resolvedToken && (this.socket.auth as { token?: string } | undefined)?.token !== resolvedToken) {
       this.socket.auth = { token: resolvedToken };
       if (!this.socket.connected) this.socket.connect();
@@ -54,15 +73,8 @@ export class SocketClient {
 
   public static emitPresence(force = false, visibleOverride?: boolean): void {
     if (!this.socket?.connected) return;
-    const visible =
-      visibleOverride !== undefined
-        ? Boolean(visibleOverride)
-        : typeof document === 'undefined' || document.visibilityState === 'visible';
-    const payload: ClientPresencePayload = {
-      activeChatId: this.activeChatId,
-      viewingNotifications: this.viewingNotifications,
-      visible,
-    };
+    const visible = visibleOverride !== undefined ? Boolean(visibleOverride) : typeof document === 'undefined' || document.visibilityState === 'visible';
+    const payload: ClientPresencePayload = { activeChatId: this.activeChatId, viewingNotifications: this.viewingNotifications, visible };
     const key = `${payload.activeChatId ?? ''}|${payload.viewingNotifications ? 1 : 0}|${payload.visible ? 1 : 0}`;
     if (!force && this.lastEmittedPresenceKey === key) return;
     this.lastEmittedPresenceKey = key;

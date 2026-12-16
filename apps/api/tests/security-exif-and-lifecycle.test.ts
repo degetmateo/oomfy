@@ -59,25 +59,58 @@ describe('Hito 49 Hardening: EXIF Strip, CORS, SSRF, Cookies, Verify & Account L
     expect(isPrivateOrReservedIp('8.8.8.8')).toBe(false);
   });
 
-  it('sets Domain=.oomfy.online httpOnly cookie and supports fallback across candidates', async () => {
+  it('sets first-party __Secure-refresh_token SameSite=Lax on oomfy.online, Partitioned CHIPS on cross-site, and Clear-Site-Data on logout', async () => {
     const origEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
       vi.spyOn(SigninService, 'execute').mockResolvedValue({ accessToken: 'acc-1', refreshToken: 'ref-1', user: { id: 'u1', username: 'alice', role: 'member' } });
-      const res = await request(server.app).post('/auth/signin').set('Host', 'api.oomfy.online').send({ username: 'alice', password: 'Password123!' });
+      const res = await request(server.app)
+        .post('/auth/signin')
+        .set('Host', 'api.oomfy.online')
+        .set('Origin', 'https://oomfy.online')
+        .send({ username: 'alice', password: 'Password123!' });
       expect(res.status).toBe(200);
       expect(res.body.refreshToken).toBe('ref-1');
       const setCookies = Array.isArray(res.headers['set-cookie']) ? res.headers['set-cookie'] : [];
-      expect(setCookies[0]).toContain('refresh_token=ref-1');
+      expect(setCookies).toHaveLength(1);
+      expect(setCookies[0]).toContain('__Secure-refresh_token=ref-1');
       expect(setCookies[0]).toContain('Domain=.oomfy.online');
-      expect(['SameSite=None', 'HttpOnly', 'Secure'].every((a) => setCookies[0].includes(a))).toBe(true);
+      expect(setCookies[0]).toContain('SameSite=Lax');
+      expect(setCookies[0]).toContain('HttpOnly');
+      expect(setCookies[0]).toContain('Secure');
+      expect(setCookies[0]).toContain('Max-Age=34560000');
 
-      const execSpy = vi.spyOn(TokenRefreshService, 'execute').mockRejectedValueOnce(new Error('Token inválido')).mockResolvedValueOnce({ accessToken: 'acc-2', refreshToken: 'ref-2' });
-      const refRes = await request(server.app).post('/auth/refresh').set('Host', 'api.oomfy.online').set('Origin', 'https://oomfy.online').set('Cookie', 'refresh_token=legacy-shadow; refresh_token=ref-1');
+      const crossRes = await request(server.app)
+        .post('/auth/signin')
+        .set('Host', 'api.oomfy.online')
+        .set('Origin', 'https://oomfy.onrender.com')
+        .send({ username: 'alice', password: 'Password123!' });
+      const crossCookies = Array.isArray(crossRes.headers['set-cookie']) ? crossRes.headers['set-cookie'] : [];
+      expect(crossCookies[0]).toContain('__Secure-refresh_token=ref-1');
+      expect(crossCookies[0]).toContain('SameSite=None');
+      expect(crossCookies[0]).toContain('Partitioned');
+      expect(crossCookies[0]).not.toContain('Domain=');
+
+      const execSpy = vi.spyOn(TokenRefreshService, 'execute')
+        .mockRejectedValueOnce(new Error('Token inválido'))
+        .mockResolvedValueOnce({ accessToken: 'acc-2', refreshToken: 'ref-1' });
+      const refRes = await request(server.app)
+        .post('/auth/refresh')
+        .set('Host', 'api.oomfy.online')
+        .set('Origin', 'https://oomfy.online')
+        .set('Cookie', '__Secure-refresh_token=legacy-shadow; refresh_token=ref-1')
+        .send({ refreshToken: 'body-fallback' });
       expect(refRes.status).toBe(200);
-      expect(execSpy).toHaveBeenNthCalledWith(1, 'legacy-shadow');
-      expect(execSpy).toHaveBeenNthCalledWith(2, 'ref-1');
-      expect(refRes.body).toMatchObject({ accessToken: 'acc-2', refreshToken: 'ref-2' });
+      expect(execSpy).toHaveBeenNthCalledWith(1, 'legacy-shadow', expect.any(Object));
+      expect(execSpy).toHaveBeenNthCalledWith(2, 'ref-1', expect.any(Object));
+      expect(refRes.body).toMatchObject({ accessToken: 'acc-2', refreshToken: 'ref-1' });
+
+      const logoutRes = await request(server.app)
+        .post('/auth/logout')
+        .set('Host', 'api.oomfy.online')
+        .set('Origin', 'https://oomfy.online');
+      expect(logoutRes.status).toBe(200);
+      expect(logoutRes.headers['clear-site-data']).toBe('"cookies"');
     } finally { process.env.NODE_ENV = origEnv; }
   });
 

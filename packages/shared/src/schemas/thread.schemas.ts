@@ -48,14 +48,21 @@ export const CreateThreadSchema = z.object({
   type: z.enum(['default', 'reply', 'quote']).default('default'),
   target_id: z.preprocess(emptyToNull, safeEntityIdSchema.nullable().optional()),
   posts: buildPostsArraySchema(ThreadPostItemSchema),
+  excluded_reply_mentions: z
+    .array(z.string().trim().min(1).max(64))
+    .max(LIMITS.REPLY_MENTIONS_MAX)
+    .optional()
+    .default([]),
 });
 
 export const CreateThreadFormSchema = CreateThreadSchema.extend({
   posts: z.preprocess(parseJsonPosts, buildPostsArraySchema(ThreadPostItemSchema)),
+  excluded_reply_mentions: z.preprocess(parseJsonPosts, CreateThreadSchema.shape.excluded_reply_mentions),
 });
 
 export const CreateThreadAdminFormSchema = CreateThreadSchema.extend({
   posts: z.preprocess(parseJsonPosts, buildPostsArraySchema(ThreadPostItemAdminSchema)),
+  excluded_reply_mentions: z.preprocess(parseJsonPosts, CreateThreadSchema.shape.excluded_reply_mentions),
 });
 
 export type ThreadPostItemInput = z.infer<typeof ThreadPostItemSchema>;

@@ -10,9 +10,12 @@ function filterMentions(
   candidates: ReplyMention[],
   replierId: string,
   unmentionedIds: Set<string>,
-  blockedLower: Set<string>
+  blockedLower: Set<string>,
+  excludedLower: Set<string> = new Set(),
+  lockedParentAuthorId?: string | null
 ): ReplyMention[] {
   const replierLower = replierId.toLowerCase();
+  const lockedLower = lockedParentAuthorId ? lockedParentAuthorId.toLowerCase() : null;
   const seen = new Set<string>();
   const result: ReplyMention[] = [];
   for (const item of candidates) {
@@ -20,7 +23,9 @@ function filterMentions(
     const uname = item?.username ? String(item.username) : '';
     if (!idStr || !uname) continue;
     const key = idStr.toLowerCase();
+    const unameLower = uname.toLowerCase();
     if (key === replierLower || unmentionedIds.has(key) || blockedLower.has(key) || seen.has(key)) continue;
+    if (key !== lockedLower && (excludedLower.has(key) || excludedLower.has(unameLower))) continue;
     seen.add(key);
     result.push({ id: idStr, username: uname });
     if (result.length >= LIMITS.REPLY_MENTIONS_MAX) break;
@@ -33,8 +38,10 @@ export class ThreadMentionAccumulatorService {
     parentPublication: Publication;
     replierId: string;
     threadRootId: string;
+    excludedIdentifiers?: string[];
   }): Promise<{ replyMentions: ReplyMention[]; unmentionedIds: Set<string>; blockedIds: Set<string> }> {
-    const { parentPublication, replierId, threadRootId } = params;
+    const { parentPublication, replierId, threadRootId, excludedIdentifiers } = params;
+    const excludedLower = new Set((excludedIdentifiers || []).map((v) => v.trim().replace(/^@+/, '').toLowerCase()).filter(Boolean));
     const isConnected = MongoDatabase.isConnected();
     const [unmentionedEntries, blockedIds] = isConnected
       ? await Promise.all([
@@ -69,7 +76,11 @@ export class ThreadMentionAccumulatorService {
       }
     }
 
-    return { replyMentions: filterMentions(candidates, replierId, unmentionedIds, blockedLower), unmentionedIds, blockedIds };
+    return {
+      replyMentions: filterMentions(candidates, replierId, unmentionedIds, blockedLower, excludedLower, parentPublication.author?.id),
+      unmentionedIds,
+      blockedIds,
+    };
   }
 
   public static async resolveForThreadChain(params: {
@@ -77,15 +88,18 @@ export class ThreadMentionAccumulatorService {
     targetPublication: Publication | null;
     rootType: 'default' | 'reply' | 'quote';
     replierId: string;
+    excludedIdentifiers?: string[];
   }): Promise<{ unmentionedIds: Set<string>; blockedIds: Set<string> }> {
-    const { publications, targetPublication, rootType, replierId } = params;
+    const { publications, targetPublication, rootType, replierId, excludedIdentifiers } = params;
     if (publications.length === 0) return { unmentionedIds: new Set(), blockedIds: new Set() };
 
     let blockedIds: Set<string>;
     let unmentionedIds = new Set<string>();
     if (rootType === 'reply' && targetPublication) {
       const threadRootId = targetPublication.root_publication_id || targetPublication.id;
-      const resolved = await this.resolveForReply({ parentPublication: targetPublication, replierId, threadRootId });
+      const resolved = await this.resolveForReply({
+        parentPublication: targetPublication, replierId, threadRootId, excludedIdentifiers,
+      });
       publications[0].reply_mentions = resolved.replyMentions;
       unmentionedIds = resolved.unmentionedIds;
       blockedIds = resolved.blockedIds;

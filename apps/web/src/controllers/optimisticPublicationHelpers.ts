@@ -17,6 +17,7 @@ export interface OptimisticMeta {
   fileWarnings?: (MediaWarning | null)[];
   gifWarnings?: (MediaWarning | null)[];
   poll?: CreatePollInput | null;
+  excludedReplyMentions?: string[];
 }
 
 export function submitOptimisticPublication(
@@ -89,6 +90,7 @@ export function submitOptimisticReply(
     gifWarnings: meta.gifWarnings,
     type: 'reply',
     targetPublication: parentPublication,
+    excludedReplyMentions: meta.excludedReplyMentions,
   });
   insertOptimisticPublication(queryClient, optimistic);
 

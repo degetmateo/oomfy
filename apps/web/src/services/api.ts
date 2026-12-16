@@ -1,47 +1,36 @@
 import { resolveApiBaseUrl } from '../utils/apiBase.js';
-import { safeLocalGet, safeLocalRemove, safeLocalSet } from '../utils/safeStorage.js';
 import { getAccessToken, setAccessToken } from './sessionTokenMemory.js';
+import { performResilientRefresh, RefreshStatus } from './refreshFetchHelper.js';
+import { detectClientDisplayMode, withCrossTabRefreshLock } from './sessionSync.js';
 
 export class ApiClient {
   private static readonly BASE_URL = resolveApiBaseUrl(false);
   private static refreshPromise: Promise<string | null> | null = null;
-  private static createHttpError(message: string, status: number): Error { return Object.assign(new Error(message), { status }); }
+  private static lastRefreshStatus: RefreshStatus = 'guest';
+
+  private static createHttpError(message: string, status: number, code?: string): Error {
+    return Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
+  }
+
+  public static getLastRefreshStatus(): RefreshStatus {
+    return this.lastRefreshStatus;
+  }
+
+  public static resetRefreshStatusForTests(): void {
+    this.lastRefreshStatus = 'guest';
+    this.refreshPromise = null;
+  }
 
   public static async refreshAccessToken(): Promise<string | null> {
     if (this.refreshPromise) return this.refreshPromise;
-    this.refreshPromise = (async () => {
-      const storedRefresh = safeLocalGet('oomfy_refresh_token');
-      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      let timer: ReturnType<typeof setTimeout> | null = null;
-      const timeoutMs = storedRefresh ? 10_000 : 6_000;
-      const timeout = new Promise<null>((resolve) => {
-        timer = setTimeout(() => { controller?.abort(); resolve(null); }, timeoutMs);
-      });
-      try {
-        const res = await Promise.race([
-          fetch(`${this.BASE_URL}/auth/refresh`, {
-            method: 'POST', credentials: 'include', ...(controller ? { signal: controller.signal } : {}),
-            ...(storedRefresh ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: storedRefresh }) } : {}),
-          }),
-          timeout,
-        ]);
-        if (!res) return null;
-        if (!res.ok) { if (res.status === 401 || res.status === 403) safeLocalRemove('oomfy_refresh_token'); return null; }
-        const data = await res.json();
-        if (data?.success && data.accessToken) {
-          setAccessToken(data.accessToken);
-          if (data.refreshToken) safeLocalSet('oomfy_refresh_token', data.refreshToken);
-          window.dispatchEvent(new CustomEvent('auth:token-refreshed', { detail: { accessToken: data.accessToken, refreshToken: data.refreshToken } }));
-          return data.accessToken as string;
-        }
-        return null;
-      } catch {
-        return null;
-      } finally {
-        if (timer) clearTimeout(timer);
-        this.refreshPromise = null;
-      }
-    })();
+    const prevAccess = getAccessToken();
+    this.refreshPromise = withCrossTabRefreshLock(async () => {
+      const result = await performResilientRefresh(this.BASE_URL, prevAccess);
+      this.lastRefreshStatus = result.status;
+      return result.accessToken;
+    }).finally(() => {
+      this.refreshPromise = null;
+    });
     return this.refreshPromise;
   }
 
@@ -56,15 +45,15 @@ export class ApiClient {
       Accept: 'application/json',
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(endpoint.startsWith('/auth/') ? { 'X-Oomfy-Client-Mode': detectClientDisplayMode() } : {}),
       ...(options.headers as Record<string, string>),
     };
 
     const res = await fetch(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include', headers });
 
     if (res.status === 401 && !endpoint.includes('/auth/')) {
-      const hasSession = Boolean(token || safeLocalGet('oomfy_refresh_token'));
       const current = getAccessToken();
-      const newToken = current && current !== token ? current : (hasSession ? await this.refreshAccessToken() : null);
+      const newToken = current && current !== token ? current : await this.refreshAccessToken();
       if (newToken) {
         headers.Authorization = `Bearer ${newToken}`;
         const retryRes = await fetch(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include', headers });
@@ -72,12 +61,12 @@ export class ApiClient {
           throw this.createHttpError('El servidor devolvió una respuesta inválida.', retryRes.status || 502);
         }
         const retryData = await retryRes.json().catch(() => ({}));
-        if (!retryRes.ok) throw this.createHttpError(retryData.message || 'Error en la petición.', retryRes.status);
+        if (!retryRes.ok) throw this.createHttpError(retryData.message || 'Error en la petición.', retryRes.status, retryData.code);
         return retryData as T;
       }
-      if (hasSession && !safeLocalGet('oomfy_refresh_token')) {
+      if (this.lastRefreshStatus === 'revoked') {
         setAccessToken(null);
-        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auth:unauthorized'));
       }
     }
 
@@ -85,7 +74,7 @@ export class ApiClient {
       throw this.createHttpError('El servidor devolvió una respuesta inválida.', res.status || 502);
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw this.createHttpError(data.message || `Error ${res.status}: ${res.statusText}`, res.status);
+    if (!res.ok) throw this.createHttpError(data.message || `Error ${res.status}: ${res.statusText}`, res.status, data.code);
     return data as T;
   }
 

@@ -83,7 +83,10 @@ export class CreatePublicationService {
       if (targetPublication.thread_ids?.length) threadIds.push(...targetPublication.thread_ids);
       threadIds.push(targetPublication.id);
       replyMentionsCtx = await ThreadMentionAccumulatorService.resolveForReply({
-        parentPublication: targetPublication, replierId: user.id, threadRootId: rootPublicationId,
+        parentPublication: targetPublication,
+        replierId: user.id,
+        threadRootId: rootPublicationId,
+        excludedIdentifiers: input.excluded_reply_mentions,
       });
       await MongoPublicationRepository.incrementCounters(targetPublication.id, { comments_count: 1 });
     }

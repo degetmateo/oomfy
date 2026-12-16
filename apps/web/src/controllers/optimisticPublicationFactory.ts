@@ -22,6 +22,7 @@ export function buildOptimisticPublication(input: {
   type: 'default' | 'quote' | 'reply';
   targetPublication?: Publication | null;
   poll?: CreatePollInput | null;
+  excludedReplyMentions?: string[];
 }): Publication {
   const id = `temp-pub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const blobs: string[] = [];
@@ -69,7 +70,12 @@ export function buildOptimisticPublication(input: {
     root_publication_id: input.targetPublication?.root_publication_id || input.targetPublication?.id || null,
     ...(input.type === 'reply' && input.targetPublication
       ? {
-          reply_mentions: computeNextReplyMentions(input.targetPublication, input.user.id, input.user.username),
+          reply_mentions: computeNextReplyMentions(
+            input.targetPublication,
+            input.user.id,
+            input.user.username,
+            input.excludedReplyMentions
+          ),
           ...(input.targetPublication.unmentioned_usernames?.length
             ? { unmentioned_usernames: input.targetPublication.unmentioned_usernames }
             : {}),

@@ -1,30 +1,32 @@
 export class AppError extends Error {
   public readonly statusCode: number;
   public readonly isOperational: boolean;
+  public readonly code?: string;
 
-  constructor(message: string, statusCode: number = 500) {
+  constructor(message: string, statusCode: number = 500, code?: string) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = true;
+    this.code = code;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
 
 export class BadRequestError extends AppError {
-  constructor(message: string = 'Solicitud incorrecta.') {
-    super(message, 400);
+  constructor(message: string = 'Solicitud incorrecta.', code?: string) {
+    super(message, 400, code);
   }
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message: string = 'No autorizado.') {
-    super(message, 401);
+  constructor(message: string = 'No autorizado.', code?: string) {
+    super(message, 401, code);
   }
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message: string = 'Acceso denegado.') {
-    super(message, 403);
+  constructor(message: string = 'Acceso denegado.', code?: string) {
+    super(message, 403, code);
   }
 }
 

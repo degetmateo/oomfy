@@ -31,11 +31,15 @@ export function getEffectiveReplyMentions(
 export function computeNextReplyMentions(
   parent: Publication,
   viewerId?: string | null,
-  viewerUsername?: string | null
+  viewerUsername?: string | null,
+  excludedUsernames?: string[]
 ): ReplyMention[] {
   const unmentioned = new Set((parent.unmentioned_usernames || []).map((u) => u.toLowerCase()));
+  const excluded = new Set((excludedUsernames || []).map((u) => u.trim().replace(/^@+/, '').toLowerCase()).filter(Boolean));
   const viewerIdLower = viewerId ? viewerId.toLowerCase() : null;
   const viewerUnameLower = viewerUsername ? viewerUsername.toLowerCase() : null;
+  const parentAuthorIdLower = parent.author?.id ? parent.author.id.toLowerCase() : null;
+  const parentAuthorUnameLower = parent.author?.username ? parent.author.username.toLowerCase() : null;
   const seenIds = new Set<string>();
   const seenUnames = new Set<string>();
   const result: ReplyMention[] = [];
@@ -45,6 +49,10 @@ export function computeNextReplyMentions(
     const idLower = id ? id.toLowerCase() : '';
     if (!unameLower || unmentioned.has(unameLower)) return;
     if ((viewerIdLower && idLower === viewerIdLower) || (viewerUnameLower && unameLower === viewerUnameLower)) return;
+    const isLockedParent =
+      Boolean(parentAuthorIdLower && idLower === parentAuthorIdLower) ||
+      Boolean(parentAuthorUnameLower && unameLower === parentAuthorUnameLower);
+    if (!isLockedParent && (excluded.has(unameLower) || (idLower && excluded.has(idLower)))) return;
     if (seenUnames.has(unameLower) || (idLower && seenIds.has(idLower))) return;
     seenUnames.add(unameLower);
     if (idLower) seenIds.add(idLower);

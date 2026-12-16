@@ -4,6 +4,7 @@ import { ChatNudgeEventPayload, ClientSyncPayload, FollowingOnlineUpdatePayload,
 import { SocketClient } from '../services/socket.js';
 import { ApiClient } from '../services/api.js';
 import { getAccessToken } from '../services/sessionTokenMemory.js';
+import { isAccessTokenExpiringSoon } from '../services/sessionSync.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
 import { usePresenceStore } from '../stores/presenceStore.js';
@@ -82,7 +83,8 @@ export function useRealtimeSync(): void {
       };
       const emitNow = () => socket.emit('client:return', payload);
       if ((socket as any).connected === false) {
-        if (!getAccessToken()) {
+        const curToken = getAccessToken();
+        if (!curToken || isAccessTokenExpiringSoon(curToken)) {
           const refreshed = await ApiClient.refreshAccessToken().catch(() => null);
           if (refreshed) SocketClient.getSocket(refreshed);
         }

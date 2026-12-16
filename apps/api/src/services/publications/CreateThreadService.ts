@@ -18,7 +18,12 @@ import { ThreadNotificationHelper } from './ThreadNotificationHelper.js';
 export class CreateThreadService {
   private static computeRequestHash(input: CreateThreadInput, filesByIndex: Map<number, Express.Multer.File[]>): string {
     const hash = crypto.createHash('sha256');
-    hash.update(JSON.stringify({ type: input.type || 'default', target_id: input.target_id || null, posts: input.posts }));
+    hash.update(JSON.stringify({
+      type: input.type || 'default',
+      target_id: input.target_id || null,
+      excluded_reply_mentions: input.excluded_reply_mentions || [],
+      posts: input.posts,
+    }));
     for (const idx of Array.from(filesByIndex.keys()).sort((a, b) => a - b)) {
       for (const f of filesByIndex.get(idx) || []) {
         hash.update(`|${idx}:${f.originalname}:${f.mimetype}:${f.size}:`);
@@ -84,7 +89,11 @@ export class CreateThreadService {
       });
 
       const mentionCtx = await ThreadMentionAccumulatorService.resolveForThreadChain({
-        publications, targetPublication, rootType, replierId: user.id,
+        publications,
+        targetPublication,
+        rootType,
+        replierId: user.id,
+        excludedIdentifiers: input.excluded_reply_mentions,
       });
 
       await MongoPublicationRepository.createMany(publications);

@@ -5,7 +5,12 @@ import { Environment } from '../config/Environment.js';
 
 export function errorHandler(err: Error, _req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof AppError) {
-    res.status(err.statusCode).json({ success: false, statusCode: err.statusCode, message: err.message });
+    res.status(err.statusCode).json({
+      success: false,
+      statusCode: err.statusCode,
+      ...(err.code ? { code: err.code } : {}),
+      message: err.message,
+    });
     return;
   }
 

@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { PublicUser } from '@oomfy/shared';
+import { AUTH_ERROR_CODES, PublicUser } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
 import { PushNotificationService } from '../services/PushNotificationService.js';
 import { getAccessToken } from '../services/sessionTokenMemory.js';
+import { requestPersistentStorageOnce } from '../services/sessionStorageBackup.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { safeLocalGet } from '../utils/safeStorage.js';
+import { useProactiveSessionRefresh } from './useProactiveSessionRefresh.js';
 
 function readCachedUser(): PublicUser | null {
-  if (!safeLocalGet('oomfy_refresh_token')) return null;
   const raw = safeLocalGet('oomfy_cached_user');
   if (!raw) return null;
   try {
@@ -20,15 +21,23 @@ async function fetchAndSyncProfile(): Promise<void> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => { controller?.abort(); reject(Object.assign(new Error('Session init timeout'), { status: 408 })); }, 8_000);
+    timer = setTimeout(() => { controller?.abort(); reject(Object.assign(new Error('Session init timeout'), { status: 408 })); }, 12_000);
   });
   try {
     const res = await Promise.race([ApiClient.get<any>('/members/me', controller ? { signal: controller.signal } : undefined), timeout]);
     useAuthStore.getState().setUser(res.data);
     if (PushNotificationService.isPermissionGranted()) PushNotificationService.syncSubscription().catch(() => {});
   } catch (err) {
-    const status = (err as { status?: number })?.status;
-    if (status === 401 || status === 403) useAuthStore.getState().logout(false);
+    const typedErr = err as { status?: number; code?: string };
+    const statusCode = typedErr?.code;
+    const refreshStatus = ApiClient.getLastRefreshStatus();
+    if (
+      statusCode === AUTH_ERROR_CODES.SESSION_REVOKED ||
+      statusCode === AUTH_ERROR_CODES.ACCOUNT_SUSPENDED ||
+      refreshStatus === 'revoked'
+    ) {
+      useAuthStore.getState().logout(false);
+    }
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -36,6 +45,7 @@ async function fetchAndSyncProfile(): Promise<void> {
 
 export function useSessionInitializer(): void {
   const bootPromiseRef = useRef<Promise<void> | null>(null);
+  useProactiveSessionRefresh(fetchAndSyncProfile);
 
   useEffect(() => {
     if (!bootPromiseRef.current) {
@@ -50,9 +60,21 @@ export function useSessionInitializer(): void {
             if (refreshed) {
               useAuthStore.getState().setToken(refreshed);
               currentToken = refreshed;
-            } else { return; }
+            } else if (ApiClient.getLastRefreshStatus() === 'transient') {
+              const cachedUser = readCachedUser();
+              if (cachedUser) {
+                useAuthStore.getState().setUser(cachedUser);
+              }
+              return;
+            } else {
+              if (ApiClient.getLastRefreshStatus() === 'revoked') {
+                useAuthStore.getState().logout(false);
+              }
+              return;
+            }
           }
 
+          if (currentToken) requestPersistentStorageOnce();
           if (currentToken && !useAuthStore.getState().user) {
             const cachedUser = readCachedUser();
             if (cachedUser) {
@@ -69,4 +91,3 @@ export function useSessionInitializer(): void {
     }
   }, []);
 }
-

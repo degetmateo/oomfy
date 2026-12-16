@@ -22,10 +22,17 @@ export class AuthController {
     } catch (err) { next(err); }
   }
 
+  private static extractClientMeta(req: Request): { ip: string; platform: string } {
+    const ip = ClientInfoParser.extractClientIp(req);
+    const displayMode = req.headers['x-oomfy-client-mode'] as string | undefined;
+    const secChUa = req.headers['sec-ch-ua'] as string | undefined;
+    const platform = ClientInfoParser.parseDevicePlatform(req.headers['user-agent'], displayMode, secChUa);
+    return { ip, platform };
+  }
+
   public static async verify(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const ip = ClientInfoParser.extractClientIp(req);
-      const platform = ClientInfoParser.parseDevicePlatform(req.headers['user-agent']);
+      const { ip, platform } = AuthController.extractClientMeta(req);
       const result = await VerifyService.execute(req.body.token, ip, platform);
       AuthCookieHelper.setRefreshCookie(res, result.refreshToken, req);
       res.status(200).json({ success: true, accessToken: result.accessToken, refreshToken: result.refreshToken, user: result.user });
@@ -34,8 +41,7 @@ export class AuthController {
 
   public static async signin(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const ip = ClientInfoParser.extractClientIp(req);
-      const platform = ClientInfoParser.parseDevicePlatform(req.headers['user-agent']);
+      const { ip, platform } = AuthController.extractClientMeta(req);
       const result = await SigninService.execute(req.body, ip, platform);
       AuthCookieHelper.setRefreshCookie(res, result.refreshToken, req);
       res.status(200).json({ success: true, accessToken: result.accessToken, refreshToken: result.refreshToken, user: result.user });
@@ -45,7 +51,8 @@ export class AuthController {
   public static async refreshToken(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       AuthCookieHelper.assertAllowedCookieOrigin(req);
-      const result = await TokenRefreshService.executeAny(AuthCookieHelper.extractRefreshCandidates(req));
+      const meta = AuthController.extractClientMeta(req);
+      const result = await TokenRefreshService.executeAny(AuthCookieHelper.extractRefreshCandidates(req), meta);
       AuthCookieHelper.setRefreshCookie(res, result.refreshToken, req);
       res.status(200).json({ success: true, accessToken: result.accessToken, refreshToken: result.refreshToken });
     } catch (err) { next(err); }
@@ -75,6 +82,7 @@ export class AuthController {
       await PostgresSessionRepository.deleteByToken(rt).catch(() => {});
     }
     AuthCookieHelper.clearRefreshCookie(res, req);
+    res.setHeader('Clear-Site-Data', '"cookies"');
     res.status(200).json({ success: true, message: 'Sesión cerrada con éxito.' });
   }
 

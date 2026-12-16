@@ -154,4 +154,53 @@ describe('Accumulated Thread Reply Mentions & Unmentioning', () => {
     expect(p1.reply_mentions.map((m: any) => m.username)).toEqual([userD.username]);
     expect(p2.reply_mentions.map((m: any) => m.username)).toEqual([userD.username, userB.username]);
   }, 15000);
+
+  it('allows excluding accumulated mentions on reply and thread reply, keeping parent author locked and excluding them from subsequent replies', async () => {
+    const db = MongoDatabase.getDb();
+
+    const pA = await request(server.app).post('/publications').set('Authorization', `Bearer ${tok(userA)}`).send({ content: 'Root para exclusion' });
+    const idA = pA.body.data.id;
+    const pB = await request(server.app).post('/publications').set('Authorization', `Bearer ${tok(userB)}`).send({ type: 'reply', target_id: idA, content: 'Reply B' });
+    const idB = pB.body.data.id;
+    const pC = await request(server.app).post('/publications').set('Authorization', `Bearer ${tok(userC)}`).send({ type: 'reply', target_id: idB, content: `Reply C mencionando @${userD.username}` });
+    const idC = pC.body.data.id;
+
+    // E replies to C excluding A (by username), D (by id), and attempting to exclude direct parent C (must stay locked)
+    const pE = await request(server.app).post('/publications').set('Authorization', `Bearer ${tok(userE)}`).send({
+      type: 'reply',
+      target_id: idC,
+      content: 'Reply E selectivo',
+      excluded_reply_mentions: [userA.username, userD.id, userC.username],
+    });
+    expect(pE.status).toBe(201);
+    const idE = pE.body.data.id;
+    expect(pE.body.data.reply_mentions.map((m: any) => m.username)).toEqual([userC.username, userB.username]);
+
+    const notifsE = await db.collection('notifications').find({ target_publication_id: { $in: MongoIdHelper.idVariants(idE) } }).toArray();
+    expect(notifsE.find((n) => String(n.recipient_id) === userC.id)?.type).toBe('comment');
+    expect(notifsE.find((n) => String(n.recipient_id) === userB.id)?.type).toBe('mention');
+    expect(notifsE.find((n) => String(n.recipient_id) === userA.id)).toBeUndefined();
+    expect(notifsE.find((n) => String(n.recipient_id) === userD.id)).toBeUndefined();
+
+    // Follow-up reply by D to E must NOT re-accumulate A
+    const pFollow = await request(server.app).post('/publications').set('Authorization', `Bearer ${tok(userD)}`).send({
+      type: 'reply',
+      target_id: idE,
+      content: 'Follow up sin A',
+    });
+    expect(pFollow.status).toBe(201);
+    expect(pFollow.body.data.reply_mentions.map((m: any) => m.username)).toEqual([userE.username, userC.username, userB.username]);
+
+    // Batch reply thread excluding B
+    const threadRes = await request(server.app).post('/publications/threads').set('Authorization', `Bearer ${tok(userD)}`).send({
+      type: 'reply',
+      target_id: idC,
+      excluded_reply_mentions: [userB.username, userA.username],
+      posts: [{ content: 'Hilo respuesta 1' }, { content: 'Hilo respuesta 2' }],
+    });
+    expect(threadRes.status).toBe(201);
+    const [tp1, tp2] = threadRes.body.data.publications;
+    expect(tp1.reply_mentions.map((m: any) => m.username)).toEqual([userC.username]);
+    expect(tp2.reply_mentions.map((m: any) => m.username)).toEqual([userC.username]);
+  }, 20000);
 });

@@ -6,6 +6,7 @@ import { ComposerAttachmentPreviews } from '../common/ComposerAttachmentPreviews
 import { ComposerDropFeedback, ComposerDropOverlay } from '../common/ComposerDropOverlay.js';
 import { PublicationComposerToolbar } from './PublicationComposerToolbar.js';
 import { PublicationReplyBanner } from './PublicationReplyBanner.js';
+import { ReplyMentionsSelector } from './ReplyMentionsSelector.js';
 import { useComposerMedia } from '../../hooks/useComposerMedia.js';
 import { computeNextReplyMentions } from '../../utils/replyMentionHelpers.js';
 import type { OptimisticMeta } from '../../controllers/optimisticPublicationHelpers.js';
@@ -22,6 +23,7 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
   const { isAuthenticated, user } = useAuthStore();
   const [content, setContent] = useState('');
   const [isGifOpen, setIsGifOpen] = useState(false);
+  const [excludedUsernames, setExcludedUsernames] = useState<string[]>([]);
   const submittingRef = useRef(false);
   const maxLen = user?.role === 'admin' ? undefined : LIMITS.POST_CONTENT_MAX;
   const media = useComposerMedia({ allowCrop: true, cropTitle: 'Recortar imagen de respuesta', maxGifs: 4, maxTotal: 4, maxLength: maxLen });
@@ -29,6 +31,10 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
   useEffect(() => {
     if (!isSubmitting) submittingRef.current = false;
   }, [isSubmitting]);
+
+  useEffect(() => {
+    setExcludedUsernames([]);
+  }, [targetId]);
 
   if (!isAuthenticated) {
     return (
@@ -40,9 +46,30 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
   }
 
   const hasContent = Boolean(content.trim() || media.files.length > 0 || media.gifs.length > 0);
-  const replyMentionsPreview = parentPublication
+  const allReplyMentions = parentPublication
     ? computeNextReplyMentions(parentPublication, user?.id, user?.username)
     : [];
+  const parentAuthorIdLower = parentPublication?.author?.id?.toLowerCase() || '';
+  const parentAuthorUnameLower = parentPublication?.author?.username?.toLowerCase() || '';
+  const removableUsernames = allReplyMentions
+    .filter((m) => {
+      const idMatch = parentAuthorIdLower && m.id && m.id.toLowerCase() === parentAuthorIdLower;
+      const unameMatch = parentAuthorUnameLower && m.username.toLowerCase() === parentAuthorUnameLower;
+      return !idMatch && !unameMatch;
+    })
+    .map((m) => m.username);
+  const activeExcluded = excludedUsernames.filter((u) =>
+    removableUsernames.some((r) => r.toLowerCase() === u.toLowerCase())
+  );
+
+  const toggleExclude = (username: string) => {
+    const lower = username.toLowerCase();
+    setExcludedUsernames((prev) =>
+      prev.some((u) => u.toLowerCase() === lower)
+        ? prev.filter((u) => u.toLowerCase() !== lower)
+        : [...prev, username]
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,14 +96,19 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
         )
       );
     }
+    if (activeExcluded.length > 0) {
+      formData.append('excluded_reply_mentions', JSON.stringify(activeExcluded));
+    }
     onSubmit(formData, {
       content: trimmed,
       files: [...media.files],
       gifs: [...media.gifs],
       fileWarnings: [...media.fileWarnings],
       gifWarnings: [...media.gifWarnings],
+      ...(activeExcluded.length > 0 ? { excludedReplyMentions: activeExcluded } : {}),
     });
     setContent('');
+    setExcludedUsernames([]);
     media.clearMedia();
     submittingRef.current = false;
   };
@@ -88,15 +120,27 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
         remainingSlots={media.remainingSlots}
         maxTotal={media.maxTotal}
       />
-      {replyMentionsPreview.length > 0 && (
-        <div className="mb-2">
-          <PublicationReplyBanner
-            prefix="Respondiendo a"
-            replyMentions={replyMentionsPreview}
-            unmentionedUsernames={parentPublication?.unmentioned_usernames}
-            parentPublicationId={targetId}
+      {allReplyMentions.length > 0 && (
+        removableUsernames.length > 0 ? (
+          <ReplyMentionsSelector
+            mentions={allReplyMentions}
+            parentAuthorId={parentPublication?.author?.id}
+            parentAuthorUsername={parentPublication?.author?.username}
+            excludedUsernames={activeExcluded}
+            onToggleExclude={toggleExclude}
+            onExcludeAllRemovable={() => setExcludedUsernames(removableUsernames)}
+            onRestoreAll={() => setExcludedUsernames([])}
           />
-        </div>
+        ) : (
+          <div className="mb-2">
+            <PublicationReplyBanner
+              prefix="Respondiendo a"
+              replyMentions={allReplyMentions}
+              unmentionedUsernames={parentPublication?.unmentioned_usernames}
+              parentPublicationId={targetId}
+            />
+          </div>
+        )
       )}
       <label htmlFor={inputId} className="sr-only">Publicar tu respuesta</label>
       <textarea

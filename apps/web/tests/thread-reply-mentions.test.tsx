@@ -128,10 +128,67 @@ describe('Thread Reply Mentions & Unmention UI', () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByText('Respondiendo a')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '@user_c' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '@user_d' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: '@user_a' })).toBeNull();
-    expect(screen.queryByRole('link', { name: '@user_b' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Respondiendo a @user_c y @user_d/i })).toBeInTheDocument();
+  });
+
+  it('opens popup menu on "Respondiendo a ..." click, locks direct parent author, and submits excluded_reply_mentions', () => {
+    const qc = new QueryClient();
+    const onSubmit = vi.fn();
+    const parent: Publication = {
+      ...mkReply('reply-c', 'root-a'),
+      content: 'Mencionando a @user_d',
+    };
+
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ReplyComposer targetId="reply-c" parentPublication={parent} onSubmit={onSubmit} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const trigger = screen.getByRole('button', { name: /Respondiendo a @user_c.*@user_b.*@user_d/i });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(trigger);
+
+    const checkboxC = screen.getByRole('checkbox', { name: /@user_c/i }) as HTMLInputElement;
+    const checkboxB = screen.getByRole('checkbox', { name: /@user_b/i }) as HTMLInputElement;
+    const checkboxD = screen.getByRole('checkbox', { name: /@user_d/i }) as HTMLInputElement;
+
+    // Direct parent author (@user_c) is checked & disabled
+    expect(checkboxC.checked).toBe(true);
+    expect(checkboxC.disabled).toBe(true);
+    expect(checkboxB.checked).toBe(true);
+    expect(checkboxB.disabled).toBe(false);
+    expect(checkboxD.checked).toBe(true);
+
+    // Uncheck @user_b -> summary updates
+    fireEvent.click(checkboxB);
+    expect(checkboxB.checked).toBe(false);
+    expect(screen.getByRole('button', { name: /Respondiendo a @user_c y @user_d/i })).toBeInTheDocument();
+
+    // "Quitar otras" unchecks @user_b and @user_d while keeping @user_c checked; "Todas" restores both
+    fireEvent.click(screen.getByRole('button', { name: /Quitar otras/i }));
+    expect(checkboxC.checked).toBe(true);
+    expect(checkboxD.checked).toBe(false);
+    expect(screen.getByRole('button', { name: /Respondiendo a @user_c/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Todas$/i }));
+    expect(checkboxB.checked).toBe(true);
+    expect(checkboxD.checked).toBe(true);
+
+    // Uncheck @user_b again, close popup, and submit
+    fireEvent.click(checkboxB);
+    fireEvent.click(screen.getByRole('button', { name: /^Listo$/i }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+
+    const textarea = screen.getByPlaceholderText('Publicar tu respuesta...');
+    fireEvent.change(textarea, { target: { value: 'Mi respuesta filtrada' } });
+    fireEvent.submit(textarea.closest('form')!);
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const [fd, meta] = onSubmit.mock.calls[0];
+    expect(JSON.parse(fd.get('excluded_reply_mentions') as string)).toEqual(['user_b']);
+    expect(meta.excludedReplyMentions).toEqual(['user_b']);
   });
 });

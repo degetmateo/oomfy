@@ -27,6 +27,11 @@ export const CreatePublicationSchema = z.object({
     .optional()
     .default([]),
   poll: CreatePollSchema.nullable().optional(),
+  excluded_reply_mentions: z
+    .array(z.string().trim().min(1).max(64))
+    .max(LIMITS.REPLY_MENTIONS_MAX)
+    .optional()
+    .default([]),
 });
 
 export const CreatePublicationFormSchema = CreatePublicationSchema.extend({
@@ -62,6 +67,16 @@ export const CreatePublicationFormSchema = CreatePublicationSchema.extend({
       return v;
     },
     CreatePollSchema.nullable().optional()
+  ),
+  excluded_reply_mentions: z.preprocess(
+    (v) => {
+      if (typeof v === 'string') {
+        if (!v.trim()) return [];
+        try { return JSON.parse(v); } catch { return v; }
+      }
+      return v;
+    },
+    CreatePublicationSchema.shape.excluded_reply_mentions
   ),
 });
 

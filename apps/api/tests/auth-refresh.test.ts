@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { AUTH_ERROR_CODES } from '@oomfy/shared';
 import { TokenRefreshService } from '../src/services/auth/TokenRefreshService.js';
 import { TokenService } from '../src/infrastructure/adapters/TokenService.js';
 import { PostgresPool } from '../src/infrastructure/database/postgres/PostgresPool.js';
@@ -6,36 +7,52 @@ import { PostgresSessionRepository } from '../src/infrastructure/repositories/po
 import { PostgresUserRepository } from '../src/infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { MongoMemberRepository } from '../src/infrastructure/repositories/mongo/MongoMemberRepository.js';
 
-describe('TokenRefreshService (DB-Backed Sliding Session Refresh)', () => {
+describe('TokenRefreshService (Persistent Non-Destructive Sessions)', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('rejects refresh if session row was deleted from DB', async () => {
+  it('issues refresh tokens without 30d JWT expiration', () => {
+    const payload = { id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member' as const, sessionId: 'sess-1' };
+    const refreshToken = TokenService.generateRefreshToken(payload);
+    const decoded = TokenService.verifyRefreshToken(refreshToken) as any;
+    expect(decoded.id).toBe('u-1');
+    expect(decoded.exp).toBeUndefined();
+  });
+
+  it('rejects refresh with SESSION_REVOKED if session row was deleted from DB', async () => {
     const payload = { id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member' as const, sessionId: 'sess-1' };
     const refreshToken = TokenService.generateRefreshToken(payload);
     vi.spyOn(PostgresSessionRepository, 'findByToken').mockResolvedValue(null);
 
-    await expect(TokenRefreshService.execute(refreshToken)).rejects.toThrow('La sesión ha sido cerrada o ya no es válida.');
+    await expect(TokenRefreshService.execute(refreshToken)).rejects.toMatchObject({
+      statusCode: 401,
+      code: AUTH_ERROR_CODES.SESSION_REVOKED,
+    });
   });
 
-  it('revokes entire session immediately if a rotated previous refresh token is reused', async () => {
-    const payload = { id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member' as const, sessionId: 'sess-reused' };
-    const reusedRefresh = TokenService.generateRefreshToken(payload);
+  it('rejects suspended user with ACCOUNT_SUSPENDED and revokes session', async () => {
+    const payload = { id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member' as const, sessionId: 'sess-susp' };
+    const refreshToken = TokenService.generateRefreshToken(payload);
     vi.spyOn(PostgresSessionRepository, 'findByToken').mockResolvedValue({
-      id: 'sess-reused', user_id: 'u-1', token: 'hashed-current', previous_token_hash: 'hashed-prev',
-      reused: true, created_at: new Date().toISOString(),
+      id: 'sess-susp', user_id: 'u-1', ip: '127.0.0.1', platform: 'Web', token: 'hashed', created_at: new Date().toISOString(),
     });
+    vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue({
+      id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member', status: 'suspended',
+    } as any);
     const deleteSpy = vi.spyOn(PostgresSessionRepository, 'deleteById').mockResolvedValue(true);
 
-    await expect(TokenRefreshService.execute(reusedRefresh)).rejects.toThrow('seguridad');
-    expect(deleteSpy).toHaveBeenCalledWith('sess-reused', 'u-1');
+    await expect(TokenRefreshService.execute(refreshToken)).rejects.toMatchObject({
+      statusCode: 403,
+      code: AUTH_ERROR_CODES.ACCOUNT_SUSPENDED,
+    });
+    expect(deleteSpy).toHaveBeenCalledWith('sess-susp', 'u-1');
   });
 
-  it('rotates refresh token in DB passing previous token hash when session is valid', async () => {
+  it('keeps the same persistent refresh token across repeated refreshes and touches activity', async () => {
     const payload = { id: 'u-1', username: 'alice', email: 'a@oomfy.online', name: 'Alice', role: 'member' as const, sessionId: 'sess-1' };
-    const oldRefresh = TokenService.generateRefreshToken(payload);
+    const stableRefresh = TokenService.generateRefreshToken(payload);
 
     vi.spyOn(PostgresSessionRepository, 'findByToken').mockResolvedValue({
-      id: 'sess-1', user_id: 'u-1', token: 'hashed', ip_address: '127.0.0.1', user_agent: 'Vitest', created_at: new Date().toISOString(),
+      id: 'sess-1', user_id: 'u-1', token: 'hashed', ip: '127.0.0.1', platform: 'Web', created_at: new Date().toISOString(),
     });
     vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue({
       id: 'u-1', username: 'alice', email: 'alice@oomfy.online', role: 'member', status: 'active',
@@ -43,26 +60,31 @@ describe('TokenRefreshService (DB-Backed Sliding Session Refresh)', () => {
     vi.spyOn(MongoMemberRepository, 'findRawById').mockResolvedValue({
       id: 'u-1', username: 'alice', name: 'Alice Updated',
     } as any);
-    const updateSpy = vi.spyOn(PostgresSessionRepository, 'updateToken').mockResolvedValue();
+    const touchSpy = vi.spyOn(PostgresSessionRepository, 'touchActivity').mockResolvedValue();
+    const deleteSpy = vi.spyOn(PostgresSessionRepository, 'deleteById').mockResolvedValue(true);
 
-    const result = await TokenRefreshService.execute(oldRefresh);
-    expect(result.accessToken).toBeTruthy();
-    expect(result.refreshToken).toBeTruthy();
-    expect(result.refreshToken).not.toBe(oldRefresh);
-    expect(updateSpy).toHaveBeenCalledWith('sess-1', result.refreshToken, oldRefresh);
+    const r1 = await TokenRefreshService.execute(stableRefresh, { ip: '198.51.100.1', platform: 'Android • Brave (PWA)' });
+    const r2 = await TokenRefreshService.execute(stableRefresh, { ip: '198.51.100.1', platform: 'Android • Brave (PWA)' });
 
-    const decodedAccess = TokenService.verifyAccessToken(result.accessToken);
+    expect(r1.accessToken).toBeTruthy();
+    expect(r2.accessToken).toBeTruthy();
+    expect(r1.refreshToken).toBe(stableRefresh);
+    expect(r2.refreshToken).toBe(stableRefresh);
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(touchSpy).toHaveBeenCalledWith('sess-1', '198.51.100.1', 'Android • Brave (PWA)');
+
+    const decodedAccess = TokenService.verifyAccessToken(r1.accessToken);
     expect(decodedAccess.sessionId).toBe('sess-1');
     expect(decodedAccess.name).toBe('Alice Updated');
   });
 
-  it('tolerates concurrent multi-tab rotation within grace window without deleting session', async () => {
-    const payload = { id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member' as const, sessionId: 'sess-grace' };
+  it('promotes legacy previous_token_hash transparently without deleting session', async () => {
+    const payload = { id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member' as const, sessionId: 'sess-legacy' };
     const prevRefresh = TokenService.generateRefreshToken(payload);
 
     vi.spyOn(PostgresSessionRepository, 'findByToken').mockResolvedValue({
-      id: 'sess-grace', user_id: 'u-1', token: 'hashed-r2', previous_token_hash: 'hashed-r1',
-      reused: false, rotatedFromPrevious: true, created_at: new Date().toISOString(),
+      id: 'sess-legacy', user_id: 'u-1', ip: '127.0.0.1', platform: 'Web', token: 'hashed-r2', previous_token_hash: 'hashed-r1',
+      matchedPrevious: true, created_at: new Date().toISOString(),
     });
     vi.spyOn(PostgresUserRepository, 'findById').mockResolvedValue({
       id: 'u-1', username: 'alice', email: 'a@oomfy.online', role: 'member', status: 'active',
@@ -70,36 +92,52 @@ describe('TokenRefreshService (DB-Backed Sliding Session Refresh)', () => {
     vi.spyOn(MongoMemberRepository, 'findRawById').mockResolvedValue({
       id: 'u-1', username: 'alice', name: 'Alice',
     } as any);
-    const updateSpy = vi.spyOn(PostgresSessionRepository, 'updateToken').mockResolvedValue();
+    const promoteSpy = vi.spyOn(PostgresSessionRepository, 'promoteToken').mockResolvedValue();
+    const touchSpy = vi.spyOn(PostgresSessionRepository, 'touchActivity').mockResolvedValue();
     const deleteSpy = vi.spyOn(PostgresSessionRepository, 'deleteById').mockResolvedValue(true);
 
     const res = await TokenRefreshService.execute(prevRefresh);
     expect(res.accessToken).toBeTruthy();
-    expect(res.refreshToken).not.toBe(prevRefresh);
+    expect(res.refreshToken).toBe(prevRefresh);
+    expect(promoteSpy).toHaveBeenCalledWith('sess-legacy', prevRefresh);
+    expect(touchSpy).toHaveBeenCalled();
     expect(deleteSpy).not.toHaveBeenCalled();
-    expect(updateSpy).toHaveBeenCalledWith('sess-grace', res.refreshToken, undefined);
   });
 
-  it('distinguishes concurrent grace window vs stale previous-token replay in PostgresSessionRepository', async () => {
-    const prevToken = 'raw-prev-token';
-    const prevHash = TokenService.hashToken(prevToken);
-    const queryMock = vi.fn()
-      .mockResolvedValueOnce({ rows: [{ id: 's1', user_id: 'u1', token: 'new-hash', previous_token_hash: prevHash, within_grace: true }] })
-      .mockResolvedValueOnce({ rows: [{ id: 's1', user_id: 'u1', token: 'new-hash', previous_token_hash: prevHash, within_grace: false }] });
+  it('queries sessions without 30-day cutoff in PostgresSessionRepository', async () => {
+    const queryMock = vi.fn().mockResolvedValue({
+      rows: [{ id: 's1', user_id: 'u1', token: 'new-hash', previous_token_hash: TokenService.hashToken('prev-tok') }],
+    });
     vi.spyOn(PostgresPool, 'getInstance').mockReturnValue({ query: queryMock } as any);
 
-    const withinGrace = await PostgresSessionRepository.findByToken(prevToken);
-    expect(withinGrace?.reused).toBe(false);
-    expect(withinGrace?.rotatedFromPrevious).toBe(true);
+    const found = await PostgresSessionRepository.findByToken('prev-tok');
+    expect(found?.matchedPrevious).toBe(true);
+    expect(queryMock.mock.calls[0][0]).not.toContain('30 days');
 
-    const staleReplay = await PostgresSessionRepository.findByToken(prevToken);
-    expect(staleReplay?.reused).toBe(true);
-    expect(staleReplay?.rotatedFromPrevious).toBe(false);
+    await PostgresSessionRepository.listByUser('u1');
+    expect(queryMock.mock.calls[1][0]).toContain('last_active_at');
+    expect(queryMock.mock.calls[1][0]).not.toContain('30 days');
   });
 
-  it('aborts executeAny immediately when token reuse security error is thrown', async () => {
-    const spy = vi.spyOn(TokenRefreshService, 'execute').mockRejectedValueOnce(new Error('La sesión ha sido cerrada por seguridad.'));
-    await expect(TokenRefreshService.executeAny(['reused', 'valid-backup'])).rejects.toThrow('por seguridad');
-    expect(spy).toHaveBeenCalledTimes(1);
+  it('executeAny falls through stale candidates without deleting session, and aborts on ACCOUNT_SUSPENDED', async () => {
+    const execSpy = vi.spyOn(TokenRefreshService, 'execute')
+      .mockRejectedValueOnce(Object.assign(new Error('Sesión cerrada'), { code: AUTH_ERROR_CODES.SESSION_REVOKED }))
+      .mockResolvedValueOnce({ accessToken: 'acc-ok', refreshToken: 'ref-ok' });
+
+    const ok = await TokenRefreshService.executeAny(['stale', 'valid']);
+    expect(ok).toEqual({ accessToken: 'acc-ok', refreshToken: 'ref-ok' });
+    expect(execSpy).toHaveBeenCalledTimes(2);
+
+    execSpy.mockRejectedValueOnce(Object.assign(new Error('Suspendida'), { code: AUTH_ERROR_CODES.ACCOUNT_SUSPENDED }));
+    await expect(TokenRefreshService.executeAny(['susp', 'valid'])).rejects.toMatchObject({
+      code: AUTH_ERROR_CODES.ACCOUNT_SUSPENDED,
+    });
+  });
+
+  it('throws REFRESH_TOKEN_MISSING when executeAny receives no candidates', async () => {
+    await expect(TokenRefreshService.executeAny([])).rejects.toMatchObject({
+      statusCode: 401,
+      code: AUTH_ERROR_CODES.REFRESH_TOKEN_MISSING,
+    });
   });
 });

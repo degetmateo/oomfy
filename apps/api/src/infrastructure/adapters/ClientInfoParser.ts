@@ -12,9 +12,10 @@ export class ClientInfoParser {
     return rawIp;
   }
 
-  public static parseDevicePlatform(userAgent?: string): string {
+  public static parseDevicePlatform(userAgent?: string, displayMode?: string, secChUa?: string): string {
     if (!userAgent) return 'Web Desconocido';
     const ua = userAgent.toLowerCase();
+    const ch = (secChUa || '').toLowerCase();
     let os = 'Dispositivo';
     let browser = 'Navegador Web';
 
@@ -26,13 +27,15 @@ export class ClientInfoParser {
     else if (ua.includes('cros')) os = 'Chrome OS';
     else if (ua.includes('linux')) os = 'Linux';
 
-    if (ua.includes('edg/') || ua.includes('edge/')) browser = 'Edge';
+    if (ch.includes('brave') || ua.includes('brave')) browser = 'Brave';
+    else if (ua.includes('edg/') || ua.includes('edge/')) browser = 'Edge';
     else if (ua.includes('opr/') || ua.includes('opera/')) browser = 'Opera';
     else if (ua.includes('samsungbrowser/')) browser = 'Samsung Internet';
     else if (ua.includes('chrome/') || ua.includes('crios/')) browser = 'Chrome';
     else if (ua.includes('firefox/') || ua.includes('fxios/')) browser = 'Firefox';
     else if (ua.includes('safari/') && !ua.includes('chrome/')) browser = 'Safari';
 
-    return `${os} • ${browser}`;
+    const suffix = displayMode?.toLowerCase() === 'standalone' ? ' (PWA)' : '';
+    return `${os} • ${browser}${suffix}`.slice(0, 64);
   }
 }

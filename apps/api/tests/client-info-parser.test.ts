@@ -36,4 +36,12 @@ describe('ClientInfoParser Unit Tests', () => {
     const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0';
     expect(ClientInfoParser.parseDevicePlatform(ua)).toBe('Windows 10/11 • Edge');
   });
+
+  it('detects Brave via Sec-CH-UA and appends (PWA) in standalone mode within 64 chars', () => {
+    const ua = 'Mozilla/5.0 (Linux; Android 15; Redmi Note 11S) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+    const secChUa = '"Brave";v="131", "Chromium";v="131", "Not_A Brand";v="24"';
+    const label = ClientInfoParser.parseDevicePlatform(ua, 'standalone', secChUa);
+    expect(label).toBe('Android • Brave (PWA)');
+    expect(label.length).toBeLessThanOrEqual(64);
+  });
 });

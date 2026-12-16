@@ -14,7 +14,7 @@ import {
 const router = Router();
 const strictLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20, prefix: 'auth-strict' });
 const recoveryLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, prefix: 'auth-recovery' });
-const refreshLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60, prefix: 'auth-refresh' });
+const refreshLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 300, prefix: 'auth-refresh' });
 
 router.get('/signup-config', AuthController.signupConfig);
 router.post('/signup', strictLimiter, ValidateRequest.body(SignupSchema), AuthController.signup);

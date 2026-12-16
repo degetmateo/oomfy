@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { v7 as uuidv7 } from 'uuid';
+import { AUTH_ERROR_CODES } from '@oomfy/shared';
 import { Environment } from '../../config/Environment.js';
 import { UnauthorizedError } from '../../errors/AppError.js';
 
@@ -40,9 +41,7 @@ export class TokenService {
   }
 
   public static generateRefreshToken(payload: TokenPayload): string {
-    return jwt.sign({ data: payload, tokenType: 'refresh', jti: uuidv7() }, Environment.JWT_REFRESH_SECRET, {
-      expiresIn: '30d',
-    });
+    return jwt.sign({ data: payload, tokenType: 'refresh', jti: uuidv7() }, Environment.JWT_REFRESH_SECRET);
   }
 
   public static verifyAccessToken(token: string): TokenPayload {
@@ -61,7 +60,7 @@ export class TokenService {
       if (decoded.tokenType !== 'refresh') throw new Error('Invalid tokenType');
       return decoded.data;
     } catch {
-      throw new UnauthorizedError('Token de actualización inválido o expirado.');
+      throw new UnauthorizedError('Token de actualización inválido o expirado.', AUTH_ERROR_CODES.SESSION_REVOKED);
     }
   }
 }
