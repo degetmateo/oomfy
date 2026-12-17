@@ -3,6 +3,7 @@ import { CreatePublicationService } from '../services/publications/CreatePublica
 import { QueryPublicationService } from '../services/publications/QueryPublicationService.js';
 import { DeletePublicationService } from '../services/publications/DeletePublicationService.js';
 import { ThreadUnmentionService } from '../services/publications/ThreadUnmentionService.js';
+import { WeeklyTopPublicationService } from '../services/publications/WeeklyTopPublicationService.js';
 
 export class PublicationController {
   public static async create(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -73,6 +74,15 @@ export class PublicationController {
   public static async unmention(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const data = await ThreadUnmentionService.execute(req.params.id, req.user!);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async getWeeklyTop(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = await WeeklyTopPublicationService.getWeeklyTop(req.user!.id);
       res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);

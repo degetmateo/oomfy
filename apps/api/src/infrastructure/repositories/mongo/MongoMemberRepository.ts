@@ -81,6 +81,13 @@ export class MongoMemberRepository {
     return docs.map(MongoMemberMapper.toDomain);
   }
 
+  public static async findActiveByIds(ids: string[]): Promise<PublicUser[]> {
+    if (ids.length === 0) return [];
+    const allFilters = ids.flatMap((id) => MongoIdHelper.idFilter(id).$or);
+    const docs = await this.getCollection().find({ $and: [{ $or: allFilters }, ACTIVE_MEMBER_FILTER] }).toArray();
+    return docs.map(MongoMemberMapper.toDomain);
+  }
+
   public static async findRawByIds(ids: string[]): Promise<PublicUser[]> {
     return this.findManyByIds(ids);
   }

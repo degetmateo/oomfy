@@ -917,3 +917,33 @@ body.mobile-chat-room-open {
     animation: oomfy-radio-float 2.1s ease-out forwards;
   }
 }
+
+/* Desktop Aside Stretched-Link Card (modern-web-guidance: card) */
+.oomfy-aside-card:has(a.oomfy-card-link) {
+  position: relative;
+}
+
+.oomfy-aside-card a.oomfy-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.oomfy-aside-card:has(a.oomfy-card-link) a:not(.oomfy-card-link),
+.oomfy-aside-card:has(a.oomfy-card-link) button {
+  position: relative;
+  z-index: 1;
+}
+
+.oomfy-aside-card a.oomfy-card-link:focus-visible {
+  outline: none;
+}
+
+.oomfy-aside-card:has(a.oomfy-card-link:focus-visible) {
+  outline: 2px solid rgb(var(--oomfy-brand-500));
+  outline-offset: -2px;
+}
+
+.oomfy-aside-card:has(a.oomfy-card-link:hover) {
+  background-color: rgb(var(--oomfy-card) / 0.75);
+}

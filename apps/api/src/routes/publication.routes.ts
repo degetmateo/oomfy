@@ -20,8 +20,10 @@ const threadUpload = multer({ limits: { fileSize: LIMITS.MEDIA_GIF_MAX_BYTES, fi
 const threadFields = Array.from({ length: LIMITS.THREAD_POSTS_MAX }, (_, i) => ({ name: `images_${i}`, maxCount: LIMITS.POST_IMAGES_MAX }));
 const router = Router();
 const writeLimiter = createRateLimiter({ windowMs: 60_000, max: 25, prefix: 'pub-write' });
+const highlightLimiter = createRateLimiter({ windowMs: 60_000, max: 60, prefix: 'pub-highlights' });
 
 router.get('/', AuthGuard.optionalAuth, ValidateRequest.query(QueryPublicationSchema), PublicationController.getFeed);
+router.get('/highlights/weekly', AuthGuard.requireAuth, highlightLimiter, PublicationController.getWeeklyTop);
 router.post('/threads', AuthGuard.requireAuth, writeLimiter, threadUpload.fields(threadFields), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(CreateThreadFormSchema, CreateThreadAdminFormSchema), PublicationThreadController.create);
 router.get('/:id/interactions/quotes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getQuotes);
 router.get('/:id/interactions/shares', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getShares);

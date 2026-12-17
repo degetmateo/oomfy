@@ -35,6 +35,7 @@ export class MongoMigrationRunner {
 
     const follows = db.collection('follows');
     await this.safeCreateIndex(follows, { follower_id: 1, followed_id: 1 }, { unique: true });
+    await this.safeCreateIndex(follows, { followed_id: 1 });
     await this.safeCreateIndex(follows, { 'follower.username': 1 });
     await this.safeCreateIndex(follows, { 'followed.username': 1 });
 

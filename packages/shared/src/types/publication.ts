@@ -170,3 +170,18 @@ export interface CreateThreadResponse {
   root: Publication;
   publications: Publication[];
 }
+
+export interface WeeklyTopPublicationResult {
+  publication: Publication;
+  interaction_score: number;
+  breakdown: {
+    likes: number;
+    comments: number;
+    shares: number;
+    quotes: number;
+    total_interactions: number;
+  };
+  window_days: number;
+  window_start: string;
+  window_end: string;
+}

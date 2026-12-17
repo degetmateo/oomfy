@@ -1,8 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
+import { LIMITS } from '@oomfy/shared';
 import { KlipyAdapter } from '../infrastructure/adapters/KlipyAdapter.js';
 import { UrlPreviewAdapter } from '../infrastructure/adapters/UrlPreviewAdapter.js';
 import { MongoMemberRepository } from '../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoFollowRepository } from '../infrastructure/repositories/mongo/MongoFollowRepository.js';
+import { SuggestedMembersService } from '../services/users/SuggestedMembersService.js';
 import { isSafePublicHttpUrl } from '../utils/UrlSecurityHelper.js';
 
 export class AuxController {
@@ -27,12 +29,11 @@ export class AuxController {
 
   public static async getSuggestedMembers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const limit = Number(req.query.limit) || 5;
+      const limit = Number(req.query.limit) || LIMITS.SUGGESTED_MEMBERS_ASIDE_LIMIT;
       const currentUserId = req.user?.id;
-      const members = await MongoMemberRepository.findSuggested(limit, currentUserId);
-      if (currentUserId) {
-        for (const m of members) m.is_following = false;
-      }
+      const members = currentUserId
+        ? await SuggestedMembersService.getSuggested(currentUserId, limit)
+        : await MongoMemberRepository.findSuggested(limit);
       res.status(200).json({ success: true, data: members });
     } catch (err) { next(err); }
   }

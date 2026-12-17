@@ -9,6 +9,10 @@ export const PaginationQuerySchema = z.object({
   older_id: z.preprocess(emptyToNull, safeEntityIdSchema.nullable().optional()),
 });
 
+export const SuggestedMembersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(30).default(LIMITS.SUGGESTED_MEMBERS_ASIDE_LIMIT),
+});
+
 export const SearchQuerySchema = z.object({
   q: z.string().trim().max(LIMITS.SEARCH_QUERY_MAX).optional().default(''),
   limit: z.coerce.number().int().min(1).max(LIMITS.PAGINATION_LIMIT_MAX).default(LIMITS.PAGINATION_LIMIT_DEFAULT),

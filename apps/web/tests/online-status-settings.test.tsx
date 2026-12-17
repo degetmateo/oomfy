@@ -41,7 +41,7 @@ describe('Online Members Removal (UI & Sidebar)', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/aux/suggested-members?limit=4'));
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/aux/suggested-members?limit=2'));
     expect(screen.queryByText(/Miembros en línea/i)).not.toBeInTheDocument();
     expect(getSpy).not.toHaveBeenCalledWith(expect.stringContaining('/aux/online-members'));
   });

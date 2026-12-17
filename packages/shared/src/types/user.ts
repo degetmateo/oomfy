@@ -72,6 +72,7 @@ export interface PublicUser {
   topics_onboarded_at?: string | null;
   is_following?: boolean;
   follows_you?: boolean;
+  mutual_connections_count?: number;
   is_blocked?: boolean;
   has_blocked_viewer?: boolean;
   pinned_publication_id?: string | null;

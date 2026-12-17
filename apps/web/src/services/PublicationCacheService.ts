@@ -117,6 +117,7 @@ export class PublicationCacheService {
 
   public static invalidatePublicationLists(queryClient: QueryClient): void {
     PUBLICATION_LIST_KEYS.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+    queryClient.invalidateQueries({ queryKey: ['weekly-top-publication'] });
   }
 
   public static primePublication(post: Publication): void {

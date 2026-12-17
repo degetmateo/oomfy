@@ -1,3 +1,4 @@
+import { computeInteractionScore } from '@oomfy/shared';
 import { CandidateDoc } from './ForYouCandidateRecall.js';
 
 export const FOR_YOU_SCORING_WEIGHTS = {
@@ -25,12 +26,7 @@ function clamp(value: number, min: number, max: number): number {
 
 export class ForYouScorer {
   public static computeEngagement(doc: any): number {
-    const likes = Math.max(0, doc?.upvotes_count || 0, doc?.upvote_count || 0);
-    const replies = Math.max(0, doc?.comments_count || 0, doc?.comment_count || 0);
-    const reposts =
-      Math.max(0, doc?.shares_count || 0, doc?.share_count || 0) +
-      Math.max(0, doc?.quotes_count || 0, doc?.quote_count || 0);
-    return likes + replies * 3 + reposts * 4;
+    return computeInteractionScore(doc);
   }
 
   public static computeTopicAffinity(docTopics: any[], topicScores: Map<string, number>): number {

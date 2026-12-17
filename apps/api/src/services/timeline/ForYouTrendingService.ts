@@ -1,3 +1,4 @@
+import { computeInteractionScore } from '@oomfy/shared';
 import { MongoDatabase } from '../../infrastructure/database/mongo/MongoDatabase.js';
 import { ForYouCachePort, RankedEntry } from '../../infrastructure/cache/ForYouCachePort.js';
 import { ForYouCacheRegistry } from '../../infrastructure/cache/ForYouCacheRegistry.js';
@@ -9,10 +10,7 @@ export const CANDIDATE_PROJECTION = {
 } as const;
 
 function computeTrendScore(doc: any, nowMs: number): number {
-  const likes = Math.max(0, doc.upvotes_count || 0, doc.upvote_count || 0);
-  const replies = Math.max(0, doc.comments_count || 0, doc.comment_count || 0);
-  const reposts = Math.max(0, doc.shares_count || 0, doc.share_count || 0) + Math.max(0, doc.quotes_count || 0, doc.quote_count || 0);
-  const engagement = likes + replies * 3 + reposts * 4;
+  const engagement = computeInteractionScore(doc);
   const createdMs = doc.created_at ? new Date(doc.created_at).getTime() : nowMs;
   const hours = Math.max(0, (nowMs - createdMs) / 3_600_000);
   return Math.log10(engagement + 1) / Math.pow(hours + 2, 1.5);

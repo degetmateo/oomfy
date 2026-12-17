@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Search } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { PublicUser } from '@oomfy/shared';
+import { LIMITS, PublicUser } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { userIdentityMap } from '../../models/UserIdentityMap.js';
 import { AsideUsersCard } from './AsideUsersCard.js';
 import { OnlineFollowingBanner } from './OnlineFollowingBanner.js';
+import { WeeklyTopPublicationBanner } from './WeeklyTopPublicationBanner.js';
 import { RadioAsideBanner } from '../radio/RadioAsideBanner.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useStableNavigate } from '../../hooks/useStableNavigate.js';
@@ -24,7 +25,9 @@ const AsideBase: React.FC = () => {
   const { data: suggestedData } = useQuery<{ success: boolean; data: PublicUser[] }>({
     queryKey: ['suggested-members'],
     queryFn: async () => {
-      const res = await ApiClient.get<{ success: boolean; data: PublicUser[] }>('/aux/suggested-members?limit=4');
+      const res = await ApiClient.get<{ success: boolean; data: PublicUser[] }>(
+        `/aux/suggested-members?limit=${LIMITS.SUGGESTED_MEMBERS_ASIDE_LIMIT}`
+      );
       if (res?.data?.length) userIdentityMap.ingest(res.data, Date.now());
       return res;
     },
@@ -58,6 +61,8 @@ const AsideBase: React.FC = () => {
       {isAuthenticated && <OnlineFollowingBanner />}
 
       {isAuthenticated && !isRadioRoute && <RadioAsideBanner />}
+
+      {isAuthenticated && <WeeklyTopPublicationBanner />}
 
       {isAuthenticated && (
         <AsideUsersCard

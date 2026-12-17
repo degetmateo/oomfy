@@ -13,7 +13,7 @@ import {
 
 const PERSISTED_PREFIXES = new Set([
   'feed', 'profile', 'user-posts', 'explore-posts', 'topic-hub',
-  'suggested-members', 'chats', 'notifications-infinite-list', 'publication',
+  'suggested-members', 'weekly-top-publication', 'chats', 'notifications-infinite-list', 'publication',
   'publication-interactions-users', 'publication-quotes',
 ]);
 const CORE_PREFIXES = new Set(['feed', 'profile', 'user-posts', 'chats', 'notifications-infinite-list', 'publication']);
