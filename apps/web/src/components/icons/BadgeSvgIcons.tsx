@@ -2,36 +2,43 @@ import React from 'react';
 import { BadgeId } from '@oomfy/shared';
 
 export const BadgeGlyph: React.FC<{ id: BadgeId; className?: string }> = ({ id, className = 'w-3.5 h-3.5' }) => {
+  const svgClass = `block shrink-0 ${className}`.trim();
+
   switch (id) {
     case 'admin':
       return (
-        <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
-          <path d="M2 12h12v2H2v-2zm0-1L1 4l4 3 3-4 3 4 4-3-1 7H2z" />
+        <svg viewBox="0 0 24 24" fill="currentColor" className={svgClass} aria-hidden="true" focusable="false">
+          <path d="M4 16L3 7L8 11.5L12 4L16 11.5L21 7L20 16H4ZM4 17.5H20V20H4V17.5Z" />
         </svg>
       );
     case 'mod':
       return (
-        <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
-          <path d="M8 1L2 3.5v4.3c0 3.7 2.5 6.8 6 7.7 3.5-.9 6-4 6-7.7V3.5L8 1zm0 2.2l4 1.6v3c0 2.5-1.6 4.7-4 5.5V3.2z" />
+        <svg viewBox="0 0 24 24" fill="currentColor" className={svgClass} aria-hidden="true" focusable="false">
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M12 3L19.5 6V11.5C19.5 16.5 16.5 19.6 12 21C7.5 19.6 4.5 16.5 4.5 11.5V6L12 3ZM12 6L7.3 7.9V11.5C7.3 14.9 9.3 17 12 18C14.7 17 16.7 14.9 16.7 11.5V7.9L12 6Z"
+          />
         </svg>
       );
     case 'beta_tester':
       return (
-        <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
-          <path d="M6 2h4v2H9v3.2l3.8 5.3A1 1 0 0 1 12 14H4a1 1 0 0 1-.8-1.5L7 7.2V4H6V2zm1.5 6.8L5.3 12h5.4L8.5 8.8h-1z" />
+        <svg viewBox="0 0 24 24" fill="currentColor" className={svgClass} aria-hidden="true" focusable="false">
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M7.5 3H16.5V5.2H15V9.8L19.4 18.8Q20.5 21 18.1 21H5.9Q3.5 21 4.6 18.8L9 9.8V5.2H7.5V3ZM11 5.2V10.2L8.5 15.2H15.5L13 10.2V5.2H11Z"
+          />
         </svg>
       );
     case 'early_adopter':
       return (
-        <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
-          <path d="M8 1l5.5 4.5L8 15 2.5 5.5 8 1zm0 2.6L5.1 6l2.9 5.5L10.9 6 8 3.6z" />
-        </svg>
-      );
-    case 'member':
-    default:
-      return (
-        <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
-          <path d="M8 1.5l1.9 1.3 2.3-.2.8 2.2 2 1.2-.5 2.3.5 2.3-2 1.2-.8 2.2-2.3-.2L8 14.5l-1.9-1.3-2.3.2-.8-2.2-2-1.2.5-2.3-.5-2.3 2-1.2.8-2.2 2.3.2L8 1.5zm-.8 8.3l4-4-1.1-1.1-2.9 2.9-1.3-1.3-1.1 1.1 2.4 2.4z" />
+        <svg viewBox="0 0 24 24" fill="currentColor" className={svgClass} aria-hidden="true" focusable="false">
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M12 3L20 12L12 21L4 12L12 3ZM12 7L7.6 12L12 17L16.4 12L12 7Z"
+          />
         </svg>
       );
   }

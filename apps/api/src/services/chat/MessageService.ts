@@ -169,8 +169,12 @@ export class MessageService {
     return { sent, failed };
   }
 
-  public static async getChatMessages(chatId: string, userId: string, limit = 30, olderId?: string): Promise<ChatMessage[]> {
-    await this.markAsRead(chatId, userId);
+  public static async getChatMessages(chatId: string, userId: string, limit = 30, olderId?: string, markRead = true): Promise<ChatMessage[]> {
+    if (markRead) {
+      await this.markAsRead(chatId, userId);
+    } else {
+      await this.requireParticipant(chatId, userId);
+    }
     return CassandraMessageRepository.listChatMessages(chatId, Math.min(Math.max(1, limit || 30), 50), olderId);
   }
 

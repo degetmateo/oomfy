@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiClient } from '../../../services/api.js';
+import { ChatController } from '../../../controllers/ChatController.js';
 import { useChatModel } from '../../../hooks/useChatModel.js';
 import { useChatScroll } from '../../../hooks/useChatScroll.js';
 import { useChatMessages } from '../../../hooks/useChatMessages.js';
@@ -92,11 +92,9 @@ export const MobileChatRoom: React.FC<Props> = ({
     if (loadingMore || messages.length === 0) return;
     setLoadingMore(true);
     try {
-      const res = await ApiClient.get<{ success: boolean; data: any[] }>(`/chats/${chat.id}/messages?limit=30&older_id=${messages[0].id}`);
-      const older = res.data || [];
+      const { older, hasMore: nextMore } = await ChatController.loadOlderMessages(chat.id, messages[0].id);
       if (older.length > 0) beginPrepend();
-      setMessages((prev) => [...older, ...prev]);
-      setHasMore(older.length >= 30);
+      setHasMore(nextMore);
     } finally {
       setLoadingMore(false);
     }
@@ -118,7 +116,7 @@ export const MobileChatRoom: React.FC<Props> = ({
         showScrollBottomButton={showScrollBottomButton} highlightedMessageId={highlightedMessageId}
         onScroll={handleScroll} onLoadOlder={() => void loadOlderMessages()}
         onScrollToBottom={() => scrollToBottom('smooth', true)} onReply={setReplyingTo}
-        onReport={setReportingMessage} onDelete={(m) => void confirmAndDeleteChatMessage(m.id, setMessages, queryClient)}
+        onReport={setReportingMessage} onDelete={(m) => void confirmAndDeleteChatMessage(chat.id, m.id, queryClient)}
         onJumpToMessage={scrollToMessage} onRetry={(m) => m.retryPayload && sendOptimisticMessage(m.retryPayload, m.id)}
         onDismissError={(id) => setMessages((prev) => prev.filter((item) => item.id !== id))} onImageClick={setActiveImage}
       />

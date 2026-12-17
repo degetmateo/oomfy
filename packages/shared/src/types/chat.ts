@@ -37,8 +37,10 @@ export interface Chat {
   id: string; // UUID v7
   type: 'private' | 'group';
   created_at: string;
+  updated_at?: string;
   participants: Participant[];
   last_message?: ChatMessage | null;
+  unread_count?: number;
   can_message?: boolean;
   cannot_message_reason?: string | null;
 }

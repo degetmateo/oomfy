@@ -44,6 +44,20 @@ export class CassandraUnreadRepository {
     return count;
   }
 
+  public static async countUnreadByChat(userId: string): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    const cursor = this.table(CASSANDRA_TABLES.UNREAD_MESSAGES_BY_USER).find(
+      { user_id: userId },
+      { projection: { chat_id: 1, message_id: 1 } }
+    );
+    for await (const row of cursor) {
+      if (!row?.chat_id || !row?.message_id) continue;
+      const cid = String(row.chat_id);
+      counts.set(cid, (counts.get(cid) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   public static async markChatMessagesAsRead(chatId: string, userId: string): Promise<void> {
     const unreadTbl = this.table(CASSANDRA_TABLES.UNREAD_MESSAGES_BY_USER);
     const unreadRows = await unreadTbl.find({ user_id: userId, chat_id: chatId }).toArray();

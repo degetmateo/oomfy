@@ -49,7 +49,7 @@ export const AdminUserBadgesPicker: React.FC<Props> = ({ userId, username, selec
             >
               <input type="checkbox" checked={active} onChange={() => toggle(id)} className="accent-brand-500" />
               <BadgeGlyph id={id} className="w-3.5 h-3.5" />
-              <span className="font-bold uppercase">{def.label}</span>
+              <span className="font-bold uppercase oomfy-badge-label">{def.label}</span>
             </label>
           );
         })}

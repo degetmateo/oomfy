@@ -24,7 +24,7 @@ export function buildNavItems(
     { to: '/', label: 'Inicio', icon: 'home', end: true },
     { to: '/explore', label: 'Explorar', icon: 'explore' },
     { to: '/notifications', label: 'Notificaciones', icon: 'notifications', badge: badges.pendingNotifs },
-    { to: '/chats', label: 'Mensajes', icon: 'messages', badge: badges.unreadMessages },
+    { to: '/chats', label: 'Chats', icon: 'messages', badge: badges.unreadMessages },
     { to: '/bookmarks', label: 'Guardados', icon: 'bookmarks' },
     { to: '/invites', label: 'Invitaciones', icon: 'invites' },
     { to: `/${user.username}`, label: 'Perfil', icon: 'member' },
@@ -41,7 +41,7 @@ export function buildMobileBottomNavItems(
     { to: '/', label: 'Inicio', icon: 'home', end: true },
     { to: '/explore', label: 'Explorar', icon: 'explore' },
     { to: '/notifications', label: 'Notificaciones', icon: 'notifications', badge: badges.pendingNotifs },
-    { to: '/chats', label: 'Mensajes', icon: 'messages', badge: badges.unreadMessages },
+    { to: '/chats', label: 'Chats', icon: 'messages', badge: badges.unreadMessages },
   ];
 }
 

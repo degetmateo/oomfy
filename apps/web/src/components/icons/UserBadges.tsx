@@ -6,9 +6,15 @@ import { ensureBadgeTooltipListeners, supportsPopoverHint } from './BadgeTooltip
 const BADGE_STYLE: Record<BadgeId, string> = {
   admin: 'border-red-500/60 bg-red-500/15 text-red-400 hover:bg-red-500/25',
   mod: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25',
-  member: 'border-brand-500/50 bg-brand-500/10 text-brand-400 hover:bg-brand-500/20',
   beta_tester: 'border-sky-500/60 bg-sky-500/15 text-sky-400 hover:bg-sky-500/25',
   early_adopter: 'border-amber-500/60 bg-amber-500/15 text-amber-400 hover:bg-amber-500/25',
+};
+
+const BADGE_ICON_COLOR: Record<BadgeId, string> = {
+  admin: 'text-red-400',
+  mod: 'text-emerald-400',
+  beta_tester: 'text-sky-400',
+  early_adopter: 'text-amber-400',
 };
 
 const BadgeItem: React.FC<{ badge: BadgeDefinition; variant: 'inline' | 'profile' }> = ({ badge, variant }) => {
@@ -30,7 +36,7 @@ const BadgeItem: React.FC<{ badge: BadgeDefinition; variant: 'inline' | 'profile
     'aria-controls': tooltipId,
     'aria-expanded': hasNativePopover ? undefined : fallbackOpen,
     popovertarget: tooltipId,
-    popovertargetaction: 'toggle',
+    popovertargetaction: 'show',
     interestfor: tooltipId,
     style: { anchorName },
   };
@@ -45,12 +51,11 @@ const BadgeItem: React.FC<{ badge: BadgeDefinition; variant: 'inline' | 'profile
       <button
         {...btnProps}
         onClick={handleClick}
-        className={`oomfy-badge-btn inline-flex items-center gap-1 border font-mono leading-none cursor-pointer transition-colors ${
-          variant === 'profile' ? 'px-1.5 py-0.5 text-[10px] font-bold uppercase' : 'p-0.5'
-        } ${BADGE_STYLE[badge.id]}`}
+        className={`oomfy-badge-btn inline-flex items-center justify-center shrink-0 border font-mono leading-none cursor-pointer transition-colors ${variant === 'profile' ? 'h-6 px-2 gap-1.5 text-[10px] font-bold uppercase tracking-wide' : 'w-5 h-5 p-0'
+          } ${BADGE_STYLE[badge.id]}`}
       >
-        <BadgeGlyph id={badge.id} className={variant === 'profile' ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
-        {variant === 'profile' && <span>{badge.label}</span>}
+        <BadgeGlyph id={badge.id} className="w-3.5 h-3.5" />
+        {variant === 'profile' && <span className="oomfy-badge-label">{badge.label}</span>}
       </button>
       <div
         id={tooltipId}
@@ -61,8 +66,8 @@ const BadgeItem: React.FC<{ badge: BadgeDefinition; variant: 'inline' | 'profile
         className="oomfy-badge-tooltip text-left font-mono"
       >
         <div className="flex items-center gap-1.5 text-[11px] font-bold text-white">
-          <BadgeGlyph id={badge.id} className="w-3.5 h-3.5 shrink-0" />
-          <span>{badge.label}</span>
+          <BadgeGlyph id={badge.id} className={`w-3.5 h-3.5 ${BADGE_ICON_COLOR[badge.id]}`} />
+          <span className="oomfy-badge-label">{badge.label}</span>
         </div>
         <p className="text-[10px] text-dark-muted mt-1 leading-snug">{badge.description}</p>
       </div>
@@ -82,7 +87,7 @@ export const UserBadges: React.FC<UserBadgesProps> = ({ role, badges, variant = 
 
   return (
     <span
-      className="inline-flex items-center gap-1 flex-wrap align-middle"
+      className="inline-flex items-center gap-1 flex-wrap"
       data-testid="user-badges"
       aria-label="Insignias de usuario"
     >

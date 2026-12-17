@@ -15,10 +15,10 @@ import { SoundEngine } from '../utils/soundEngine.js';
 import { triggerNudgeShake } from '../utils/nudgeEffect.js';
 import { notificationIdentityMap } from '../models/NotificationIdentityMap.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
+import { ChatController } from '../controllers/ChatController.js';
 import { NotificationController } from '../controllers/NotificationController.js';
 import { PublicationController } from '../controllers/PublicationController.js';
 import { PollController } from '../controllers/PollController.js';
-import { syncChatListQueryOnMessage } from './chatHookHelpers.js';
 
 export function useRealtimeSync(): void {
   const queryClient = useQueryClient();
@@ -107,20 +107,11 @@ export function useRealtimeSync(): void {
       if (typeof data.unread_notifications_count === 'number') {
         queryClient.setQueryData(['notifications-unread-count'], { success: true, count: Math.max(0, data.unread_notifications_count) });
       }
-      if (typeof data.unread_messages_count === 'number') {
-        queryClient.setQueryData(['unread-messages-count'], { success: true, count: Math.max(0, data.unread_messages_count) });
-      }
       const activeCid = SocketClient.getActiveChatId?.()?.toLowerCase();
-      let addedToActive = false;
-      for (const [cid, msgs] of Object.entries(data.missed_messages || {})) {
-        if (!Array.isArray(msgs) || msgs.length === 0) continue;
-        for (const m of msgs) chatIdentityMap.upsertMessage(cid, m);
-        if (activeCid && cid.toLowerCase() === activeCid) addedToActive = true;
-      }
+      const addedToActive = ChatController.reconcileClientSync(data, activeCid, queryClient);
       if (addedToActive && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('oomfy:client-sync', { detail: { chatId: activeCid, serverTime: data.serverTime } }));
       }
-      if (Object.keys(data.missed_messages || {}).length > 0) queryClient.invalidateQueries({ queryKey: ['chats'] });
     };
 
     const onNotification = (notif: any) => NotificationController.receiveRealtimeNotification(notif, queryClient);
@@ -131,19 +122,11 @@ export function useRealtimeSync(): void {
       const activeCid = SocketClient.getActiveChatId?.()?.toLowerCase();
       const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
       const isChatActive = Boolean(activeCid && activeCid === msg.chat_id.toLowerCase() && isVisible);
-      const alreadyKnown = chatIdentityMap.hasMessage(msg.chat_id, msg.id);
-      const existed = chatIdentityMap.receiveRealtimeMessage(msg, userId, isChatActive);
-      syncChatListQueryOnMessage(queryClient, msg, userId, isChatActive ? msg.chat_id : null);
-      if (!existed) {
-        queryClient.invalidateQueries({ queryKey: ['chats'] });
-      }
-      if (!isChatActive && msg.sender_id !== userId) {
-        queryClient.invalidateQueries({ queryKey: ['unread-messages-count'] });
-        if (!alreadyKnown) {
-          const sound = useSoundStore.getState();
-          if (sound.enabled && sound.chatMessageSound) {
-            SoundEngine.playChatMessage(sound.volume);
-          }
+      const { alreadyKnown } = ChatController.receiveRealtimeMessage(msg, userId, isChatActive, queryClient);
+      if (!isChatActive && msg.sender_id !== userId && !alreadyKnown) {
+        const sound = useSoundStore.getState();
+        if (sound.enabled && sound.chatMessageSound) {
+          SoundEngine.playChatMessage(sound.volume);
         }
       }
     };
@@ -187,19 +170,14 @@ export function useRealtimeSync(): void {
       }
     };
     const onUserTyping = (d: { chatId?: string; userId?: string; username?: string }) => {
-      if (d?.chatId && d.username && d.userId !== userId) {
-        chatIdentityMap.setTyping(d.chatId, d.username);
-      }
+      ChatController.receiveTyping(d, userId);
     };
     const onUserStopTyping = (d: { chatId?: string; userId?: string }) => {
-      if (d?.chatId && d.userId !== userId) {
-        chatIdentityMap.clearTyping(d.chatId);
-      }
+      ChatController.receiveStopTyping(d, userId);
     };
     const onDeleteMessage = (d: { chatId?: string; messageId?: string }) => {
       if (d?.chatId && d?.messageId) {
-        chatIdentityMap.removeMessage(d.chatId, d.messageId);
-        queryClient.invalidateQueries({ queryKey: ['chats'] });
+        ChatController.receiveMessageDeleted(d.chatId, d.messageId, queryClient);
       }
     };
     const onVisibilityChange = () => {

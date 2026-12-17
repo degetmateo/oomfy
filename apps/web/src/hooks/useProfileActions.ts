@@ -6,6 +6,7 @@ import { useDialogStore } from '../stores/dialogStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { ApiClient } from '../services/api.js';
+import { ChatController } from '../controllers/ChatController.js';
 import { useFollowMutation } from './useFollowMutation.js';
 import { useStableNavigate } from './useStableNavigate.js';
 import { useCloseOnViewInactive } from '../contexts/ViewActivityContext.js';
@@ -128,12 +129,8 @@ export function useProfileActions(user: PublicUser) {
     }
     setIsStartingChat(true);
     try {
-      const res = await ApiClient.post<{ success: boolean; chatId?: string; data?: { id: string } }>('/chats/start', {
-        target_username: user.username,
-      });
-      const resolvedChatId = res.chatId || res.data?.id;
+      const resolvedChatId = await ChatController.startPrivateChat(user.username, queryClient);
       if (!resolvedChatId) throw new Error('No se pudo abrir la conversación.');
-      await queryClient.refetchQueries({ queryKey: ['chats'] });
       navigate(`/chats?id=${resolvedChatId}`);
     } catch (err: any) {
       dialog.alert(err.message || 'Error al iniciar chat', 'Error');

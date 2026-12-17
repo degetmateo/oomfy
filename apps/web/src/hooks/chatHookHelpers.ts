@@ -1,39 +1,12 @@
 import React from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { PublicUser } from '@oomfy/shared';
-import { ApiClient } from '../services/api.js';
 import { SocketClient } from '../services/socket.js';
 import { useDialogStore } from '../stores/dialogStore.js';
-import { extractMessageSnippet } from '../models/chatModelHelpers.js';
+import { ChatController } from '../controllers/ChatController.js';
 import { OutgoingChatPayload } from '../components/chat/ChatInputBar.js';
 
-export function syncChatListQueryOnMessage(
-  queryClient: QueryClient,
-  msg: any,
-  userId?: string,
-  selectedChatId?: string | null
-): boolean {
-  const msgChatId = msg.chat_id?.toLowerCase();
-  const isActive = selectedChatId?.toLowerCase() === msgChatId;
-  let found = false;
-  queryClient.setQueryData(['chats'], (oldData: any) => {
-    if (!oldData?.data) return oldData;
-    const list = [...oldData.data];
-    const index = list.findIndex((c: any) => c.id?.toLowerCase() === msgChatId);
-    if (index === -1) return oldData;
-    found = true;
-    const target = {
-      ...list[index],
-      last_message: { id: msg.id, content: extractMessageSnippet(msg), sender_id: msg.sender_id, created_at: msg.created_at },
-      unread_count: isActive ? 0 : (list[index].unread_count || 0) + (msg.sender_id !== userId ? 1 : 0),
-      updated_at: msg.created_at,
-    };
-    list.splice(index, 1);
-    list.unshift(target);
-    return { ...oldData, data: list };
-  });
-  return found;
-}
+export { syncChatListQueryOnMessage } from '../controllers/chatSyncHelpers.js';
 
 export function buildOptimisticChatMsg(
   tempId: string,
@@ -85,8 +58,8 @@ export function emitChatTypingActivity(
 }
 
 export async function confirmAndDeleteChatMessage(
+  chatId: string,
   msgId: string,
-  setMessages: (updater: any[] | ((prev: any[]) => any[])) => void,
   queryClient: QueryClient
 ): Promise<void> {
   const confirmed = await useDialogStore.getState().confirm({
@@ -97,9 +70,7 @@ export async function confirmAndDeleteChatMessage(
   });
   if (!confirmed) return;
   try {
-    await ApiClient.delete(`/chats/messages/${msgId}`);
-    setMessages((prev) => prev.filter((m) => m.id !== msgId));
-    queryClient.invalidateQueries({ queryKey: ['chats'] });
+    await ChatController.deleteMessage(chatId, msgId, queryClient);
   } catch (err: any) {
     useDialogStore.getState().alert(err.message || 'Error al eliminar el mensaje', 'Error');
   }

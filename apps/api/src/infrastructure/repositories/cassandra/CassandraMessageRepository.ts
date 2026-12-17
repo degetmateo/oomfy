@@ -106,6 +106,10 @@ export class CassandraMessageRepository {
     return CassandraUnreadRepository.countUnreadMessages(userId);
   }
 
+  public static countUnreadByChat(userId: string): Promise<Map<string, number>> {
+    return CassandraUnreadRepository.countUnreadByChat(userId);
+  }
+
   public static markChatMessagesAsRead(chatId: string, userId: string): Promise<void> {
     return CassandraUnreadRepository.markChatMessagesAsRead(chatId, userId);
   }

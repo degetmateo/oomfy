@@ -269,6 +269,14 @@ body {
   color: #7e22ce;
 }
 
+:root[data-theme="light"] .text-emerald-400 {
+  color: #047857;
+}
+
+:root[data-theme="light"] .text-sky-400 {
+  color: #0369a1;
+}
+
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -448,6 +456,10 @@ body.mobile-chat-room-open {
 .chat-scroll-container,
 .notifications-list-container {
   overflow-anchor: none;
+}
+
+.chat-scroll-container {
+  overscroll-behavior-x: none;
 }
 
 .chat-bottom-anchor {
@@ -713,24 +725,35 @@ body.mobile-chat-room-open {
   border-block-end: 3px solid rgb(var(--oomfy-brand-500));
 }
 
+.oomfy-badge-label {
+  text-box: trim-both cap alphabetic;
+}
+
 .oomfy-badge-btn[interestfor] {
-  interest-delay: 220ms;
+  --interest-delay-start: 220ms;
+  interest-delay-start: var(--interest-delay-start);
+  --interest-delay-end: 100ms;
+  interest-delay-end: var(--interest-delay-end);
+}
+
+[data-testid="user-badges"]:has([interestfor]:is(:interest-source, .interest-source)) [interestfor] {
+  --interest-delay-start: 0s;
 }
 
 .oomfy-badge-tooltip {
   max-width: min(17rem, calc(100vw - 2rem));
   padding: 0.45rem 0.6rem;
   background-color: rgb(var(--oomfy-bg));
-  color: rgb(var(--oomfy-ink-0));
+  color: rgb(var(--oomfy-ink));
   border: 1px solid rgb(var(--oomfy-border));
-  box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 0.6);
+  box-shadow: var(--oomfy-shadow-pixel);
   z-index: 60;
 }
 
 @supports (position-area: block-start) {
   .oomfy-badge-tooltip {
     inset: auto;
-    margin: 0;
+    margin: 0 0 0.375rem 0;
     position-area: block-start;
     position-try-fallbacks: flip-block, flip-inline;
   }

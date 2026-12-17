@@ -6,7 +6,7 @@ import { ViewActivityProvider } from '../../contexts/ViewActivityContext.js';
 import { useChatModel } from '../../hooks/useChatModel.js';
 import { useUserModel } from '../../hooks/useUserModel.js';
 import { useStableNavigate } from '../../hooks/useStableNavigate.js';
-import { ApiClient } from '../../services/api.js';
+import { ChatController } from '../../controllers/ChatController.js';
 import { useToastStore } from '../../stores/toastStore.js';
 
 interface Props {
@@ -49,8 +49,8 @@ const ChatThreadPaneBase: React.FC<Props> = ({
     if (isSendingNudge || nudgeCooldown > 0 || chat?.can_message === false) return;
     setIsSendingNudge(true);
     try {
-      const res = await ApiClient.post<{ success: boolean; data?: { cooldownSeconds?: number } }>(`/chats/${chat.id}/nudge`);
-      setNudgeCooldown(res.data?.cooldownSeconds ?? 15);
+      const cooldown = await ChatController.sendNudge(chat.id);
+      setNudgeCooldown(cooldown);
       useToastStore.getState().showToast(`⚡ Zumbido enviado a @${other.username}`);
     } catch (err: any) {
       useToastStore.getState().showToast(err?.message || 'No se pudo enviar el zumbido.', 'error');

@@ -30,21 +30,24 @@ export const ChatMessageItem: React.FC<Props> = ({
   const iconUrl = sender.icon_url || (senderUsername ? `/members/${senderUsername}/icon` : null);
   const timeStr = formatMessageTimestamp(message.created_at, Date.now(), isFirstInGroup);
   const exactTimeStr = formatExactDateTime(message.created_at);
-  const { offset, isDragging, isTriggered, ...touchHandlers } = useSwipeReply(() => onReply?.(message));
   const isSending = message.deliveryState === 'sending';
   const isError = message.deliveryState === 'error';
+  const { offset, isDragging, isTriggered, ...touchHandlers } = useSwipeReply(
+    () => onReply?.(message),
+    { enabled: Boolean(onReply) && !isSending && !isError },
+  );
 
   return (
     <div
       id={`msg-${message.id}`} data-message-id={message.id} {...touchHandlers}
-      style={offset > 0 || isDragging
-        ? { transform: `translateX(-${offset}px)`, transition: isDragging ? 'none' : 'transform 0.2s cubic-bezier(0.2, 0, 0, 1)' }
+      style={offset > 0
+        ? { transform: `translateX(-${offset}px)`, ...(isDragging ? { transition: 'none' } : {}) }
         : undefined}
-      className={`relative group flex gap-3 px-3 hover:bg-dark-card/40 transition-colors ${isFirstInGroup ? 'pt-2.5 pb-0.5 mt-2' : 'py-[3px]'} ${isSending ? 'opacity-70' : ''} ${isError ? 'bg-red-500/10 border-l-2 border-red-500' : ''} ${isHighlighted ? 'bg-brand-500/25 ring-1 ring-brand-500/60 ' : ''}`}
+      className={`relative group flex gap-3 px-3 hover:bg-dark-card/40 transition-[background-color,transform] duration-200 ease-out motion-reduce:transition-none ${isFirstInGroup ? 'pt-2.5 pb-0.5 mt-2' : 'py-[3px]'} ${isSending ? 'opacity-70' : ''} ${isError ? 'bg-red-500/10 border-l-2 border-red-500' : ''} ${isHighlighted ? 'bg-brand-500/25 ring-1 ring-brand-500/60 ' : ''}`}
     >
       {offset > 0 && (
         <div className="absolute right-2 top-0 bottom-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
-          <div className={`p-1.5 rounded-full transition-all duration-150 ${isTriggered ? 'bg-brand-500 text-black scale-110 shadow-lg' : 'bg-dark-card text-brand-400/80 scale-95'}`}>
+          <div className={`p-1.5 rounded-full transition-all duration-150 motion-reduce:transition-none motion-reduce:scale-100 ${isTriggered ? 'bg-brand-500 text-black scale-110 shadow-lg' : 'bg-dark-card text-brand-400/80 scale-95'}`}>
             <CornerDownRight className="w-4 h-4" />
           </div>
         </div>

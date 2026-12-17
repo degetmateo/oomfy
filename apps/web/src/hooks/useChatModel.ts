@@ -50,3 +50,9 @@ export function useAllChatsTypingModel(): Record<string, string> {
   const getSnapshot = useCallback(() => chatIdentityMap.getAllTyping(), []);
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+export function useChatUnreadCountModel(): number | null {
+  const subscribe = useCallback((cb: () => void) => chatIdentityMap.subscribeUnreadCount(cb), []);
+  const getSnapshot = useCallback(() => chatIdentityMap.getUnreadCount(), []);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}

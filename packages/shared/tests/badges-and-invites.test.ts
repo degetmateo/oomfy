@@ -16,11 +16,13 @@ describe('Badges & Invite Schemas', () => {
       'mod',
       'early_adopter',
     ]);
+    expect(resolveUserBadges('member', []).map((b) => b.id)).toEqual([]);
+    expect(resolveUserBadges(undefined, []).map((b) => b.id)).toEqual([]);
     expect(resolveUserBadges('member', ['beta_tester', 'unknown_badge' as any]).map((b) => b.id)).toEqual([
-      'member',
       'beta_tester',
     ]);
-    expect(resolveUserBadges('tester', []).map((b) => b.id)).toEqual(['member', 'beta_tester']);
+    expect(resolveUserBadges('tester', []).map((b) => b.id)).toEqual(['beta_tester']);
+    expect('member' in BADGE_CATALOG).toBe(false);
     expect(BADGE_CATALOG.beta_tester.label).toBe('BETA TESTER');
     expect(BADGE_CATALOG.early_adopter.label).toBe('DE LOS PRIMEROS');
   });

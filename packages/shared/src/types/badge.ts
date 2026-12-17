@@ -1,4 +1,4 @@
-export type RoleBadgeId = 'admin' | 'mod' | 'member';
+export type RoleBadgeId = 'admin' | 'mod';
 export type GrantableBadgeId = 'beta_tester' | 'early_adopter';
 export type BadgeId = RoleBadgeId | GrantableBadgeId;
 
@@ -27,13 +27,6 @@ export const BADGE_CATALOG: Record<BadgeId, BadgeDefinition> = {
     kind: 'role',
     capabilities: ['moderation'],
   },
-  member: {
-    id: 'member',
-    label: 'Miembro',
-    description: 'Miembro de la comunidad Oomfy',
-    kind: 'role',
-    capabilities: [],
-  },
   beta_tester: {
     id: 'beta_tester',
     label: 'BETA TESTER',
@@ -55,12 +48,17 @@ export function isGrantableBadgeId(value: unknown): value is GrantableBadgeId {
 }
 
 export function resolveUserBadges(role?: string | null, customBadges?: readonly string[] | null): BadgeDefinition[] {
-  const normRole = (role || 'member').toLowerCase();
-  const primaryId: RoleBadgeId = normRole === 'admin' ? 'admin' : normRole === 'mod' ? 'mod' : 'member';
-  const result: BadgeDefinition[] = [BADGE_CATALOG[primaryId]];
-  const seen = new Set<BadgeId>([primaryId]);
+  const normRole = (role || '').toLowerCase();
+  const result: BadgeDefinition[] = [];
+  const seen = new Set<BadgeId>();
 
-  if (normRole === 'tester' && !seen.has('beta_tester')) {
+  if (normRole === 'admin') {
+    seen.add('admin');
+    result.push(BADGE_CATALOG.admin);
+  } else if (normRole === 'mod') {
+    seen.add('mod');
+    result.push(BADGE_CATALOG.mod);
+  } else if (normRole === 'tester') {
     seen.add('beta_tester');
     result.push(BADGE_CATALOG.beta_tester);
   }

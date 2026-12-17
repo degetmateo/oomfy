@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { Publication, PublicUser } from '@oomfy/shared';
 import { ApiClient } from './api.js';
+import { ChatController } from '../controllers/ChatController.js';
 import { NotificationController } from '../controllers/NotificationController.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useEntityRegistryStore } from '../stores/entityRegistryStore.js';
@@ -109,7 +110,7 @@ export class RoutePrefetchService {
       return;
     }
     if (cleanPath === '/chats') {
-      queryClient.prefetchQuery({ queryKey: ['chats'], queryFn: () => ApiClient.get<any>('/chats'), staleTime: PREFETCH_STALE_MS }).catch(() => {});
+      queryClient.prefetchQuery({ queryKey: ['chats'], queryFn: () => ChatController.fetchChats(queryClient), staleTime: 10_000 }).catch(() => {});
       return;
     }
     if (cleanPath === '/radio') {

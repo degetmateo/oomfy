@@ -9,7 +9,10 @@ interface Props {
 
 export const ChatMessageActions: React.FC<Props> = ({ onReply, onReport, onDelete }) => {
   return (
-    <div className="hidden group-hover:flex items-center gap-0.5 bg-dark-bg/95 border border-dark-border px-1 py-0.5 shadow-pixel absolute top-1 right-2 z-10 font-mono">
+    <div
+      data-no-swipe="true"
+      className="hidden group-hover:flex group-focus-within:flex items-center gap-0.5 bg-dark-bg/95 border border-dark-border px-1 py-0.5 shadow-pixel absolute top-1 right-2 z-10 font-mono"
+    >
       {onReply && (
         <button
           type="button"

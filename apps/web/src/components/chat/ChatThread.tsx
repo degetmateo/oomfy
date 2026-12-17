@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiClient } from '../../services/api.js';
-import { SocketClient } from '../../services/socket.js';
-import { useDialogStore } from '../../stores/dialogStore.js';
 import { ChatMessageItem } from './ChatMessageItem.js';
 import { ChatInputBar } from './ChatInputBar.js';
 import { ChatScrollBottomButton } from './ChatScrollBottomButton.js';
@@ -11,6 +8,8 @@ import { ReportModal } from '../modals/ReportModal.js';
 import { ImageViewerModal } from '../common/ImageViewerModal.js';
 import { useChatMessages } from '../../hooks/useChatMessages.js';
 import { useChatScroll } from '../../hooks/useChatScroll.js';
+import { confirmAndDeleteChatMessage, emitChatTypingActivity } from '../../hooks/chatHookHelpers.js';
+import { ChatController } from '../../controllers/ChatController.js';
 import { useCloseOnViewInactive, useViewActive } from '../../contexts/ViewActivityContext.js';
 
 interface Props { chat: any; currentUserId: string; }
@@ -56,33 +55,14 @@ const ChatThreadBase: React.FC<Props> = ({ chat, currentUserId }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isViewActive, replyingTo, reportingMessage, activeImage]);
 
-  const handleInputTyping = () => {
-    const now = Date.now(), socket = SocketClient.getSocket();
-    if (!lastTypingSentRef.current || now - lastTypingSentRef.current > 1800) {
-      lastTypingSentRef.current = now; socket.emit('typing-start', { chatId: chat.id });
-    }
-    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    typingTimerRef.current = setTimeout(() => { lastTypingSentRef.current = 0; socket.emit('typing-stop', { chatId: chat.id }); }, 2500);
-  };
-
   const loadOlderMessages = async () => {
     if (loadingMore || messages.length === 0) return;
     setLoadingMore(true);
     try {
-      const res = await ApiClient.get<{ success: boolean; data: any[] }>(`/chats/${chat.id}/messages?limit=30&older_id=${messages[0].id}`);
-      const older = res.data || [];
+      const { older, hasMore: nextMore } = await ChatController.loadOlderMessages(chat.id, messages[0].id);
       if (older.length > 0) beginPrepend();
-      setMessages((prev) => [...older, ...prev]); setHasMore(older.length >= 30);
+      setHasMore(nextMore);
     } finally { setLoadingMore(false); }
-  };
-
-  const handleDeleteMessage = async (msg: any) => {
-    if (!(await useDialogStore.getState().confirm({ title: 'Eliminar mensaje', message: '¿Estás seguro de que deseas eliminar este mensaje?', isDanger: true, confirmText: 'Eliminar' }))) return;
-    try {
-      await ApiClient.delete(`/chats/messages/${msg.id}`);
-      setMessages((prev) => prev.filter((m) => m.id !== msg.id));
-      queryClient.invalidateQueries({ queryKey: ['chats'] });
-    } catch (err: any) { useDialogStore.getState().alert(err.message || 'Error al eliminar el mensaje', 'Error'); }
   };
 
   return (
@@ -92,7 +72,7 @@ const ChatThreadBase: React.FC<Props> = ({ chat, currentUserId }) => {
           {isLoading ? (
             <div className="m-auto text-center text-xs text-dark-muted font-mono">Cargando mensajes...</div>
           ) : messages.length > 0 ? (
-            <div ref={contentRef} className="mt-auto flex flex-col pb-6">
+            <div ref={contentRef} className="mt-auto flex flex-col pb-6 overflow-x-clip">
               {hasMore && (
                 <div className="text-center py-1">
                   <button type="button" onClick={loadOlderMessages} disabled={loadingMore} className="text-[11px] text-brand-400 hover:text-brand-300 font-mono underline">
@@ -106,7 +86,7 @@ const ChatThreadBase: React.FC<Props> = ({ chat, currentUserId }) => {
                 return (
                   <ChatMessageItem key={m.id} message={m} isMe={m.sender_id === currentUserId} isFirstInGroup={isFirst}
                     isHighlighted={highlightedMessageId === m.id} onReply={setReplyingTo} onReport={setReportingMessage}
-                    onDelete={handleDeleteMessage} onJumpToMessage={scrollToMessage}
+                    onDelete={(msg) => void confirmAndDeleteChatMessage(chat.id, msg.id, queryClient)} onJumpToMessage={scrollToMessage}
                     onRetry={(msg) => msg.retryPayload && sendOptimisticMessage(msg.retryPayload, msg.id)}
                     onDismissError={(id) => setMessages((prev) => prev.filter((item) => item.id !== id))} onImageClick={setActiveImage} />
                 );
@@ -126,7 +106,7 @@ const ChatThreadBase: React.FC<Props> = ({ chat, currentUserId }) => {
           {chat.cannot_message_reason || 'No puedes enviar mensajes en esta conversación.'}
         </div>
       ) : (
-        <ChatInputBar replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSendMessage={(p) => sendOptimisticMessage(p)} onTyping={handleInputTyping} onFocus={() => setTimeout(() => scrollToBottom('smooth', true), 120)} />
+        <ChatInputBar replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSendMessage={(p) => sendOptimisticMessage(p)} onTyping={() => emitChatTypingActivity(chat.id, lastTypingSentRef, typingTimerRef)} onFocus={() => setTimeout(() => scrollToBottom('smooth', true), 120)} />
       )}
       {Boolean(reportingMessage) && <ReportModal isOpen={Boolean(reportingMessage)} onClose={() => setReportingMessage(null)} targetType="message" targetId={reportingMessage?.id || ''} targetUsername={reportingMessage?.sender?.username} targetContent={reportingMessage?.content} />}
       {Boolean(activeImage) && <ImageViewerModal imageUrl={activeImage} onClose={() => setActiveImage(null)} />}

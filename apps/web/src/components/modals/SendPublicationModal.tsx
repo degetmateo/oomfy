@@ -4,6 +4,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { Check, Search, Send, X } from 'lucide-react';
 import { LIMITS, PublicUser } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
+import { ChatController } from '../../controllers/ChatController.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
@@ -66,7 +67,7 @@ export const SendPublicationModal: React.FC<Props> = ({
     if (!isOpen) return;
     setErrorMsg(null);
     let cancelled = false;
-    ApiClient.get<{ success: boolean; data?: any[] }>('/chats')
+    ChatController.fetchChats(queryClient)
       .then((res) => {
         if (cancelled) return;
         const users: RecipientOption[] = [];
@@ -89,7 +90,7 @@ export const SendPublicationModal: React.FC<Props> = ({
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [isOpen, currentUser?.username]);
+  }, [isOpen, currentUser?.username, queryClient]);
 
   useEffect(() => {
     if (!isOpen) return;

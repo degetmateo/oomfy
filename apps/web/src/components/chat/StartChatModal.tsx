@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, X, MessageSquarePlus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClient } from '../../services/api.js';
+import { ChatController } from '../../controllers/ChatController.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
 import { ChatStartingOverlay } from './ChatStartingOverlay.js';
@@ -40,10 +41,8 @@ export const StartChatModal: React.FC<Props> = ({ isOpen, onClose, onChatSelecte
     setTargetUsername(username);
     setIsStarting(true);
     try {
-      const res = await ApiClient.post<{ success: boolean; chatId?: string; data?: { id: string } }>('/chats/start', { target_username: username });
-      const cid = res.chatId || res.data?.id;
+      const cid = await ChatController.startPrivateChat(username, queryClient);
       if (cid) {
-        await queryClient.refetchQueries({ queryKey: ['chats'] });
         onChatSelected(cid);
         onClose();
       }

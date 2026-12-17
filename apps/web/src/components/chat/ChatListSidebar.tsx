@@ -25,7 +25,7 @@ export const ChatListSidebar: React.FC<Props> = ({
       <MobileDrawerTrigger />
       <div className="flex-1 min-w-0">
         <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate">
-          Mensajes
+          Chats
         </h1>
       </div>
       <button

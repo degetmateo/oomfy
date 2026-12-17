@@ -30,7 +30,7 @@ export const TERMS_CONTENT: { title: string; updatedAt: string; description: str
     {
       heading: '4. Insignias (badges), roles y normas de conducta',
       paragraphs: [
-        'Las cuentas muestran insignias visuales junto al nombre de usuario y en su perfil, incluyendo insignias de rol (Administrador, Moderador, Miembro) e insignias especiales otorgadas discrecionalmente por administración (como "BETA TESTER" o "DE LOS PRIMEROS"). Estas insignias pueden cumplir fines identificativos o habilitar funciones específicas y pueden ser concedidas o retiradas por el equipo administrativo.',
+        'Las cuentas con roles especiales o distinciones muestran insignias visuales junto al nombre de usuario y en su perfil, incluyendo insignias de rol (Administrador, Moderador) e insignias especiales otorgadas discrecionalmente por administración (como "BETA TESTER" o "DE LOS PRIMEROS"). Estas insignias pueden cumplir fines identificativos o habilitar funciones específicas y pueden ser concedidas o retiradas por el equipo administrativo.',
         'Queda estrictamente prohibido utilizar publicaciones, perfiles, encuestas, emotes o chats privados para difundir material ilegal, acoso, amenazas, discurso de odio, suplantación de identidad o roles, spam automatizado, doxxing, phishing o enlaces maliciosos, así como intentar eludir controles de acceso, cooldowns, bloqueos entre usuarios o suplantar tokens de sesión.',
       ],
     },

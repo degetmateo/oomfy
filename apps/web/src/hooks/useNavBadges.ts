@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { ApiClient } from '../services/api.js';
 import { useAuthStore } from '../stores/authStore.js';
+import { ChatController } from '../controllers/ChatController.js';
 import { NotificationController } from '../controllers/NotificationController.js';
+import { useChatUnreadCountModel } from './useChatModel.js';
 import { useNotificationModel } from './useNotificationModel.js';
 
 export function useNavBadges() {
   const { user, isAuthenticated } = useAuthStore();
   const { pendingCount } = useNotificationModel();
+  const modelUnreadMessages = useChatUnreadCountModel();
   const enabled = Boolean(isAuthenticated && user);
 
   const { data: notifData } = useQuery<{ success: boolean; count: number }>({
@@ -20,7 +22,7 @@ export function useNavBadges() {
 
   const { data: chatData } = useQuery<{ success: boolean; count: number }>({
     queryKey: ['unread-messages-count'],
-    queryFn: () => ApiClient.get('/chats/unread-count'),
+    queryFn: () => ChatController.fetchUnreadCount(),
     enabled,
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -29,6 +31,6 @@ export function useNavBadges() {
 
   return {
     pendingNotifs: pendingCount || notifData?.count || 0,
-    unreadMessages: chatData?.count || 0,
+    unreadMessages: modelUnreadMessages ?? chatData?.count ?? 0,
   };
 }

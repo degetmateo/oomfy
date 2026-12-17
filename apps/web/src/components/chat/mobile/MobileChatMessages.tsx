@@ -54,7 +54,7 @@ export const MobileChatMessages: React.FC<Props> = ({
       {isLoading ? (
         <div className="m-auto text-center text-xs text-dark-muted font-mono">Cargando mensajes...</div>
       ) : messages.length > 0 ? (
-        <div ref={contentRef} className="mt-auto flex flex-col pb-4">
+        <div ref={contentRef} className="mt-auto flex flex-col pb-4 overflow-x-clip">
           {hasMore && (
             <div className="text-center py-1">
               <button

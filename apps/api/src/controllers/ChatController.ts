@@ -77,7 +77,8 @@ export class ChatController {
     try {
       const limit = Math.min(Math.max(1, Number(req.query.limit) || 30), 50);
       const olderId = req.query.older_id ? String(req.query.older_id) : undefined;
-      const messages = await MessageService.getChatMessages(req.params.id, req.user!.id, limit, olderId);
+      const markRead = req.query.mark_read !== 'false';
+      const messages = await MessageService.getChatMessages(req.params.id, req.user!.id, limit, olderId, markRead);
       res.status(200).json({ success: true, data: messages });
     } catch (err) { next(err); }
   }
