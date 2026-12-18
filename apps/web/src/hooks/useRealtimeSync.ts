@@ -58,6 +58,7 @@ export function useRealtimeSync(): void {
       queryClient.invalidateQueries({ queryKey: ['notifications-infinite-list'] });
       queryClient.invalidateQueries({ queryKey: ['unread-messages-count'] });
       queryClient.invalidateQueries({ queryKey: ['chats'] });
+      queryClient.invalidateQueries({ queryKey: ['online-following'] });
     };
 
     const emitLeave = () => {
@@ -97,16 +98,7 @@ export function useRealtimeSync(): void {
 
     const onClientSync = (data: ClientSyncPayload) => {
       if (!data || typeof data !== 'object') return;
-      const missedNotifs = Array.isArray(data.missed_notifications) ? data.missed_notifications : [];
-      if (missedNotifs.length > 0) {
-        notificationIdentityMap.ingestPage(missedNotifs, data.unread_notifications_count, false);
-        queryClient.invalidateQueries({ queryKey: ['notifications-infinite-list'] });
-      } else if (typeof data.unread_notifications_count === 'number') {
-        notificationIdentityMap.setPendingCount(data.unread_notifications_count);
-      }
-      if (typeof data.unread_notifications_count === 'number') {
-        queryClient.setQueryData(['notifications-unread-count'], { success: true, count: Math.max(0, data.unread_notifications_count) });
-      }
+      NotificationController.reconcileClientSync(data, queryClient);
       const activeCid = SocketClient.getActiveChatId?.()?.toLowerCase();
       const addedToActive = ChatController.reconcileClientSync(data, activeCid, queryClient);
       if (addedToActive && typeof window !== 'undefined') {

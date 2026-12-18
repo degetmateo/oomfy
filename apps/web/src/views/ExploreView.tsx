@@ -3,6 +3,7 @@ import { useNavigationType } from 'react-router-dom';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { Header } from '../components/layout/Header.js';
+import { MobileOnlineFollowingButton } from '../components/layout/MobileOnlineFollowingButton.js';
 import { PullToRefresh } from '../components/common/PullToRefresh.js';
 import { PublicationCard } from '../components/publication/PublicationCard.js';
 import { CachedTabPanel } from '../components/common/CachedTabPanel.js';
@@ -76,7 +77,10 @@ export const ExploreView: React.FC = () => {
           title="Explorar"
           onRefresh={handleRefresh}
           isRefreshing={activeTab === 'posts' ? isRefetchingPosts : isFetchingUsers}
-        />
+          hideRefreshOnMobile
+        >
+          <MobileOnlineFollowingButton />
+        </Header>
       <div className="p-3 sm:p-4 border-b border-dark-border bg-dark-bg">
         <form role="search" onSubmit={(e) => e.preventDefault()} className="flex gap-2">
           <div className="relative flex-1">

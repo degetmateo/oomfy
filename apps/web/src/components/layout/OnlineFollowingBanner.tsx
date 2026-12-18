@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { OnlineFollowedUser } from '@oomfy/shared';
-import { ApiClient } from '../../services/api.js';
 import { useAuthStore } from '../../stores/authStore.js';
-import { usePresenceStore } from '../../stores/presenceStore.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+import { useOnlineFollowing } from '../../hooks/useOnlineFollowing.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
 
 export const MAX_VISIBLE_ONLINE = 6;
@@ -14,30 +12,11 @@ export const ONLINE_ROTATION_INTERVAL_MS = 15_000;
 const OnlineFollowingBannerBase: React.FC = () => {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
-  const onlineFollowing = usePresenceStore((s) => s.onlineFollowing);
-  const setOnlineFollowing = usePresenceStore((s) => s.setOnlineFollowing);
+  const { onlineFollowing, isLoading } = useOnlineFollowing(isDesktop);
   const [rotationOffset, setRotationOffset] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const prevTopIdRef = useRef<string | null>(null);
   const prevCountRef = useRef<number>(0);
-
-  const { data, isLoading } = useQuery<{ success: boolean; data: OnlineFollowedUser[] }>({
-    queryKey: ['online-following'],
-    queryFn: async () => {
-      const res = await ApiClient.get<{ success: boolean; data: OnlineFollowedUser[] }>('/follows/online');
-      if (res?.data) setOnlineFollowing(res.data);
-      return res;
-    },
-    enabled: isDesktop && isAuthenticated,
-    staleTime: 60_000,
-    refetchInterval: isDesktop && isAuthenticated ? 90_000 : false,
-  });
-
-  useEffect(() => {
-    if (data?.data) {
-      setOnlineFollowing(data.data);
-    }
-  }, [data, setOnlineFollowing]);
 
   useEffect(() => {
     const count = onlineFollowing.length;

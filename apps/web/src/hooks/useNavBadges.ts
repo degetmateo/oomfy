@@ -3,11 +3,11 @@ import { useAuthStore } from '../stores/authStore.js';
 import { ChatController } from '../controllers/ChatController.js';
 import { NotificationController } from '../controllers/NotificationController.js';
 import { useChatUnreadCountModel } from './useChatModel.js';
-import { useNotificationModel } from './useNotificationModel.js';
+import { useNotificationAuthoritativeCount } from './useNotificationModel.js';
 
 export function useNavBadges() {
   const { user, isAuthenticated } = useAuthStore();
-  const { pendingCount } = useNotificationModel();
+  const authoritativePending = useNotificationAuthoritativeCount();
   const modelUnreadMessages = useChatUnreadCountModel();
   const enabled = Boolean(isAuthenticated && user);
 
@@ -30,7 +30,7 @@ export function useNavBadges() {
   });
 
   return {
-    pendingNotifs: pendingCount || notifData?.count || 0,
+    pendingNotifs: authoritativePending ?? notifData?.count ?? 0,
     unreadMessages: modelUnreadMessages ?? chatData?.count ?? 0,
   };
 }

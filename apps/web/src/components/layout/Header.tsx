@@ -15,6 +15,7 @@ interface HeaderProps {
   backButtonRef?: React.RefObject<HTMLButtonElement>;
   onRefresh?: () => Promise<any> | void;
   isRefreshing?: boolean;
+  hideRefreshOnMobile?: boolean;
   children?: React.ReactNode;
 }
 
@@ -27,6 +28,7 @@ const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
   backButtonRef,
   onRefresh,
   isRefreshing: externalIsRefreshing,
+  hideRefreshOnMobile = false,
   effectivePathname,
   children,
 }) => {
@@ -86,7 +88,7 @@ const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
           disabled={isRefreshing}
           title="Actualizar contenido"
           aria-label="Actualizar contenido"
-          className="flex min-w-[28px] min-h-[28px] justify-center p-1.5 border border-dark-border hover:border-brand-500 text-dark-muted hover:text-brand-400 pixel-button transition-colors items-center gap-1.5 text-xs"
+          className={`${hideRefreshOnMobile ? 'hidden md:flex' : 'flex'} min-w-[28px] min-h-[28px] justify-center p-1.5 border border-dark-border hover:border-brand-500 text-dark-muted hover:text-brand-400 pixel-button transition-colors items-center gap-1.5 text-xs`}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-brand-400' : ''}`} />
           <span className="hidden sm:inline text-[11px] font-mono">Actualizar</span>

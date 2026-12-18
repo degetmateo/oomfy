@@ -102,10 +102,10 @@ export class RoutePrefetchService {
     if (cleanPath === '/notifications') {
       queryClient.prefetchInfiniteQuery({
         queryKey: ['notifications-infinite-list'],
-        queryFn: ({ pageParam }) => NotificationController.fetchPage(pageParam ? String(pageParam) : undefined),
+        queryFn: ({ pageParam }) => NotificationController.fetchPage(pageParam ? String(pageParam) : undefined, queryClient),
         initialPageParam: '' as string,
         getNextPageParam: NotificationController.getNextPageParam,
-        staleTime: PREFETCH_STALE_MS,
+        staleTime: 10_000,
       }).catch(() => {});
       return;
     }

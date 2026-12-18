@@ -144,11 +144,29 @@ export function hydratePersistedQuery(
     const pages = rawData.pages.filter((p: any) => Array.isArray(p?.data?.notifications));
     if (pages.length === 0) return false;
     pages.forEach((p: any, idx: number) => {
-      notificationIdentityMap.ingestPage(p.data.notifications as Notification[], idx === 0 ? p.data.pendingCount : undefined, idx > 0, 0);
+      notificationIdentityMap.ingestPage(
+        p.data.notifications as Notification[],
+        idx === 0 ? p.data.pendingCount : undefined,
+        idx > 0,
+        0,
+        { hasMore: p.data.hasMore, nextCursor: p.data.nextCursor, isAuthoritative: false }
+      );
     });
     const rawParams = Array.isArray(rawData.pageParams) ? rawData.pageParams : [];
     const pageParams = pages.map((_p: any, idx: number) => (idx === 0 ? '' : rawParams[idx]));
-    data = { ...rawData, pages, pageParams };
+    const restIds = new Set<string>();
+    for (const p of pages.slice(1)) {
+      for (const n of (p?.data?.notifications || []) as Notification[]) if (n?.id) restIds.add(n.id);
+    }
+    const mergedPage0 = {
+      ...pages[0],
+      data: {
+        ...pages[0].data,
+        notifications: notificationIdentityMap.getNotifications().filter((n) => !restIds.has(n.id)),
+        pendingCount: notificationIdentityMap.getPendingCount(),
+      },
+    };
+    data = { ...rawData, pages: [mergedPage0, ...pages.slice(1)], pageParams };
   }
   queryClient.setQueryData(queryKey, data, { updatedAt });
   return true;

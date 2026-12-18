@@ -1,39 +1,60 @@
-import { AuthorSnapshot, Notification, PublicUser } from '@oomfy/shared';
+import { Notification, PublicUser } from '@oomfy/shared';
 import { ObservableSubject, Listener } from './ObservableSubject.js';
 import { userIdentityMap } from './UserIdentityMap.js';
 import { publicationIdentityMap } from './PublicationIdentityMap.js';
+import {
+  compareNotificationsDesc, findMatchingNotificationId, getNotificationGroupKey,
+  mergeNotificationEntity, NotificationPagination, safeNotifTimeMs, syncNotificationActor,
+} from './notificationModelHelpers.js';
 
-function isGroupedInteractionNotif(n: Notification): boolean {
-  return Boolean((n.type === 'upvote' || n.type === 'share') && n.target_publication_id);
+export interface IngestPageOptions {
+  hasMore?: boolean;
+  nextCursor?: string | null;
+  isAuthoritative?: boolean;
+  reconcileDeletions?: boolean;
 }
 
 export class NotificationIdentityMap {
   private static readonly MAX_NOTIFICATIONS = 500;
   private static instance: NotificationIdentityMap;
   private byId = new Map<string, Notification>();
-  private orderedIds: string[] = [];
+  private realtimeAtById = new Map<string, number>();
+  private receivedSeqById = new Map<string, number>();
+  private seqCounter = 0;
   private listCache: Notification[] = [];
-  private pendingCount = 0;
+  private pendingCount: number | null = null;
+  private listFetchedAt = 0;
+  private lastMarkedReadAt = 0;
+  private hasLoadedDeeperPages = false;
+  private paginationCache: NotificationPagination = { hasMore: false, nextCursor: null };
   private subject = new ObservableSubject();
 
   private constructor() { userIdentityMap.onUserSynced((u) => this.syncSender(u)); }
   public static getInstance(): NotificationIdentityMap { return (this.instance ??= new NotificationIdentityMap()); }
 
-  private trimToMax(): void {
-    if (this.orderedIds.length <= NotificationIdentityMap.MAX_NOTIFICATIONS) return;
-    const dropped = this.orderedIds.slice(NotificationIdentityMap.MAX_NOTIFICATIONS);
-    this.orderedIds = this.orderedIds.slice(0, NotificationIdentityMap.MAX_NOTIFICATIONS);
-    for (const id of dropped) this.byId.delete(id);
+  private rebuildCache(): void {
+    const sorted = Array.from(this.byId.values()).sort((a, b) => compareNotificationsDesc(a, b, this.receivedSeqById));
+    if (sorted.length > NotificationIdentityMap.MAX_NOTIFICATIONS) {
+      const kept = sorted.slice(0, NotificationIdentityMap.MAX_NOTIFICATIONS);
+      for (const dropped of sorted.slice(NotificationIdentityMap.MAX_NOTIFICATIONS)) {
+        this.byId.delete(dropped.id); this.realtimeAtById.delete(dropped.id); this.receivedSeqById.delete(dropped.id);
+      }
+      this.listCache = kept;
+      return;
+    }
+    this.listCache = sorted;
   }
 
-  private rebuildCache(): void {
-    this.trimToMax();
-    this.listCache = this.orderedIds.map((id) => this.byId.get(id)!).filter(Boolean);
-  }
   public getNotifications(): Notification[] { return this.listCache; }
-  public getPendingCount(): number { return this.pendingCount; }
+  public getPendingCount(): number { return this.pendingCount ?? 0; }
+  public getAuthoritativePendingCount(): number | null { return this.pendingCount; }
+  public getPagination(): NotificationPagination { return this.paginationCache; }
+  public hasFetchedList(): boolean { return this.listFetchedAt > 0; }
+  public isListStale(ttlMs = 15_000): boolean { return this.listFetchedAt === 0 || Date.now() - this.listFetchedAt >= ttlMs; }
   public subscribeList(l: Listener): () => void { return this.subject.subscribe('__list__', l); }
   public subscribeCount(l: Listener): () => void { return this.subject.subscribe('__count__', l); }
+  public subscribePagination(l: Listener): () => void { return this.subject.subscribe('__pagination__', l); }
+  public subscribeGlobal(l: Listener): () => void { return this.subject.subscribeGlobal(l); }
 
   private ingestRelatedEntities(items: Notification[], fetchedAt: number): void {
     const users = items.flatMap((n) => [n.sender, ...(n.actors || [])]).filter((s) => Boolean(s?.username)) as unknown as PublicUser[];
@@ -42,59 +63,100 @@ export class NotificationIdentityMap {
     if (pubs.length > 0) publicationIdentityMap.ingest(pubs, fetchedAt);
   }
 
-  public ingestPage(items: Notification[], pendingCount?: number, append = false, fetchedAt = Date.now()): void {
-    this.ingestRelatedEntities(items, fetchedAt);
-    if (!append) {
-      const seen = new Set(items.map((n) => n.id));
-      this.orderedIds = [...items.map((n) => n.id), ...this.orderedIds.filter((id) => !seen.has(id))];
-    } else {
-      const existing = new Set(this.orderedIds);
-      for (const n of items) if (!existing.has(n.id)) this.orderedIds.push(n.id);
+  public ingestPage(
+    items: Notification[],
+    pendingCount?: number,
+    append = false,
+    fetchedAt = Date.now(),
+    options: IngestPageOptions = {}
+  ): void {
+    const isAuthoritative = options.isAuthoritative ?? fetchedAt > 0;
+    this.ingestRelatedEntities(items, isAuthoritative ? fetchedAt : 0);
+
+    const incomingIds = new Set<string>();
+    const incomingGroupKeys = new Set<string>();
+    let pageFloorTs = Number.POSITIVE_INFINITY;
+
+    for (const incoming of items) {
+      if (!incoming?.id) continue;
+      incomingIds.add(incoming.id);
+      const gk = getNotificationGroupKey(incoming);
+      if (gk) incomingGroupKeys.add(gk);
+      const ts = safeNotifTimeMs(incoming.created_at);
+      if (ts > 0 && ts < pageFloorTs) pageFloorTs = ts;
+
+      const matchId = findMatchingNotificationId(this.byId, incoming);
+      const existing = matchId ? this.byId.get(matchId) : undefined;
+      const existingRealtimeAt = matchId ? (this.realtimeAtById.get(matchId) ?? 0) : 0;
+      const merged = mergeNotificationEntity(existing, incoming, { isAuthoritative, fetchedAt, lastMarkedReadAt: this.lastMarkedReadAt, existingRealtimeAt });
+
+      if (matchId && matchId !== incoming.id) {
+        this.byId.delete(matchId); this.realtimeAtById.delete(matchId); this.receivedSeqById.delete(matchId);
+      }
+      this.byId.set(merged.id, merged);
+      if (existingRealtimeAt > 0) this.realtimeAtById.set(merged.id, existingRealtimeAt);
+      if (!this.receivedSeqById.has(merged.id)) this.receivedSeqById.set(merged.id, ++this.seqCounter);
     }
-    for (const n of items) this.byId.set(n.id, n);
-    if (typeof pendingCount === 'number') this.pendingCount = Math.max(0, pendingCount);
-    this.rebuildCache();
-    this.subject.notifyMany(['__list__', '__count__']);
-  }
 
-  public prependRealtime(notif: Notification): void {
-    if (!notif?.id) return;
-    this.ingestRelatedEntities([notif], Date.now());
-
-    const isGrouped = isGroupedInteractionNotif(notif);
-    let existingMatch: Notification | undefined = this.byId.get(notif.id);
-    const idsToReplace = new Set<string>([notif.id]);
-
-    if (isGrouped) {
-      const targetPubLower = String(notif.target_publication_id).toLowerCase();
-      for (const id of this.orderedIds) {
-        const candidate = this.byId.get(id);
-        if (
-          candidate &&
-          candidate.type === notif.type &&
-          candidate.target_publication_id &&
-          String(candidate.target_publication_id).toLowerCase() === targetPubLower
-        ) {
-          if (!existingMatch) existingMatch = candidate;
-          idsToReplace.add(id);
+    if (!append && isAuthoritative && options.reconcileDeletions) {
+      const safeThreshold = fetchedAt - 5_000;
+      const reconcileAll = items.length === 0 && options.hasMore === false;
+      for (const [id, n] of Array.from(this.byId.entries())) {
+        const gk = getNotificationGroupKey(n);
+        if (incomingIds.has(id) || (gk && incomingGroupKeys.has(gk))) continue;
+        const rtAt = this.realtimeAtById.get(id) ?? 0;
+        const createdMs = safeNotifTimeMs(n.created_at);
+        if (rtAt >= safeThreshold || createdMs >= safeThreshold) continue;
+        if (reconcileAll || createdMs >= pageFloorTs) {
+          this.byId.delete(id); this.realtimeAtById.delete(id); this.receivedSeqById.delete(id);
         }
       }
     }
 
-    const wasPending = existingMatch?.status === 'pending';
-    for (const oldId of idsToReplace) this.byId.delete(oldId);
-    this.byId.set(notif.id, notif);
-    this.orderedIds = [notif.id, ...this.orderedIds.filter((id) => !idsToReplace.has(id))];
-
-    if (notif.status !== 'seen' && !wasPending) {
-      this.pendingCount += 1;
+    if (isAuthoritative) {
+      this.listFetchedAt = Math.max(this.listFetchedAt, fetchedAt);
+      if (append) this.hasLoadedDeeperPages = true;
     }
 
+    if (typeof pendingCount === 'number') {
+      if ((isAuthoritative && this.lastMarkedReadAt < fetchedAt) || (!isAuthoritative && this.pendingCount === null)) {
+        this.pendingCount = Math.max(0, pendingCount);
+      }
+    }
+
+    if (typeof options.hasMore === 'boolean') {
+      if (append || !this.hasLoadedDeeperPages || options.hasMore === false) {
+        this.paginationCache = { hasMore: options.hasMore, nextCursor: options.nextCursor ?? null };
+      }
+    }
+
+    this.rebuildCache();
+    this.subject.notifyMany(['__list__', '__count__', '__pagination__']);
+  }
+
+  public prependRealtime(notif: Notification): void {
+    if (!notif?.id) return;
+    const now = Date.now();
+    this.ingestRelatedEntities([notif], now);
+    const matchId = findMatchingNotificationId(this.byId, notif);
+    const existing = matchId ? this.byId.get(matchId) : undefined;
+    const wasPending = existing?.status === 'pending';
+    const merged = mergeNotificationEntity(existing, notif, {
+      isAuthoritative: true, fetchedAt: now, lastMarkedReadAt: 0, existingRealtimeAt: 0,
+    });
+    if (matchId && matchId !== notif.id) {
+      this.byId.delete(matchId); this.realtimeAtById.delete(matchId); this.receivedSeqById.delete(matchId);
+    }
+    this.byId.set(merged.id, merged);
+    this.realtimeAtById.set(merged.id, now);
+    this.receivedSeqById.set(merged.id, ++this.seqCounter);
+    if (merged.status !== 'seen' && !wasPending) this.pendingCount = (this.pendingCount ?? 0) + 1;
     this.rebuildCache();
     this.subject.notifyMany(['__list__', '__count__']);
   }
 
-  public setPendingCount(count: number): void {
+  public setPendingCount(count: number, fetchedAt = Date.now()): void {
+    if (this.lastMarkedReadAt >= fetchedAt) return;
     const next = Math.max(0, count);
     if (next === this.pendingCount) return;
     this.pendingCount = next;
@@ -102,6 +164,7 @@ export class NotificationIdentityMap {
   }
 
   public markAllSeen(): void {
+    this.lastMarkedReadAt = Date.now();
     for (const [id, n] of this.byId.entries()) if (n.status !== 'seen') this.byId.set(id, { ...n, status: 'seen' });
     this.pendingCount = 0;
     this.rebuildCache();
@@ -110,30 +173,19 @@ export class NotificationIdentityMap {
 
   private syncSender(user: PublicUser): void {
     let changed = false;
-    const matchesUser = (a?: AuthorSnapshot | null) =>
-      Boolean(a && (a.id === user.id || a.username?.toLowerCase() === user.username.toLowerCase()));
-    const patchActor = (a: AuthorSnapshot): AuthorSnapshot => ({
-      ...a, name: user.name, username: user.username, icon_url: user.icon_url, banner_url: user.banner_url, role: user.role,
-    });
-
     for (const [id, n] of this.byId.entries()) {
-      const senderMatch = matchesUser(n.sender);
-      const actorsMatch = Array.isArray(n.actors) && n.actors.some(matchesUser);
-      if (senderMatch || actorsMatch) {
-        this.byId.set(id, {
-          ...n,
-          sender: senderMatch ? patchActor(n.sender) : n.sender,
-          ...(Array.isArray(n.actors) ? { actors: n.actors.map((a) => (matchesUser(a) ? patchActor(a) : a)) } : {}),
-        });
-        changed = true;
-      }
+      const patched = syncNotificationActor(n, user);
+      if (patched) { this.byId.set(id, patched); changed = true; }
     }
     if (changed) { this.rebuildCache(); this.subject.notify('__list__'); }
   }
 
   public clear(): void {
-    this.byId.clear(); this.orderedIds = []; this.listCache = []; this.pendingCount = 0;
-    this.subject.notifyMany(['__list__', '__count__']);
+    this.byId.clear(); this.realtimeAtById.clear(); this.receivedSeqById.clear();
+    this.seqCounter = 0; this.listCache = []; this.pendingCount = null;
+    this.listFetchedAt = 0; this.lastMarkedReadAt = 0; this.hasLoadedDeeperPages = false;
+    this.paginationCache = { hasMore: false, nextCursor: null };
+    this.subject.notifyMany(['__list__', '__count__', '__pagination__']);
   }
 }
 

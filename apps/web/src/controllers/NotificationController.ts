@@ -1,105 +1,128 @@
 import { QueryClient } from '@tanstack/react-query';
-import { Notification } from '@oomfy/shared';
+import { ClientSyncPayload, Notification } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
 import { notificationIdentityMap } from '../models/NotificationIdentityMap.js';
+import {
+  derivePagination, markNotificationsQuerySeen, NotificationPageResponse, syncNotificationsQueryFirstPage,
+} from './notificationSyncHelpers.js';
 
-interface NotificationPageResponse {
-  success: boolean;
-  data: { notifications: Notification[]; pendingCount: number; hasMore?: boolean; nextCursor?: string | null };
-}
+export type { NotificationPageResponse };
 
 export class NotificationController {
+  private static inFlightFirstPage: Promise<NotificationPageResponse> | null = null;
+  private static inFlightNextPage = new Map<string, Promise<NotificationPageResponse>>();
+  private static inFlightMarkRead: Promise<void> | null = null;
+  private static unreadEpoch = 0;
+
+  public static resetForTests(): void {
+    this.inFlightFirstPage = null;
+    this.inFlightNextPage.clear();
+    this.inFlightMarkRead = null;
+    this.unreadEpoch = 0;
+  }
+
   public static getNextPageParam(lastPage?: NotificationPageResponse): string | undefined {
-    const data = lastPage?.data;
-    if (!data) return undefined;
-    if (typeof data.hasMore === 'boolean') {
-      return data.hasMore && data.nextCursor ? data.nextCursor : undefined;
+    const { hasMore, nextCursor } = derivePagination(lastPage);
+    return hasMore && nextCursor ? nextCursor : undefined;
+  }
+
+  public static async fetchPage(pageParam?: string, queryClient?: QueryClient | null): Promise<NotificationPageResponse> {
+    const isFirstPage = !pageParam;
+    if (isFirstPage && this.inFlightFirstPage) return this.inFlightFirstPage;
+    if (pageParam && this.inFlightNextPage.has(pageParam)) return this.inFlightNextPage.get(pageParam)!;
+
+    const req = (async () => {
+      const startedAt = Date.now(), epoch = this.unreadEpoch;
+      const query = pageParam ? `?older_id=${encodeURIComponent(pageParam)}&limit=20` : '?limit=20';
+      const res = await ApiClient.get<NotificationPageResponse>(`/notifications${query}`);
+      const list = res?.data?.notifications || [];
+      const { hasMore, nextCursor } = derivePagination(res);
+      const pending = isFirstPage && epoch === this.unreadEpoch ? res?.data?.pendingCount : undefined;
+      notificationIdentityMap.ingestPage(list, pending, !isFirstPage, startedAt, {
+        hasMore, nextCursor, isAuthoritative: true, reconcileDeletions: isFirstPage,
+      });
+      if (isFirstPage && queryClient) {
+        queryClient.setQueryData(['notifications-unread-count'], { success: true, count: notificationIdentityMap.getPendingCount() });
+      }
+      return res;
+    })();
+
+    if (isFirstPage) {
+      this.inFlightFirstPage = req;
+      try { return await req; } finally { this.inFlightFirstPage = null; }
     }
-    const notifs = data.notifications;
-    return Array.isArray(notifs) && notifs.length >= 20 ? notifs[notifs.length - 1]?.id : undefined;
+    this.inFlightNextPage.set(pageParam!, req);
+    try { return await req; } finally { this.inFlightNextPage.delete(pageParam!); }
   }
 
-  public static getPlaceholderData() {
-    const list = notificationIdentityMap.getNotifications();
-    if (list.length === 0) return undefined;
-    return {
-      pages: [{ success: true, data: { notifications: list, pendingCount: notificationIdentityMap.getPendingCount() } }],
-      pageParams: [''],
-    };
-  }
-
-  public static async fetchPage(pageParam?: string): Promise<NotificationPageResponse> {
-    const query = pageParam ? `?older_id=${encodeURIComponent(pageParam)}&limit=20` : '?limit=20';
-    const res = await ApiClient.get<NotificationPageResponse>(`/notifications${query}`);
-    const list = res?.data?.notifications || [];
-    const pending = res?.data?.pendingCount;
-    notificationIdentityMap.ingestPage(list, pageParam ? undefined : pending, Boolean(pageParam));
+  public static async refreshFirstPage(queryClient: QueryClient): Promise<NotificationPageResponse> {
+    const res = await this.fetchPage(undefined, queryClient);
+    syncNotificationsQueryFirstPage(queryClient, notificationIdentityMap.getPendingCount());
     return res;
   }
 
-  public static async fetchPendingCount(): Promise<{ success: boolean; count: number }> {
+  public static async fetchPendingCount(queryClient?: QueryClient | null): Promise<{ success: boolean; count: number }> {
+    const startedAt = Date.now(), epoch = this.unreadEpoch;
     const res = await ApiClient.get<{ success: boolean; count: number }>('/notifications/unread-count');
-    if (typeof res?.count === 'number') notificationIdentityMap.setPendingCount(res.count);
+    if (typeof res?.count === 'number' && epoch === this.unreadEpoch) {
+      notificationIdentityMap.setPendingCount(res.count, startedAt);
+      if (queryClient) queryClient.setQueryData(['notifications-unread-count'], { success: true, count: notificationIdentityMap.getPendingCount() });
+    }
     return res;
   }
 
   public static receiveRealtimeNotification(notif: Notification, queryClient: QueryClient): void {
     if (!notif?.id) return;
+    this.unreadEpoch += 1;
     const cachedUnread = (queryClient.getQueryData(['notifications-unread-count']) as { count?: number } | undefined)?.count;
-    if (typeof cachedUnread === 'number' && cachedUnread > notificationIdentityMap.getPendingCount()) {
+    if (notificationIdentityMap.getAuthoritativePendingCount() === null && typeof cachedUnread === 'number' && cachedUnread > 0) {
       notificationIdentityMap.setPendingCount(cachedUnread);
     }
     notificationIdentityMap.prependRealtime(notif);
     const nextCount = notificationIdentityMap.getPendingCount();
     queryClient.setQueryData(['notifications-unread-count'], { success: true, count: nextCount });
-    let updatedList = false;
-    const isGrouped = (notif.type === 'upvote' || notif.type === 'share') && Boolean(notif.target_publication_id);
-    const shouldReplace = (n: Notification) =>
-      n.id === notif.id ||
-      (isGrouped && n.type === notif.type && Boolean(n.target_publication_id) &&
-        String(n.target_publication_id).toLowerCase() === String(notif.target_publication_id).toLowerCase());
+    syncNotificationsQueryFirstPage(queryClient, nextCount);
+  }
 
-    queryClient.setQueryData(['notifications-infinite-list'], (old: any) => {
-      if (!old?.pages?.length) return old;
-      updatedList = true;
-      const cleanedPages = old.pages.map((page: any) => ({
-        ...page,
-        data: page?.data ? {
-          ...page.data,
-          notifications: Array.isArray(page.data.notifications)
-            ? page.data.notifications.filter((n: Notification) => !shouldReplace(n))
-            : page.data.notifications,
-        } : page?.data,
-      }));
-      const firstPage = cleanedPages[0];
-      const existing: Notification[] = firstPage?.data?.notifications || [];
-      return {
-        ...old,
-        pages: [{ ...firstPage, data: { ...firstPage.data, notifications: [notif, ...existing] } }, ...cleanedPages.slice(1)],
-      };
-    });
-    if (!updatedList) queryClient.invalidateQueries({ queryKey: ['notifications-infinite-list'] });
+  public static reconcileClientSync(data: ClientSyncPayload, queryClient: QueryClient): void {
+    const missed = Array.isArray(data.missed_notifications) ? data.missed_notifications : [];
+    const unread = typeof data.unread_notifications_count === 'number' ? data.unread_notifications_count : undefined;
+    if (missed.length > 0) {
+      notificationIdentityMap.ingestPage(missed, unread, false, Date.now(), { isAuthoritative: true, reconcileDeletions: false });
+      syncNotificationsQueryFirstPage(queryClient, notificationIdentityMap.getPendingCount());
+    } else if (unread !== undefined) {
+      notificationIdentityMap.setPendingCount(unread);
+    }
+    if (unread !== undefined) {
+      queryClient.setQueryData(['notifications-unread-count'], { success: true, count: notificationIdentityMap.getPendingCount() });
+    }
   }
 
   public static async markAllAsRead(queryClient: QueryClient): Promise<void> {
+    this.unreadEpoch += 1;
     notificationIdentityMap.markAllSeen();
     queryClient.setQueryData(['notifications-unread-count'], { success: true, count: 0 });
-    queryClient.setQueryData(['notifications-infinite-list'], (old: any) => {
-      if (!old?.pages?.length) return old;
-      return {
-        ...old,
-        pages: old.pages.map((page: any) => ({
-          ...page,
-          data: page?.data ? {
-            ...page.data,
-            pendingCount: 0,
-            notifications: Array.isArray(page.data.notifications)
-              ? page.data.notifications.map((n: Notification) => (n.status === 'seen' ? n : { ...n, status: 'seen' }))
-              : page.data.notifications,
-          } : page?.data,
-        })),
-      };
-    });
-    await ApiClient.post('/notifications/read');
+    markNotificationsQuerySeen(queryClient);
+    if (this.inFlightMarkRead) return this.inFlightMarkRead;
+    const req = ApiClient.post('/notifications/read').then(() => {});
+    this.inFlightMarkRead = req;
+    try { await req; } finally { this.inFlightMarkRead = null; }
+  }
+
+  public static async syncOnViewEnter(
+    queryClient: QueryClient,
+    options: { isAuthenticated: boolean; isViewActive: boolean; force?: boolean }
+  ): Promise<void> {
+    if (!options.isAuthenticated || !options.isViewActive) return;
+    const cachedUnread = (queryClient.getQueryData(['notifications-unread-count']) as { count?: number } | undefined)?.count ?? 0;
+    if (
+      options.force ||
+      !notificationIdentityMap.hasFetchedList() ||
+      notificationIdentityMap.isListStale(15_000) ||
+      notificationIdentityMap.getPendingCount() > 0 ||
+      cachedUnread > 0
+    ) {
+      await this.refreshFirstPage(queryClient).catch(() => {});
+    }
   }
 }

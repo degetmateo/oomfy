@@ -853,12 +853,29 @@ body.mobile-chat-room-open {
 }
 
 /* MSN-style presence toast card (top-layer popover=manual + fixed fallback) */
+.oomfy-presence-toast {
+  transform: translate3d(var(--toast-drag-x, 0px), var(--toast-drag-y, 0px), 0);
+}
+
+.oomfy-presence-toast[data-dragging="true"] {
+  transition: none;
+}
+
 .oomfy-presence-toast[popover] {
   position: fixed;
   inset: auto 1rem calc(1rem + var(--toast-index, 0) * 4.5rem) auto;
   margin: 0;
   color: rgb(var(--oomfy-text));
   background-color: rgb(var(--oomfy-bg));
+}
+
+@media (max-width: 767px) {
+  .oomfy-presence-toast[popover] {
+    inset: calc(0.75rem + env(safe-area-inset-top, 0px) + var(--toast-index, 0) * 4.75rem) 0.75rem auto 0.75rem;
+    width: auto;
+    max-width: 28rem;
+    margin-inline: auto;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -876,6 +893,78 @@ body.mobile-chat-room-open {
       opacity: 0;
       transform: translate3d(0, 10px, 0);
     }
+  }
+
+  @media (max-width: 767px) {
+    @starting-style {
+      .oomfy-presence-toast {
+        opacity: 0;
+        transform: translate3d(0, -14px, 0);
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oomfy-presence-toast {
+    transition: opacity 100ms ease-out, display 100ms, overlay 100ms;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Mobile online following native modal dialog */
+.oomfy-online-dialog {
+  opacity: 0;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    display 180ms,
+    overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+
+.oomfy-online-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oomfy-online-dialog {
+    transform: scale(0.96);
+  }
+
+  .oomfy-online-dialog[open] {
+    transform: scale(1);
+
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oomfy-online-dialog {
+    transition: opacity 100ms ease-out, display 100ms, overlay 100ms;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.oomfy-online-dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0);
+  transition:
+    background-color 180ms ease-out,
+    display 180ms,
+    overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+
+.oomfy-online-dialog[open]::backdrop {
+  background-color: rgba(0, 0, 0, 0.8);
+
+  @starting-style {
+    background-color: rgba(0, 0, 0, 0);
   }
 }
 

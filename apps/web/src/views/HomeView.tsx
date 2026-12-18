@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { SITE_URL } from '@oomfy/shared';
 import { Header } from '../components/layout/Header.js';
+import { MobileOnlineFollowingButton } from '../components/layout/MobileOnlineFollowingButton.js';
 import { PullToRefresh } from '../components/common/PullToRefresh.js';
 import { SeoHead } from '../components/common/SeoHead.js';
 import { CachedTabPanel } from '../components/common/CachedTabPanel.js';
@@ -73,7 +74,9 @@ const AuthenticatedHomeView: React.FC = () => {
     <PullToRefresh onRefresh={handleRefresh}>
       <div {...touchHandlers} className="flex flex-col min-h-screen font-mono relative">
         <SeoHead title="oomfy — Para la oomfiada" description="Explora publicaciones, debates, arte digital, gaming y comunidades en tiempo real en oomfy." canonicalPath="/" jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'oomfy', url: SITE_URL }} />
-        <Header title="Inicio" onRefresh={handleRefresh} isRefreshing={isRefreshing} />
+        <Header title="Inicio" onRefresh={handleRefresh} isRefreshing={isRefreshing} hideRefreshOnMobile>
+          <MobileOnlineFollowingButton />
+        </Header>
         <HomeTimelineTabs activeTab={activeTab} onTabChange={handleTabChange} />
         {isDesktopComposer && <div className="hidden md:block"><PublicationCreator /></div>}
         {unseenCount > 0 && (

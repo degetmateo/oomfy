@@ -12,3 +12,17 @@ export function useNotificationModel() {
   );
   return { notifications, pendingCount };
 }
+
+export function useNotificationAuthoritativeCount(): number | null {
+  return useSyncExternalStore(
+    (cb) => notificationIdentityMap.subscribeCount(cb),
+    () => notificationIdentityMap.getAuthoritativePendingCount()
+  );
+}
+
+export function useNotificationPagination() {
+  return useSyncExternalStore(
+    (cb) => notificationIdentityMap.subscribePagination(cb),
+    () => notificationIdentityMap.getPagination()
+  );
+}
