@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
-export function useMediaQuery(query: string, defaultMatches = true): boolean {
+export function useMediaQuery(query: string, defaultMatches = true, enabled = true): boolean {
   const getInitial = (): boolean => {
+    if (!enabled) return defaultMatches;
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return defaultMatches;
     }
@@ -15,6 +16,7 @@ export function useMediaQuery(query: string, defaultMatches = true): boolean {
   const [matches, setMatches] = useState<boolean>(getInitial);
 
   useEffect(() => {
+    if (!enabled) return;
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     let mq: MediaQueryList;
     try {
@@ -32,7 +34,7 @@ export function useMediaQuery(query: string, defaultMatches = true): boolean {
       mq.addListener(onChange);
       return () => mq.removeListener(onChange);
     }
-  }, [query]);
+  }, [query, enabled]);
 
   return matches;
 }

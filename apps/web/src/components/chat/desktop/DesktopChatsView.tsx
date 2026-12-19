@@ -36,6 +36,7 @@ export const DesktopChatsView: React.FC = () => {
         selectedChatId={selectedChatId}
         typingChats={typingChats}
         width={sidebarWidth}
+        showMobileDrawerTrigger={false}
         getOtherParticipant={getOtherParticipant}
         onSelectChat={handleSelectChat}
         onOpenNewChat={openStartModal}

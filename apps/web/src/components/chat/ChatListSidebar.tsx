@@ -9,20 +9,29 @@ interface Props {
   selectedChatId: string | null;
   typingChats?: Record<string, string>;
   width?: number;
+  showMobileDrawerTrigger?: boolean;
   getOtherParticipant: (chat: any) => any;
   onSelectChat: (chatId: string) => void;
   onOpenNewChat: () => void;
 }
 
 export const ChatListSidebar: React.FC<Props> = ({
-  chats, isLoading, selectedChatId, typingChats, width, getOtherParticipant, onSelectChat, onOpenNewChat,
+  chats,
+  isLoading,
+  selectedChatId,
+  typingChats,
+  width,
+  showMobileDrawerTrigger = true,
+  getOtherParticipant,
+  onSelectChat,
+  onOpenNewChat,
 }) => (
   <div
     style={width ? { width: `${width}px` } : undefined}
     className={`${selectedChatId ? 'hidden md:flex' : 'flex'} w-full md:w-80 chat-sidebar-resizable flex-col border-r border-dark-border bg-dark-bg flex-shrink-0 h-full overflow-hidden`}
   >
     <header className="sticky top-0 z-20 bg-dark-bg border-b border-dark-border px-4 sm:px-6 pb-3.5 safe-top-header flex items-center gap-3 select-none flex-shrink-0">
-      <MobileDrawerTrigger />
+      {showMobileDrawerTrigger && <MobileDrawerTrigger />}
       <div className="flex-1 min-w-0">
         <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate">
           Chats

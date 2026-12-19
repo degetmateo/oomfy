@@ -1,9 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { App } from '../src/App.js';
+import { loadDesktopApp } from '../src/interfaces/core/interfaceMode.js';
 import { useAuthStore } from '../src/stores/authStore.js';
 import { ApiClient } from '../src/services/api.js';
 import { setAccessToken } from '../src/services/sessionTokenMemory.js';
@@ -11,6 +12,10 @@ import { usePwaStore } from '../src/stores/pwaStore.js';
 import { resolveMediaUrl } from '../src/utils/mediaUrl.js';
 
 describe('Boot Loading Screen Gate & PWA Cold-Launch Shell', () => {
+  beforeAll(async () => {
+    await loadDesktopApp();
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();

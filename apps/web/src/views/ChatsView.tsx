@@ -1,9 +1,9 @@
 import React from 'react';
-import { useMediaQuery } from '../hooks/useMediaQuery.js';
-import { DesktopChatsView } from '../components/chat/desktop/DesktopChatsView.js';
-import { MobileChatsView } from '../components/chat/mobile/MobileChatsView.js';
+import { useInterfaceMode } from '../interfaces/core/InterfaceModeContext.js';
+import { DesktopChatsView } from '../interfaces/desktop/views/DesktopChatsView.js';
+import { MobileChatsView } from '../interfaces/mobile/views/MobileChatsView.js';
 
 export const ChatsView: React.FC = () => {
-  const isMobile = useMediaQuery('(max-width: 767px)', false);
+  const { isMobile } = useInterfaceMode();
   return isMobile ? <MobileChatsView /> : <DesktopChatsView />;
 };

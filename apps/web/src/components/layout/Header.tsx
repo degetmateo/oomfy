@@ -5,21 +5,13 @@ import { isMainMobileRoute } from '../../config/navigation.js';
 import { MobileDrawerTrigger } from './MobileDrawerTrigger.js';
 import { useViewActivity } from '../../contexts/ViewActivityContext.js';
 import { useStableNavigate } from '../../hooks/useStableNavigate.js';
+import { useInterfaceMode } from '../../interfaces/core/InterfaceModeContext.js';
+import { DesktopHeader, SurfaceHeaderProps } from '../../interfaces/desktop/layout/DesktopHeader.js';
+import { MobileHeader } from '../../interfaces/mobile/layout/MobileHeader.js';
 
-interface HeaderProps {
-  title: string;
-  subtitle?: string;
-  showBack?: boolean;
-  onBack?: () => void;
-  backLabel?: string;
-  backButtonRef?: React.RefObject<HTMLButtonElement>;
-  onRefresh?: () => Promise<any> | void;
-  isRefreshing?: boolean;
-  hideRefreshOnMobile?: boolean;
-  children?: React.ReactNode;
-}
+export type HeaderProps = SurfaceHeaderProps;
 
-const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
+const StandaloneHeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
   title,
   subtitle,
   showBack,
@@ -75,7 +67,7 @@ const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
         </button>
       )}
       <div onClick={handleScrollTop} className="cursor-pointer group flex-1 min-w-0" title="Volver arriba">
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white group-hover:text-brand-400 transition-colors truncate">
+        <h1 className="oomfy-page-title text-lg sm:text-xl font-bold tracking-tight text-white group-hover:text-brand-400 transition-colors truncate">
           {title}
         </h1>
         {subtitle && <p className="text-xs text-dark-muted truncate">{subtitle}</p>}
@@ -100,17 +92,22 @@ const HeaderChrome: React.FC<HeaderProps & { effectivePathname: string }> = ({
   );
 };
 
-const NonPersistentHeader: React.FC<HeaderProps> = (props) => {
+const NonPersistentStandaloneHeader: React.FC<HeaderProps> = (props) => {
   const location = useLocation();
-  return <HeaderChrome {...props} effectivePathname={location.pathname} />;
+  return <StandaloneHeaderChrome {...props} effectivePathname={location.pathname} />;
 };
 
 const HeaderBase: React.FC<HeaderProps> = (props) => {
+  const { isMobile, hasProvider } = useInterfaceMode();
   const { viewKey, isPersistent } = useViewActivity();
-  if (isPersistent && viewKey) {
-    return <HeaderChrome {...props} effectivePathname={viewKey} />;
+
+  if (hasProvider) {
+    return isMobile ? <MobileHeader {...props} /> : <DesktopHeader {...props} />;
   }
-  return <NonPersistentHeader {...props} />;
+  if (isPersistent && viewKey) {
+    return <StandaloneHeaderChrome {...props} effectivePathname={viewKey} />;
+  }
+  return <NonPersistentStandaloneHeader {...props} />;
 };
 
 export const Header = React.memo(HeaderBase);
