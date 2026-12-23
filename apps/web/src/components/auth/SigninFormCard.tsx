@@ -8,14 +8,16 @@ import { useDialogStore } from '../../stores/dialogStore.js';
 import { PixelLogo } from '../icons/PixelLogo.js';
 import { PushNotificationService } from '../../services/PushNotificationService.js';
 import { PasswordRecoveryModal } from './PasswordRecoveryModal.js';
+import { PasskeyLoginSection } from './PasskeyLoginSection.js';
 import { TurnstileWidget } from '../security/TurnstileWidget.js';
 import { useTurnstileConfig } from '../../hooks/useTurnstileConfig.js';
 
 interface Props {
   onSwitchToSignup?: () => void;
+  isDedicatedPage?: boolean;
 }
 
-export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
+export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup, isDedicatedPage = false }) => {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [username, setUsername] = useState('');
@@ -29,6 +31,22 @@ export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
   const [requireChallenge, setRequireChallenge] = useState(false);
   const { siteKey } = useTurnstileConfig();
 
+  const completeAuthSession = async (res: { user: any; accessToken: string; refreshToken?: string }) => {
+    setAuth(res.user, res.accessToken, res.refreshToken);
+    let isStandalone = Boolean((navigator as any)?.standalone);
+    try { if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') isStandalone ||= window.matchMedia('(display-mode: standalone)').matches; } catch {}
+    if (PushNotificationService.isPermissionGranted()) await PushNotificationService.syncSubscription().catch(() => {});
+    navigate('/');
+    if (res.user?.terms_accepted === false) return;
+    if (!isStandalone) {
+      const wantInstall = await useDialogStore.getState().confirm({ title: 'Instalar oomfy', message: '¿Sabías que podés instalar oomfy en tu dispositivo para acceder más rápido y recibir notificaciones?', confirmText: 'Ver instrucciones', cancelText: 'Más tarde' });
+      if (wantInstall) navigate('/settings?tab=app');
+    } else if (!PushNotificationService.isPermissionGranted()) {
+      const wantPush = await useDialogStore.getState().confirm({ title: 'Notificaciones Push', message: 'oomfy está instalada en tu dispositivo, pero aún no tienes las notificaciones activadas. ¿Deseas activarlas?', confirmText: 'Activar notificaciones', cancelText: 'Más tarde' });
+      if (wantPush) navigate('/settings?tab=app');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -40,19 +58,7 @@ export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
         payload,
         turnstileToken ? { headers: { 'X-Turnstile-Token': turnstileToken } } : undefined
       );
-      setAuth(res.user, res.accessToken, res.refreshToken);
-      let isStandalone = Boolean((navigator as any)?.standalone);
-      try { if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') isStandalone ||= window.matchMedia('(display-mode: standalone)').matches; } catch {}
-      if (PushNotificationService.isPermissionGranted()) await PushNotificationService.syncSubscription().catch(() => {});
-      navigate('/');
-      if (res.user?.terms_accepted === false) return;
-      if (!isStandalone) {
-        const wantInstall = await useDialogStore.getState().confirm({ title: 'Instalar oomfy', message: '¿Sabías que podés instalar oomfy en tu dispositivo para acceder más rápido y recibir notificaciones?', confirmText: 'Ver instrucciones', cancelText: 'Más tarde' });
-        if (wantInstall) navigate('/settings?tab=app');
-      } else if (!PushNotificationService.isPermissionGranted()) {
-        const wantPush = await useDialogStore.getState().confirm({ title: 'Notificaciones Push', message: 'oomfy está instalada en tu dispositivo, pero aún no tienes las notificaciones activadas. ¿Deseas activarlas?', confirmText: 'Activar notificaciones', cancelText: 'Más tarde' });
-        if (wantPush) navigate('/settings?tab=app');
-      }
+      await completeAuthSession(res);
     } catch (err) {
       const httpErr = err as Error & { code?: string };
       if (httpErr.code === SECURITY_ERROR_CODES.REQUIRE_TURNSTILE) setRequireChallenge(true);
@@ -67,13 +73,13 @@ export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
   return (
     <div className="w-full max-w-md p-6 bg-dark-bg border-2 border-dark-border shadow-pixel relative font-mono">
       <div className="flex justify-center mb-4"><PixelLogo /></div>
-      <h1 className="text-xl font-bold text-center text-white mb-1">Iniciar sesión en oomfy</h1>
+      <h1 id="signin-heading" className="text-xl font-bold text-center text-white mb-1">Iniciar sesión en oomfy</h1>
       <p className="text-xs text-center text-dark-muted mb-6">Ingresa tus credenciales para acceder</p>
       {error && <div role="alert" className="p-3 mb-4 text-xs font-semibold bg-red-950/40 border border-red-500/40 text-red-400">{error}</div>}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
           <label htmlFor="signin-username" className="block text-xs font-semibold text-dark-muted mb-1">Usuario o Correo</label>
-          <input id="signin-username" name="username" type="text" autoComplete="username" spellCheck={false} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" required value={username} onChange={(e) => setUsername(e.target.value)} className="w-full px-3 py-2 bg-dark-card border border-dark-border text-xs text-white focus:outline-none focus:border-brand-500 font-sans" />
+          <input id="signin-username" name="username" type="text" autoComplete="username webauthn" autoFocus={Boolean(isDedicatedPage)} aria-describedby={isDedicatedPage ? 'signin-heading' : undefined} spellCheck={false} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" required value={username} onChange={(e) => setUsername(e.target.value)} className="w-full px-3 py-2 bg-dark-card border border-dark-border text-xs text-white focus:outline-none focus:border-brand-500 font-sans" />
         </div>
         <div>
           <label htmlFor="signin-password" className="block text-xs font-semibold text-dark-muted mb-1">Contraseña</label>
@@ -96,10 +102,15 @@ export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
             onExpire={() => setTurnstileToken('')}
           />
         )}
-        <button type="submit" disabled={loading} className="w-full py-2.5 mt-2 font-bold text-xs bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black uppercase tracking-wider transition-colors pixel-button">
+        <button type="submit" disabled={loading} className="w-full min-h-[44px] py-2.5 mt-2 font-bold text-xs bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black uppercase tracking-wider transition-colors pixel-button">
           {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
         </button>
       </form>
+      <PasskeyLoginSection
+        disabled={loading}
+        onSuccess={completeAuthSession}
+        onError={setError}
+      />
       <p className="text-xs text-center text-dark-muted mt-6">
         ¿Aún no tienes cuenta?{' '}
         {onSwitchToSignup ? (

@@ -16,7 +16,7 @@ export const BADGE_CATALOG: Record<BadgeId, BadgeDefinition> = {
   admin: {
     id: 'admin',
     label: 'Administrador',
-    description: 'Administrador oficial de Oomfy',
+    description: 'Administrador oficial de oomfy',
     kind: 'role',
     capabilities: ['admin_panel', 'moderation'],
   },

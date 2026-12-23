@@ -16,6 +16,7 @@
   "dependencies": {
     "@datastax/astra-db-ts": "^2.3.0",
     "@oomfy/shared": "workspace:*",
+    "@simplewebauthn/server": "^14.2.1",
     "@upstash/redis": "^1.41.1",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",

@@ -18,6 +18,7 @@ export const TRUST_CONFIG = {
   NEW_ACCOUNT_LIMIT_MULTIPLIER: 0.3,
   DELTAS: {
     EMAIL_VERIFIED: 15,
+    PASSKEY_REGISTERED: 15,
     ACCOUNT_AGE_WEEKLY: 5,
     ACCOUNT_AGE_MAX: 25,
     STEP_UP_PASSED: 10,
@@ -83,7 +84,7 @@ export const SECURITY_HEADER_VALUES: Record<string, string> = {
   'X-Frame-Options': 'SAMEORIGIN',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
   'Cross-Origin-Resource-Policy': 'cross-origin',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
 };

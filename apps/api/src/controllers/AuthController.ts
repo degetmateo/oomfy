@@ -42,6 +42,9 @@ export class AuthController {
   }
 
   public static async signin(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      AuthCookieHelper.assertAllowedCookieOrigin(req);
+    } catch (err) { return next(err); }
     const { ip, platform } = AuthController.extractClientMeta(req);
     const identifier = typeof req.body?.username === 'string' ? req.body.username : '';
     try {

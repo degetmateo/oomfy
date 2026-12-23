@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { ApiClient } from '../services/api.js';
+import { PasskeyService } from '../services/PasskeyService.js';
 import { useAuthStore } from '../stores/authStore.js';
+import { PasskeyPromoCard } from '../components/auth/PasskeyPromoCard.js';
 
 export const VerifyView: React.FC = () => {
   const [params] = useSearchParams();
@@ -9,6 +11,7 @@ export const VerifyView: React.FC = () => {
   const { setAuth, isAuthenticated } = useAuthStore();
   const [status, setStatus] = useState<'verifying' | 'success' | 'error'>('verifying');
   const [mode, setMode] = useState<'signup' | 'email'>('signup');
+  const [showPasskeyPromo, setShowPasskeyPromo] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const processedTokenRef = useRef<string | null>(null);
 
@@ -40,7 +43,11 @@ export const VerifyView: React.FC = () => {
       .then((res) => {
         setAuth(res.user, res.accessToken, res.refreshToken);
         setStatus('success');
-        setTimeout(() => navigate('/'), 2000);
+        if (PasskeyService.isSupported()) {
+          setShowPasskeyPromo(true);
+        } else {
+          setTimeout(() => navigate('/'), 2000);
+        }
       })
       .catch((err) => { setStatus('error'); setErrorMsg((err as Error).message); });
   }, [params, navigate, setAuth, isAuthenticated]);
@@ -60,7 +67,14 @@ export const VerifyView: React.FC = () => {
           <h1 className="text-xl font-bold mb-2">
             {mode === 'email' ? '¡Correo Electrónico Actualizado!' : '¡Cuenta Activada con Éxito!'}
           </h1>
-          <p className="text-sm">{mode === 'email' ? 'Redirigiendo...' : 'Redirigiendo a tu feed de oomfy...'}</p>
+          {showPasskeyPromo && mode === 'signup' ? (
+            <PasskeyPromoCard
+              onComplete={() => navigate('/')}
+              onDismiss={() => navigate('/')}
+            />
+          ) : (
+            <p className="text-sm">{mode === 'email' ? 'Redirigiendo...' : 'Redirigiendo a tu feed de oomfy...'}</p>
+          )}
         </div>
       )}
       {status === 'error' && (

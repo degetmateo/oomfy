@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { UsernameSchema } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
+import { PasskeyService } from '../../services/PasskeyService.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { EmailSettingsSection } from './EmailSettingsSection.js';
@@ -30,6 +31,7 @@ export const AccountSettingsTab: React.FC = () => {
       if (user) {
         setUser({ ...user, username: res.data.username });
       }
+      void PasskeyService.syncUpdatedUsername(res.data.username, user?.name || res.data.username);
       await dialog.alert('Tu nombre de usuario ha sido actualizado correctamente.', 'Ajustes de cuenta');
     } catch (err) {
       await dialog.alert((err as Error).message, 'Error al cambiar usuario');

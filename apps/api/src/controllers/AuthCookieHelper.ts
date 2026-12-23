@@ -36,7 +36,9 @@ export class AuthCookieHelper {
     if (typeof rawOrigin === 'string' && rawOrigin) {
       try {
         return isOomfyHost(new URL(rawOrigin).hostname);
-      } catch {}
+      } catch {
+        return false;
+      }
     }
     const host = req?.headers?.host || req?.hostname || '';
     return typeof host === 'string' && host ? isOomfyHost(host) : true;

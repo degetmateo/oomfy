@@ -19,7 +19,7 @@ describe('Helmet Security Headers Middleware', () => {
     expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
-    expect(res.headers['permissions-policy']).toBe('geolocation=(), microphone=(), camera=()');
+    expect(res.headers['permissions-policy']).toBe('geolocation=(), microphone=(), camera=(), publickey-credentials-get=(self), publickey-credentials-create=(self)');
     expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
     expect(res.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
   });

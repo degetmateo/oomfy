@@ -12,6 +12,7 @@ import { MongoThreadUnmentionRepository } from '../../infrastructure/repositorie
 import { ForYouCacheRegistry } from '../../infrastructure/cache/ForYouCacheRegistry.js';
 import { PushSubscriptionRepository } from '../../infrastructure/repositories/mongo/PushSubscriptionRepository.js';
 import { PostgresSessionRepository } from '../../infrastructure/repositories/postgres/PostgresSessionRepository.js';
+import { PostgresPasskeyRepository } from '../../infrastructure/repositories/postgres/PostgresPasskeyRepository.js';
 import { PasswordHasher } from '../../infrastructure/adapters/PasswordHasher.js';
 import { MediaAssetReference, MediaStorageService } from '../media/MediaStorageService.js';
 import { AuthSessionValidator } from '../auth/AuthSessionValidator.js';
@@ -31,9 +32,10 @@ export class AccountLifecycleService {
 
     const db = MongoDatabase.getDb();
     const variants = MongoIdHelper.idVariants(userId);
-    const [mongoProfile, sessions, publications, follows, notifications, chats, messages, pushPrefs, topicAffinities, threadUnmentions] = await Promise.all([
+    const [mongoProfile, sessions, passkeys, publications, follows, notifications, chats, messages, pushPrefs, topicAffinities, threadUnmentions] = await Promise.all([
       MongoMemberRepository.findRawById(userId).catch(() => null),
       PostgresSessionRepository.listByUser(userId),
+      PostgresPasskeyRepository.findByUserId(userId),
       db.collection('publications').find({ $or: [{ 'author.id': { $in: variants } }, { 'author._id': { $in: variants } }] }).toArray(),
       db.collection('follows').find({ $or: [{ follower_id: { $in: variants } }, { followed_id: { $in: variants } }] }).toArray(),
       db.collection('notifications').find({ recipient_id: { $in: variants } }).toArray(),
@@ -59,6 +61,7 @@ export class AccountLifecycleService {
         pinned_publication_id: mongoProfile?.pinned_publication_id ?? null,
       },
       sessions,
+      passkeys: passkeys.map(PostgresPasskeyRepository.toSummary),
       publications: publications.map(({ images, ...rest }) => ({
         ...rest,
         images: (images || []).map((img: any) => ({ url: img.url, source: img.source, index: img.index })),

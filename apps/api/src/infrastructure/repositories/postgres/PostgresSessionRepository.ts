@@ -13,16 +13,17 @@ export interface SessionRecord {
   matchedPrevious?: boolean;
   created_at: string;
   last_active_at?: string;
+  auth_time?: string | null;
 }
 
 export class PostgresSessionRepository {
-  public static async create(data: { id: string; user_id: string; ip: string; platform: string; token: string }): Promise<SessionRecord> {
+  public static async create(data: { id: string; user_id: string; ip: string; platform: string; token: string; authTime?: Date }): Promise<SessionRecord> {
     const tokenHash = TokenService.hashToken(data.token);
     const { rows } = await PostgresPool.getInstance().query(
-      `INSERT INTO session (id, user_id, ip, platform, token, last_active_at, created_at)
-       VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-       RETURNING id, user_id, ip, platform, token, created_at, last_active_at;`,
-      [data.id, data.user_id, data.ip, data.platform, tokenHash]
+      `INSERT INTO session (id, user_id, ip, platform, token, last_active_at, created_at, auth_time)
+       VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), COALESCE($6, NOW()))
+       RETURNING id, user_id, ip, platform, token, created_at, last_active_at, auth_time;`,
+      [data.id, data.user_id, data.ip, data.platform, tokenHash, data.authTime ?? null]
     );
     return rows[0];
   }
@@ -30,13 +31,20 @@ export class PostgresSessionRepository {
   public static async findByToken(token: string): Promise<SessionRecord | null> {
     const hash = TokenService.hashToken(token);
     const { rows } = await PostgresPool.getInstance().query(
-      `SELECT id, user_id, ip, platform, token, previous_token_hash, created_at, last_active_at
+      `SELECT id, user_id, ip, platform, token, previous_token_hash, created_at, last_active_at, auth_time
        FROM session WHERE token = $1 OR previous_token_hash = $1 LIMIT 1`,
       [hash]
     );
     if (!rows[0]) return null;
     const row = rows[0] as SessionRecord;
     return { ...row, matchedPrevious: row.previous_token_hash === hash && row.token !== hash };
+  }
+
+  public static async updateAuthTime(sessionId: string, userId: string, authTime?: Date): Promise<void> {
+    await PostgresPool.getInstance().query(
+      `UPDATE session SET auth_time = COALESCE($3, NOW()), last_active_at = NOW() WHERE id = $1 AND user_id = $2`,
+      [sessionId, userId, authTime ?? null]
+    );
   }
 
   public static async promoteToken(sessionId: string, rawToken: string): Promise<void> {

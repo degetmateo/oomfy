@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
+import { PasskeySettingsSection } from './PasskeySettingsSection.js';
 
 export const SecuritySettingsTab: React.FC = () => {
   const dialog = useDialogStore();
@@ -68,26 +69,29 @@ export const SecuritySettingsTab: React.FC = () => {
   );
 
   return (
-    <form onSubmit={handleUpdatePassword} className="flex flex-col gap-4">
-      <div>
-        <h3 className="text-sm font-bold text-white mb-1">Cambiar Contraseña</h3>
-        <p className="text-xs text-dark-muted mb-4 font-sans leading-relaxed">
-          Utiliza una combinación segura de al menos 8 caracteres.
-        </p>
-      </div>
+    <div className="flex flex-col">
+      <form onSubmit={handleUpdatePassword} className="flex flex-col gap-4">
+        <div>
+          <h3 className="text-sm font-bold text-white mb-1">Cambiar Contraseña</h3>
+          <p className="text-xs text-dark-muted mb-4 font-sans leading-relaxed">
+            Utiliza una combinación segura de al menos 8 caracteres.
+          </p>
+        </div>
 
-      {renderPasswordField('current-password', 'Contraseña Actual', currentPassword, setCurrentPassword, showCurrentPass, () => setShowCurrentPass(!showCurrentPass), 'current-password', 'next')}
-      {renderPasswordField('new-password', 'Nueva Contraseña', newPassword, setNewPassword, showNewPass, () => setShowNewPass(!showNewPass), 'new-password', 'next', 8)}
-      {renderPasswordField('confirm-new-password', 'Confirmar Nueva Contraseña', confirmPassword, setConfirmPassword, showConfirmPass, () => setShowConfirmPass(!showConfirmPass), 'new-password', 'done', 8)}
+        {renderPasswordField('current-password', 'Contraseña Actual', currentPassword, setCurrentPassword, showCurrentPass, () => setShowCurrentPass(!showCurrentPass), 'current-password', 'next')}
+        {renderPasswordField('new-password', 'Nueva Contraseña', newPassword, setNewPassword, showNewPass, () => setShowNewPass(!showNewPass), 'new-password', 'next', 8)}
+        {renderPasswordField('confirm-new-password', 'Confirmar Nueva Contraseña', confirmPassword, setConfirmPassword, showConfirmPass, () => setShowConfirmPass(!showConfirmPass), 'new-password', 'done', 8)}
 
-      <button
-        type="submit"
-        disabled={savingPassword || !currentPassword || !newPassword}
-        className="py-2.5 px-4 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors self-start"
-      >
-        {savingPassword ? 'Actualizando...' : 'Guardar nueva contraseña'}
-      </button>
-    </form>
+        <button
+          type="submit"
+          disabled={savingPassword || !currentPassword || !newPassword}
+          className="py-2.5 px-4 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors self-start"
+        >
+          {savingPassword ? 'Actualizando...' : 'Guardar nueva contraseña'}
+        </button>
+      </form>
+      <PasskeySettingsSection />
+    </div>
   );
 };
 

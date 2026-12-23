@@ -59,6 +59,11 @@ export class TokenRefreshService {
     }
     await PostgresSessionRepository.touchActivity(session.id, meta?.ip, meta?.platform).catch(() => {});
 
+    const sessionAuthTimeMs = session.auth_time ? new Date(session.auth_time).getTime() : NaN;
+    const preservedAuthTime = Number.isFinite(sessionAuthTimeMs)
+      ? Math.floor(sessionAuthTimeMs / 1000)
+      : payload.authTime;
+
     const mongoProfile = await MongoMemberRepository.findRawById(user.id).catch(() => null);
     const tokenPayload = {
       id: user.id,
@@ -67,6 +72,7 @@ export class TokenRefreshService {
       email: user.email,
       role: user.role,
       sessionId: session.id,
+      ...(preservedAuthTime !== undefined ? { authTime: preservedAuthTime } : {}),
     };
 
     const newAccessToken = TokenService.generateAccessToken(tokenPayload);

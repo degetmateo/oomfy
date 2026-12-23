@@ -26,6 +26,7 @@ export interface ApplyScoreDeltaParams {
   metadata?: Record<string, unknown>;
   clearStepUp?: boolean;
   forceShadowban?: boolean;
+  oncePerEventType?: boolean;
 }
 
 function clampScore(score: number): number {
@@ -63,6 +64,15 @@ export class PostgresTrustRepository {
         [params.userId]
       );
       const current = rows[0];
+      if (params.oncePerEventType) {
+        const existingEvent = await client.query(
+          'SELECT 1 FROM trust_events WHERE user_id = $1 AND event_type = $2 LIMIT 1',
+          [params.userId, params.eventType]
+        );
+        if (existingEvent.rows.length > 0) {
+          return current;
+        }
+      }
       const nextScore = clampScore(current.trust_score + params.delta);
       const nextStepUp = params.clearStepUp ? false : (current.requires_step_up || nextScore < TRUST_CONFIG.STEP_UP_THRESHOLD);
       const nextShadowban = params.forceShadowban !== undefined

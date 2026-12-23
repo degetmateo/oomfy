@@ -39,6 +39,7 @@ export class TrustScoreService {
     delta: number;
     metadata?: Record<string, unknown>;
     clearStepUp?: boolean;
+    oncePerEventType?: boolean;
   }): Promise<UserTrustProfile> {
     const prev = await PostgresTrustRepository.ensureAndGet(params.userId);
     const updated = await PostgresTrustRepository.applyScoreDelta(params);
@@ -57,6 +58,19 @@ export class TrustScoreService {
       userId,
       eventType: 'email_verified',
       delta: TRUST_CONFIG.DELTAS.EMAIL_VERIFIED,
+      oncePerEventType: true,
+    });
+  }
+
+  public static async recordPasskeyRegistered(userId: string): Promise<UserTrustProfile> {
+    if (await PostgresTrustRepository.hasEvent(userId, 'passkey_registered')) {
+      return this.getTrustProfile(userId);
+    }
+    return this.applyDelta({
+      userId,
+      eventType: 'passkey_registered',
+      delta: TRUST_CONFIG.DELTAS.PASSKEY_REGISTERED,
+      oncePerEventType: true,
     });
   }
 

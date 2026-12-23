@@ -3,6 +3,7 @@ import express, { Express } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { Environment } from './config/Environment.js';
+import { WebAuthnConfig } from './config/WebAuthnConfig.js';
 import { corsOriginHandler } from './config/CorsPolicy.js';
 import { SecurityHeaders } from './middlewares/SecurityHeaders.js';
 import apiRouter from './routes/index.js';
@@ -48,6 +49,7 @@ export class Server {
 
   public async start(): Promise<void> {
     Environment.assertProductionSecrets();
+    WebAuthnConfig.assertValidConfig();
     SocketGateway.initialize(this.httpServer);
     return new Promise((resolve) => {
       this.httpServer.listen(this.port, () => {

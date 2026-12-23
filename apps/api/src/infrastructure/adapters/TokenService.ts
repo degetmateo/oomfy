@@ -12,6 +12,7 @@ export interface TokenPayload {
   role: string;
   name?: string;
   sessionId?: string;
+  authTime?: number;
   iat?: number;
   iatMs?: number;
 }

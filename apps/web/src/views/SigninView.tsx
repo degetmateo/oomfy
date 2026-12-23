@@ -9,7 +9,7 @@ export const SigninView: React.FC = () => {
 
   return (
     <main className="flex flex-col items-center justify-center min-h-[80vh] px-4 font-mono">
-      <SigninFormCard />
+      <SigninFormCard isDedicatedPage />
     </main>
   );
 };

@@ -1,9 +1,26 @@
-import { SECURITY_ERROR_CODES } from '@oomfy/shared';
+import { AUTH_ERROR_CODES, SECURITY_ERROR_CODES } from '@oomfy/shared';
 import { resolveApiBaseUrl } from '../utils/apiBase.js';
 import { useStepUpStore } from '../stores/stepUpStore.js';
 import { getAccessToken, setAccessToken } from './sessionTokenMemory.js';
 import { performResilientRefresh, RefreshStatus } from './refreshFetchHelper.js';
 import { detectClientDisplayMode, withCrossTabRefreshLock } from './sessionSync.js';
+
+const PUBLIC_AUTH_PREFIXES = [
+  '/auth/signin',
+  '/auth/signup',
+  '/auth/verify',
+  '/auth/refresh',
+  '/auth/refresh-token',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/forgot-username',
+  '/auth/passkeys/login/',
+];
+
+function isPublicAuthEndpoint(endpoint: string): boolean {
+  return PUBLIC_AUTH_PREFIXES.some((prefix) => endpoint.startsWith(prefix));
+}
 
 export class ApiClient {
   private static readonly BASE_URL = resolveApiBaseUrl(false);
@@ -53,22 +70,25 @@ export class ApiClient {
 
     const res = await fetch(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include', headers });
 
-    if (res.status === 401 && !endpoint.includes('/auth/')) {
-      const current = getAccessToken();
-      const newToken = current && current !== token ? current : await this.refreshAccessToken();
-      if (newToken) {
-        headers.Authorization = `Bearer ${newToken}`;
-        const retryRes = await fetch(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include', headers });
-        if (this.isHtmlResponse(retryRes)) {
-          throw this.createHttpError('El servidor devolvió una respuesta inválida.', retryRes.status || 502);
+    if (res.status === 401 && !isPublicAuthEndpoint(endpoint)) {
+      const peek = await res.clone().json().catch(() => ({}));
+      if (peek?.code !== AUTH_ERROR_CODES.REAUTH_FAILED) {
+        const current = getAccessToken();
+        const newToken = current && current !== token ? current : await this.refreshAccessToken();
+        if (newToken) {
+          headers.Authorization = `Bearer ${newToken}`;
+          const retryRes = await fetch(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include', headers });
+          if (this.isHtmlResponse(retryRes)) {
+            throw this.createHttpError('El servidor devolvió una respuesta inválida.', retryRes.status || 502);
+          }
+          const retryData = await retryRes.json().catch(() => ({}));
+          if (!retryRes.ok) throw this.createHttpError(retryData.message || 'Error en la petición.', retryRes.status, retryData.code);
+          return retryData as T;
         }
-        const retryData = await retryRes.json().catch(() => ({}));
-        if (!retryRes.ok) throw this.createHttpError(retryData.message || 'Error en la petición.', retryRes.status, retryData.code);
-        return retryData as T;
-      }
-      if (this.lastRefreshStatus === 'revoked') {
-        setAccessToken(null);
-        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        if (this.lastRefreshStatus === 'revoked') {
+          setAccessToken(null);
+          if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        }
       }
     }
 
