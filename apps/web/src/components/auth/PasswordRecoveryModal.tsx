@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
 import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
+import { TurnstileWidget } from '../security/TurnstileWidget.js';
+import { useTurnstileConfig } from '../../hooks/useTurnstileConfig.js';
 
 interface Props {
   mode: 'none' | 'password' | 'username';
@@ -13,12 +15,16 @@ export const PasswordRecoveryModal: React.FC<Props> = ({ mode, onClose }) => {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const { siteKey } = useTurnstileConfig();
   useDarkOverlayChrome(mode !== 'none', { mode: 'scrim', opacity: 0.7 });
 
   useEffect(() => {
     setInput('');
     setMsg('');
     setError('');
+    setTurnstileToken('');
   }, [mode]);
 
   if (mode === 'none') return null;
@@ -30,11 +36,19 @@ export const PasswordRecoveryModal: React.FC<Props> = ({ mode, onClose }) => {
     setLoading(true);
     try {
       const endpoint = mode === 'password' ? '/auth/forgot-password' : '/auth/forgot-username';
-      const body = mode === 'password' ? { username: input.trim() } : { email: input.trim() };
-      const res = await ApiClient.post<any>(endpoint, body);
+      const body = mode === 'password'
+        ? { username: input.trim(), ...(turnstileToken ? { 'cf-turnstile-response': turnstileToken } : {}) }
+        : { email: input.trim() };
+      const res = await ApiClient.post<any>(
+        endpoint,
+        body,
+        mode === 'password' && turnstileToken ? { headers: { 'X-Turnstile-Token': turnstileToken } } : undefined
+      );
       setMsg(res.message);
     } catch (err) {
       setError((err as Error).message);
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -86,6 +100,14 @@ export const PasswordRecoveryModal: React.FC<Props> = ({ mode, onClose }) => {
                 className="w-full px-3 py-2 bg-dark-card border border-dark-border text-xs text-white focus:outline-none focus:border-brand-500 font-sans"
               />
             </div>
+            {mode === 'password' && (
+              <TurnstileWidget
+                siteKey={siteKey}
+                resetKey={turnstileResetKey}
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken('')}
+              />
+            )}
             <div className="flex gap-2 justify-end mt-2">
               <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs text-dark-muted hover:text-white">Cancelar</button>
               <button type="submit" disabled={loading || !input.trim()} className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors">

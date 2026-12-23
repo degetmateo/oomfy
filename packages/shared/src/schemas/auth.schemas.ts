@@ -24,12 +24,18 @@ export const SignupSchema = z.object({
     error: 'Debes aceptar la Política de Privacidad y los Términos y Condiciones para crear una cuenta.',
   }),
   invite_code: z.preprocess(emptyToNull, InviteCodeStringSchema.nullable().optional()),
+  turnstile_token: z.string().max(4096).optional(),
+  'cf-turnstile-response': z.string().max(4096).optional(),
+  website_url: z.string().max(512).optional(),
+  hp_field: z.string().max(512).optional(),
 });
 
 export const SigninSchema = z.object({
   username: z.string({ error: 'El usuario es requerido.' }).trim().min(1).max(LIMITS.EMAIL_MAX),
   password: z.string({ error: 'La contraseña es requerida.' }).min(1).max(LIMITS.PASSWORD_MAX),
   platform: z.string().max(64).optional(),
+  turnstile_token: z.string().max(4096).optional(),
+  'cf-turnstile-response': z.string().max(4096).optional(),
 });
 
 export const VerifyAccountSchema = z.object({
@@ -38,6 +44,8 @@ export const VerifyAccountSchema = z.object({
 
 export const ForgotPasswordSchema = z.object({
   username: z.string().trim().min(1, { error: 'El usuario es requerido.' }).max(LIMITS.EMAIL_MAX),
+  turnstile_token: z.string().max(4096).optional(),
+  'cf-turnstile-response': z.string().max(4096).optional(),
 });
 
 export const ForgotUsernameSchema = z.object({
@@ -50,6 +58,8 @@ export const ResetPasswordSchema = z.object({
     .string()
     .min(LIMITS.PASSWORD_MIN, { error: `Mínimo ${LIMITS.PASSWORD_MIN} caracteres.` })
     .max(LIMITS.PASSWORD_MAX, { error: `Máximo ${LIMITS.PASSWORD_MAX} caracteres.` }),
+  turnstile_token: z.string().max(4096).optional(),
+  'cf-turnstile-response': z.string().max(4096).optional(),
 });
 
 export const DeleteAccountSchema = z.object({

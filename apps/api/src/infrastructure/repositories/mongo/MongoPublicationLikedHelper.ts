@@ -5,6 +5,7 @@ import { MongoIdHelper } from './MongoIdHelper.js';
 import { PublicationMapper } from './PublicationMapper.js';
 import { PublicationInteractionDecorator } from './PublicationInteractionDecorator.js';
 import { PublicationTargetPopulator } from './PublicationTargetPopulator.js';
+import { ShadowbanVisibilityService } from '../../../services/security/ShadowbanVisibilityService.js';
 import type { FeedParams } from './MongoPublicationRepository.js';
 
 export class MongoPublicationLikedHelper {
@@ -48,9 +49,11 @@ export class MongoPublicationLikedHelper {
       if (d.old_id) domainMap.set(String(d.old_id), domain);
     }
 
+    const excludedSet = new Set(await ShadowbanVisibilityService.getExcludedIdsForViewer(params.userId));
     const orderedList: Publication[] = [];
     for (const id of pubIds) {
       const post = domainMap.get(String(id).toLowerCase());
+      if (post && excludedSet.has(String(post.author?.id || '').toLowerCase())) continue;
       if (post && !orderedList.some((p) => p.id === post.id)) orderedList.push(post);
     }
     const populated = await PublicationTargetPopulator.populate(orderedList);

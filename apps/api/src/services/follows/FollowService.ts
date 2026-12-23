@@ -6,6 +6,8 @@ import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/M
 import { NotificationDispatcher } from '../notifications/NotificationDispatcher.js';
 import { FollowDecoratorHelper } from './FollowDecoratorHelper.js';
 import { NotFoundError, BadRequestError, ForbiddenError } from '../../errors/AppError.js';
+import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
+import { BehaviorDetectionService } from '../security/BehaviorDetectionService.js';
 
 export class FollowService {
   private static async resolveTargetUser(param: string): Promise<PublicUser> {
@@ -49,6 +51,11 @@ export class FollowService {
       MongoMemberRepository.incrementCounters(follower.id, { followed_count: 1 }),
       MongoMemberRepository.incrementCounters(followed.id, { follower_count: 1 }),
     ]);
+    if (follower.role !== 'admin') {
+      BackgroundTaskDispatcher.dispatch(`vel-follow-${follower.id}-${Date.now()}`, async () => {
+        await BehaviorDetectionService.checkVelocity(follower.id, 'follow');
+      });
+    }
 
     await NotificationDispatcher.dispatch({
       recipientId: followed.id,

@@ -4,15 +4,18 @@ import { InteractionController } from '../controllers/InteractionController.js';
 import { AuthGuard } from '../middlewares/AuthGuard.js';
 import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
+import { TurnstileGuard } from '../middlewares/TurnstileGuard.js';
+import { RateLimitConfig } from '../config/RateLimitConfig.js';
 
 const router = Router();
-const interactionLimiter = createRateLimiter({ windowMs: 60_000, max: 90, prefix: 'interactions' });
+const likeWriteLimiter = createRateLimiter(RateLimitConfig.POLICIES.LIKE_WRITE);
+const stepUpGuard = TurnstileGuard.requireStepUpIfFlagged();
 
-router.use(AuthGuard.requireAuth, interactionLimiter);
+router.use(AuthGuard.requireAuth, likeWriteLimiter);
 
-router.post('/:publicationId/upvote', ValidateRequest.params(PublicationIdParamSchema), InteractionController.upvote);
+router.post('/:publicationId/upvote', stepUpGuard, ValidateRequest.params(PublicationIdParamSchema), InteractionController.upvote);
 router.delete('/:publicationId/upvote', ValidateRequest.params(PublicationIdParamSchema), InteractionController.downvote);
-router.post('/:publicationId/share', ValidateRequest.params(PublicationIdParamSchema), InteractionController.share);
+router.post('/:publicationId/share', stepUpGuard, ValidateRequest.params(PublicationIdParamSchema), InteractionController.share);
 router.delete('/:publicationId/share', ValidateRequest.params(PublicationIdParamSchema), InteractionController.unshare);
 
 export default router;

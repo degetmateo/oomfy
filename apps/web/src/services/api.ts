@@ -1,4 +1,6 @@
+import { SECURITY_ERROR_CODES } from '@oomfy/shared';
 import { resolveApiBaseUrl } from '../utils/apiBase.js';
+import { useStepUpStore } from '../stores/stepUpStore.js';
 import { getAccessToken, setAccessToken } from './sessionTokenMemory.js';
 import { performResilientRefresh, RefreshStatus } from './refreshFetchHelper.js';
 import { detectClientDisplayMode, withCrossTabRefreshLock } from './sessionSync.js';
@@ -38,7 +40,7 @@ export class ApiClient {
     return Boolean(res.headers?.get?.('content-type')?.toLowerCase().includes('text/html'));
   }
 
-  public static async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  public static async request<T>(endpoint: string, options: RequestInit = {}, stepUpRetried = false): Promise<T> {
     const token = getAccessToken();
     const isFormData = options.body instanceof FormData;
     const headers: Record<string, string> = {
@@ -74,6 +76,30 @@ export class ApiClient {
       throw this.createHttpError('El servidor devolvió una respuesta inválida.', res.status || 502);
     }
     const data = await res.json().catch(() => ({}));
+
+    if (
+      !res.ok &&
+      res.status === 403 &&
+      data?.code === SECURITY_ERROR_CODES.REQUIRE_TURNSTILE &&
+      !endpoint.startsWith('/auth/') &&
+      !stepUpRetried
+    ) {
+      const turnstileToken = await useStepUpStore.getState().requestStepUp();
+      if (turnstileToken) {
+        return this.request<T>(
+          endpoint,
+          {
+            ...options,
+            headers: {
+              ...(options.headers as Record<string, string>),
+              'X-Turnstile-Token': turnstileToken,
+            },
+          },
+          true
+        );
+      }
+    }
+
     if (!res.ok) throw this.createHttpError(data.message || `Error ${res.status}: ${res.statusText}`, res.status, data.code);
     return data as T;
   }

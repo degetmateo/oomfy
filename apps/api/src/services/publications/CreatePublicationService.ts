@@ -16,6 +16,9 @@ import { PollMapper } from '../../infrastructure/repositories/mongo/PollMapper.j
 import { PublicationTopicClassifier } from '../topics/PublicationTopicClassifier.js';
 import { AffinityUpdateService } from '../topics/AffinityUpdateService.js';
 import { MongoMediaMigrationRepository } from '../../infrastructure/repositories/mongo/MongoMediaMigrationRepository.js';
+import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
+import { AccountAgeService } from '../security/AccountAgeService.js';
+import { BehaviorDetectionService } from '../security/BehaviorDetectionService.js';
 
 export class CreatePublicationService {
   public static async execute(
@@ -32,6 +35,7 @@ export class CreatePublicationService {
     if (user.role !== 'admin' && content.length > LIMITS.POST_CONTENT_MAX) {
       throw new BadRequestError(`El contenido no puede superar los ${LIMITS.POST_CONTENT_MAX} caracteres.`);
     }
+    await AccountAgeService.assertNoExternalUrlsIfNewAccount(user.id, user.role, content);
     const tenorList = PublicationMediaHelper.parseTenorList(input.tenor);
     const imageWarnings = PublicationMediaHelper.parseImageWarnings(input.image_warnings);
     const poll = input.poll ? PollMapper.buildNewPoll(input.poll) : null;
@@ -124,6 +128,11 @@ export class CreatePublicationService {
     );
     if (targetPublication && (pubType === 'reply' || pubType === 'quote')) {
       AffinityUpdateService.dispatchInteraction(user.id, targetPublication, pubType === 'reply' ? 'comment' : 'quote');
+    }
+    if (user.role !== 'admin' && content) {
+      BackgroundTaskDispatcher.dispatch(`dup-pub-${newPublication.id}`, async () => {
+        await BehaviorDetectionService.checkRepetitiveContent(user.id, content);
+      });
     }
     return {
       ...newPublication,

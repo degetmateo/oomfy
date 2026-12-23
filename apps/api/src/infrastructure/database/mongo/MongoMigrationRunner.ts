@@ -32,6 +32,7 @@ export class MongoMigrationRunner {
     await this.safeCreateIndex(members, { username: 1 });
     await this.safeCreateIndex(members, { status: 1, follower_count: -1, publication_count: -1 });
     await this.safeCreateIndex(members, { created_at: -1 });
+    await this.safeCreateIndex(members, { is_shadowbanned: 1 });
 
     const follows = db.collection('follows');
     await this.safeCreateIndex(follows, { follower_id: 1, followed_id: 1 }, { unique: true });

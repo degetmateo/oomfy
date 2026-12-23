@@ -14,6 +14,9 @@ import { AuthorProfileResolver } from './AuthorProfileResolver.js';
 import { ResolvedThreadDraft, ThreadMediaEmbedBatcher } from './ThreadMediaEmbedBatcher.js';
 import { ThreadMentionAccumulatorService } from './ThreadMentionAccumulatorService.js';
 import { ThreadNotificationHelper } from './ThreadNotificationHelper.js';
+import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
+import { AccountAgeService } from '../security/AccountAgeService.js';
+import { BehaviorDetectionService } from '../security/BehaviorDetectionService.js';
 
 export class CreateThreadService {
   private static computeRequestHash(input: CreateThreadInput, filesByIndex: Map<number, Express.Multer.File[]>): string {
@@ -42,6 +45,8 @@ export class CreateThreadService {
     const settings = await SystemSettingsService.getSettings();
     if (settings.disable_post_creation && user.role !== 'admin') throw new ForbiddenError('La creación de publicaciones está desactivada temporalmente por mantenimiento.');
     const drafts = ThreadMediaEmbedBatcher.validateDrafts(input, filesByIndex, user.role === 'admin');
+    const combinedContent = drafts.map((d) => d.content).filter(Boolean).join('\n');
+    await AccountAgeService.assertNoExternalUrlsIfNewAccount(user.id, user.role, combinedContent);
     let targetPublication: Publication | null = null;
     let rootType: 'default' | 'reply' | 'quote' = input.type || 'default';
     if (input.target_id) {
@@ -110,6 +115,11 @@ export class CreateThreadService {
       await ThreadNotificationHelper.notifyThreadCreated(publications, targetPublication, rootType, user, mentionCtx);
       if (targetPublication && (rootType === 'reply' || rootType === 'quote')) {
         AffinityUpdateService.dispatchInteraction(user.id, targetPublication, rootType === 'reply' ? 'comment' : 'quote');
+      }
+      if (user.role !== 'admin' && combinedContent) {
+        BackgroundTaskDispatcher.dispatch(`dup-thread-${publications[0]?.id || user.id}`, async () => {
+          await BehaviorDetectionService.checkRepetitiveContent(user.id, combinedContent);
+        });
       }
 
       const response = ThreadPublicationBuilder.projectResponse(publications, targetPublication, didIncrementQuote);

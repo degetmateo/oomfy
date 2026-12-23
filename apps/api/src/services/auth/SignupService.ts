@@ -1,5 +1,5 @@
 import { v7 as uuidv7 } from 'uuid';
-import { SignupInput } from '@oomfy/shared';
+import { SignupInput, SECURITY_ERROR_CODES } from '@oomfy/shared';
 import { PostgresPool } from '../../infrastructure/database/postgres/PostgresPool.js';
 import { PostgresUserRepository } from '../../infrastructure/repositories/postgres/PostgresUserRepository.js';
 import { PostgresInviteCodeRepository } from '../../infrastructure/repositories/postgres/PostgresInviteCodeRepository.js';
@@ -12,6 +12,7 @@ import { Environment } from '../../config/Environment.js';
 import { escapeHtml } from '../../utils/HtmlEscapeHelper.js';
 import { BadRequestError, ConflictError, ForbiddenError } from '../../errors/AppError.js';
 import { SystemSettingsService } from '../admin/SystemSettingsService.js';
+import { DisposableEmailGuard } from '../security/DisposableEmailGuard.js';
 
 export class SignupService {
   public static async execute(input: SignupInput): Promise<{ message: string; userId: string }> {
@@ -22,6 +23,9 @@ export class SignupService {
 
     const cleanUsername = input.username.trim().toLowerCase();
     const cleanEmail = input.email.trim().toLowerCase();
+    if (DisposableEmailGuard.isDisposableEmail(cleanEmail)) {
+      throw new BadRequestError('No se permiten correos electrónicos temporales o desechables.', SECURITY_ERROR_CODES.DISPOSABLE_EMAIL_BLOCKED);
+    }
     const cleanName = input.name.trim();
     const rawInviteCode = input.invite_code?.trim().toUpperCase() || null;
     if (settings.invite_only_signups && !rawInviteCode) {

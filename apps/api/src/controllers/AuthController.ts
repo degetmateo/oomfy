@@ -13,6 +13,8 @@ import { PostgresSessionRepository } from '../infrastructure/repositories/postgr
 import { AuthSessionValidator } from '../services/auth/AuthSessionValidator.js';
 import { SocketGateway } from '../socket/SocketGateway.js';
 import { AuthCookieHelper } from './AuthCookieHelper.js';
+import { SigninAttemptTracker } from '../services/security/SigninAttemptTracker.js';
+import { UnauthorizedError } from '../errors/AppError.js';
 
 export class AuthController {
   public static async signup(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -40,12 +42,19 @@ export class AuthController {
   }
 
   public static async signin(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const { ip, platform } = AuthController.extractClientMeta(req);
+    const identifier = typeof req.body?.username === 'string' ? req.body.username : '';
     try {
-      const { ip, platform } = AuthController.extractClientMeta(req);
       const result = await SigninService.execute(req.body, ip, platform);
+      await SigninAttemptTracker.clearFailures(ip, identifier).catch(() => {});
       AuthCookieHelper.setRefreshCookie(res, result.refreshToken, req);
       res.status(200).json({ success: true, accessToken: result.accessToken, refreshToken: result.refreshToken, user: result.user });
-    } catch (err) { next(err); }
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        await SigninAttemptTracker.recordFailure(ip, identifier).catch(() => {});
+      }
+      next(err);
+    }
   }
 
   public static async refreshToken(req: Request, res: Response, next: NextFunction): Promise<void> {

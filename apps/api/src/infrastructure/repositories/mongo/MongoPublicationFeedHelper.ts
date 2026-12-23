@@ -7,6 +7,7 @@ import { PublicationTargetPopulator } from './PublicationTargetPopulator.js';
 import { PublicationSubthreadResolver } from './PublicationSubthreadResolver.js';
 import { MongoPublicationLikedHelper } from './MongoPublicationLikedHelper.js';
 import { MongoFollowRepository } from './MongoFollowRepository.js';
+import { ShadowbanVisibilityService } from '../../../services/security/ShadowbanVisibilityService.js';
 import type { FeedParams } from './MongoPublicationRepository.js';
 
 export class MongoPublicationFeedHelper {
@@ -55,6 +56,15 @@ export class MongoPublicationFeedHelper {
       query.created_at = query.created_at || {};
       if (params.since) query.created_at.$gte = new Date(params.since);
       if (params.until) query.created_at.$lte = new Date(params.until);
+    }
+
+    const shadowExcluded = await ShadowbanVisibilityService.getExcludedIdsForViewer(params.userId);
+    if (shadowExcluded.length > 0) {
+      const excludedVariants = shadowExcluded.flatMap((id) => MongoIdHelper.idVariants(id));
+      query.$and = [
+        ...(query.$and || []),
+        { 'author.id': { $nin: excludedVariants }, 'author._id': { $nin: excludedVariants } },
+      ];
     }
 
     const limit = params.limit ? Number(params.limit) : 20;

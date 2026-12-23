@@ -1,6 +1,7 @@
 import { LIMITS, QueryPublicationInput, Publication } from '@oomfy/shared';
 import { MongoPublicationRepository, FeedParams } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { NotFoundError, UnauthorizedError } from '../../errors/AppError.js';
+import { ShadowbanVisibilityService } from '../security/ShadowbanVisibilityService.js';
 
 export class QueryPublicationService {
   public static async getFeed(
@@ -49,6 +50,13 @@ export class QueryPublicationService {
   }> {
     const publication = await MongoPublicationRepository.findById(id, userId);
     if (!publication) throw new NotFoundError('Publicación no encontrada.');
+    if (
+      publication.author?.id &&
+      publication.author.id !== userId &&
+      (await ShadowbanVisibilityService.isUserShadowbanned(publication.author.id))
+    ) {
+      throw new NotFoundError('Publicación no encontrada.');
+    }
 
     if (!userId) {
       return {
@@ -80,6 +88,13 @@ export class QueryPublicationService {
   public static async getAncestors(id: string, userId?: string, beforeId?: string, limit: number = 4) {
     const publication = await MongoPublicationRepository.findById(id, userId);
     if (!publication) throw new NotFoundError('Publicación no encontrada.');
+    if (
+      publication.author?.id &&
+      publication.author.id !== userId &&
+      (await ShadowbanVisibilityService.isUserShadowbanned(publication.author.id))
+    ) {
+      throw new NotFoundError('Publicación no encontrada.');
+    }
     const allAncestors = await MongoPublicationRepository.findAncestors(publication, userId);
     if (!beforeId) {
       const slice = allAncestors.slice(-limit);
@@ -95,6 +110,13 @@ export class QueryPublicationService {
   public static async getSubthread(id: string, userId?: string, mode: 'author' | 'subthread' = 'subthread', offset = 0, limit = 5) {
     const publication = await MongoPublicationRepository.findById(id, userId);
     if (!publication) throw new NotFoundError('Publicación no encontrada.');
+    if (
+      publication.author?.id &&
+      publication.author.id !== userId &&
+      (await ShadowbanVisibilityService.isUserShadowbanned(publication.author.id))
+    ) {
+      throw new NotFoundError('Publicación no encontrada.');
+    }
     return MongoPublicationRepository.findSubthread(publication, mode, offset, limit, userId);
   }
 }

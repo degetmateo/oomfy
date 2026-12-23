@@ -8,6 +8,7 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, TooManyR
 import { PostgresInviteCodeRepository } from '../../infrastructure/repositories/postgres/PostgresInviteCodeRepository.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { MongoSystemSettingsRepository } from '../../infrastructure/repositories/mongo/MongoSystemSettingsRepository.js';
+import { Environment } from '../../config/Environment.js';
 import { SystemSettingsService } from '../admin/SystemSettingsService.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -44,7 +45,13 @@ export class InviteCodeService {
 
   public static async getPublicSignupConfig(): Promise<PublicSignupConfig> {
     const s = await SystemSettingsService.getSettings();
-    return { disable_signups: s.disable_signups, invite_only_signups: s.invite_only_signups };
+    const siteKey = Environment.TURNSTILE_SITE_KEY || null;
+    return {
+      disable_signups: s.disable_signups,
+      invite_only_signups: s.invite_only_signups,
+      turnstile_site_key: siteKey,
+      turnstile_enabled: Boolean(Environment.TURNSTILE_ENABLED && siteKey),
+    };
   }
 
   public static async getMemberSummary(userId: string, role: Role): Promise<MemberInviteSummary> {

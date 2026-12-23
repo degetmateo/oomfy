@@ -5,10 +5,11 @@ import { EmoteController } from '../controllers/EmoteController.js';
 import { AuthGuard } from '../middlewares/AuthGuard.js';
 import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
+import { RateLimitConfig } from '../config/RateLimitConfig.js';
 
 const router = Router();
-const previewLimiter = createRateLimiter({ windowMs: 60_000, max: 30, prefix: 'preview-url' });
-const searchLimiter = createRateLimiter({ windowMs: 60_000, max: 60, prefix: 'aux-search' });
+const previewLimiter = createRateLimiter({ windowMs: 60_000, max: 30, prefix: 'preview-url', keyBy: 'user-or-ip' });
+const searchLimiter = createRateLimiter(RateLimitConfig.POLICIES.READ_STANDARD);
 
 router.get('/gifs', AuthGuard.requireAuth, searchLimiter, ValidateRequest.query(SearchQuerySchema), AuxController.searchGifs);
 router.get('/emotes', AuthGuard.optionalAuth, searchLimiter, EmoteController.listEmotes);

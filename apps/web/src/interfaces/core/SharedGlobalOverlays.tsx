@@ -4,6 +4,7 @@ import { PixelDialogModal } from '../../components/common/PixelDialogModal.js';
 import { PublicationToastBanner } from '../../components/common/PublicationToastBanner.js';
 import { PresenceToastStack } from '../../components/common/PresenceToastStack.js';
 import { TermsAcceptanceModal } from '../../components/legal/TermsAcceptanceModal.js';
+import { StepUpChallengeModal } from '../../components/security/StepUpChallengeModal.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useUIStore } from '../../stores/uiStore.js';
 
@@ -16,6 +17,7 @@ export const SharedGlobalOverlays: React.FC = () => {
     <>
       {isPostModalOpen && <CreatePostModal isOpen={isPostModalOpen} onClose={closePostModal} />}
       <TermsAcceptanceModal />
+      <StepUpChallengeModal />
       <PixelDialogModal />
       <PublicationToastBanner />
       {isAuthenticated && <PresenceToastStack />}

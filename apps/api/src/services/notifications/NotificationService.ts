@@ -1,6 +1,7 @@
 import { AuthorSnapshot, Notification } from '@oomfy/shared';
 import { MongoNotificationRepository } from '../../infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
+import { ShadowbanVisibilityService } from '../security/ShadowbanVisibilityService.js';
 
 const PUB_EMBED_TYPES = new Set(['comment', 'quote', 'mention', 'upvote', 'share']);
 const GROUPABLE_TYPES = new Set(['upvote', 'share']);
@@ -135,6 +136,11 @@ export class NotificationService {
       if (collapsed.length >= pageSize || !batchHasMore || !cursor) {
         break;
       }
+    }
+
+    const shadowExcluded = new Set(await ShadowbanVisibilityService.getExcludedIdsForViewer(userId));
+    if (shadowExcluded.size > 0) {
+      collapsed = collapsed.filter((n) => !shadowExcluded.has(String(n.sender?.id || '').toLowerCase()));
     }
 
     await this.populateTargetPublications(collapsed, userId);

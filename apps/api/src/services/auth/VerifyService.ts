@@ -4,7 +4,9 @@ import { PostgresUserRepository } from '../../infrastructure/repositories/postgr
 import { PostgresSessionRepository } from '../../infrastructure/repositories/postgres/PostgresSessionRepository.js';
 import { MongoMemberRepository } from '../../infrastructure/repositories/mongo/MongoMemberRepository.js';
 import { TokenService } from '../../infrastructure/adapters/TokenService.js';
+import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
 import { BadRequestError } from '../../errors/AppError.js';
+import { TrustScoreService } from '../security/TrustScoreService.js';
 
 export class VerifyService {
   public static async execute(token: string, ip: string, platform: string): Promise<{
@@ -32,6 +34,9 @@ export class VerifyService {
     }
 
     await PostgresUserRepository.activateUser(user.id);
+    BackgroundTaskDispatcher.dispatch(`trust-verify-${user.id}`, async () => {
+      await TrustScoreService.recordEmailVerified(user.id);
+    });
     const existingProfile = await MongoMemberRepository.findRawById(user.id).catch(() => null);
     const displayName = existingProfile?.name || user.username;
     await MongoMemberRepository.createOrUpdate({

@@ -4,6 +4,7 @@ import {
   computeInteractionScoreBreakdown,
 } from '@oomfy/shared';
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
+import { ShadowbanVisibilityService } from '../security/ShadowbanVisibilityService.js';
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import {
   MongoWeeklyHighlightRepository,
@@ -67,7 +68,11 @@ export class WeeklyTopPublicationService {
   ): Promise<WeeklyTopPublicationResult | null> {
     const windowEnd = options?.now ?? new Date();
     const windowStart = new Date(windowEnd.getTime() - WINDOW_MS);
-    const blockedIds = await MongoBlockRepository.getBlockedRelationIds(viewerId);
+    const [rawBlockedIds, shadowExcluded] = await Promise.all([
+      MongoBlockRepository.getBlockedRelationIds(viewerId),
+      ShadowbanVisibilityService.getExcludedIdsForViewer(viewerId),
+    ]);
+    const blockedIds = new Set([...rawBlockedIds, ...shadowExcluded]);
     const useCache = !options?.now && !options?.bypassCache && process.env.NODE_ENV !== 'test';
 
     if (useCache) {

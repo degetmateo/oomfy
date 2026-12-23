@@ -30,4 +30,6 @@ export interface MemberInviteSummary {
 export interface PublicSignupConfig {
   disable_signups: boolean;
   invite_only_signups: boolean;
+  turnstile_site_key?: string | null;
+  turnstile_enabled?: boolean;
 }

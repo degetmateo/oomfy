@@ -5,13 +5,15 @@ import { AuthGuard } from '../middlewares/AuthGuard.js';
 import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { imageFileFilter, validateUploadedImages } from '../middlewares/FileUploadGuard.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
+import { TurnstileGuard } from '../middlewares/TurnstileGuard.js';
 import {
   CreateChatSchema, SendMessageSchema, SendMessageAdminSchema, SharePublicationMessageSchema, EntityIdParamSchema, PaginationQuerySchema,
 } from '@oomfy/shared';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: imageFileFilter });
 const router = Router();
-const msgLimiter = createRateLimiter({ windowMs: 60_000, max: 60, prefix: 'chat-msg' });
+const msgLimiter = createRateLimiter({ windowMs: 60_000, max: 60, prefix: 'chat-msg', keyBy: 'both' });
+const stepUpGuard = TurnstileGuard.requireStepUpIfFlagged();
 
 router.use(AuthGuard.requireAuth);
 
@@ -20,7 +22,7 @@ router.get('/unread-count', ChatController.getUnreadCount);
 router.get('/:id/messages', ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), ChatController.listMessages);
 router.post('/start', msgLimiter, ValidateRequest.body(CreateChatSchema), ChatController.getOrCreatePrivateChat);
 router.post('/share-publication', msgLimiter, ValidateRequest.body(SharePublicationMessageSchema), ChatController.sharePublication);
-router.post('/messages', msgLimiter, upload.array('images', 4), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(SendMessageSchema, SendMessageAdminSchema), ChatController.sendMessage);
+router.post('/messages', msgLimiter, stepUpGuard, upload.array('images', 4), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(SendMessageSchema, SendMessageAdminSchema), ChatController.sendMessage);
 router.post('/:id/read', ValidateRequest.params(EntityIdParamSchema), ChatController.markAsRead);
 router.post('/:id/nudge', msgLimiter, ValidateRequest.params(EntityIdParamSchema), ChatController.sendNudge);
 router.delete('/messages/:id', ValidateRequest.params(EntityIdParamSchema), ChatController.deleteMessage);

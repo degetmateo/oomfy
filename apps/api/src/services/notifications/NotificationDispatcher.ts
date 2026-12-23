@@ -4,6 +4,7 @@ import { MongoNotificationRepository } from '../../infrastructure/repositories/m
 import { SocketGateway } from '../../socket/SocketGateway.js';
 import { NotificationIconHelper } from './NotificationIconHelper.js';
 import { WebPushService } from './WebPushService.js';
+import { ShadowbanVisibilityService } from '../security/ShadowbanVisibilityService.js';
 
 export interface DispatchNotificationInput {
   recipientId: string;
@@ -25,6 +26,7 @@ export interface DispatchNotificationInput {
 export class NotificationDispatcher {
   public static async dispatch(input: DispatchNotificationInput): Promise<void> {
     if (input.recipientId === input.sender.id) return;
+    if (await ShadowbanVisibilityService.isUserShadowbanned(input.sender.id)) return;
 
     const customPushIcon = input.push.icon && !input.push.icon.startsWith('/members/') && input.push.icon !== NotificationIconHelper.DEFAULT_APP_ICON
       ? input.push.icon

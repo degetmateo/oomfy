@@ -92,10 +92,15 @@ export class Environment {
   public static readonly VAPID_SUBJECT: string =
     process.env.VAPID_SUBJECT || 'mailto:soporte@oomfy.online';
 
-  public static readonly REDIS_ENDPOINT: string = (process.env.REDIS_ENDPOINT || '').trim().replace(/\/+$/, '');
+  public static readonly REDIS_ENDPOINT: string = (process.env.REDIS_ENDPOINT || process.env.REDIS_URL || '').trim().replace(/\/+$/, '');
   public static readonly REDIS_PORT: number = Number(process.env.REDIS_PORT) || 6379;
   public static readonly REDIS_TOKEN: string = (process.env.REDIS_TOKEN || '').trim();
   public static readonly REDIS_READONLY_TOKEN: string = (process.env.REDIS_READONLY_TOKEN || '').trim();
+
+  public static readonly TURNSTILE_SITE_KEY: string = (process.env.TURNSTILE_SITE_KEY || process.env.VITE_TURNSTILE_SITE_KEY || '').trim();
+  public static readonly TURNSTILE_SECRET_KEY: string = (process.env.TURNSTILE_SECRET_KEY || '').trim();
+  public static readonly TURNSTILE_ENABLED: boolean = process.env.TURNSTILE_ENABLED !== 'false';
+  public static readonly TRUST_CLOUDFLARE_IP: boolean = process.env.TRUST_CLOUDFLARE_IP !== 'false';
 
   public static readonly CASSANDRA_CLIENT_ID: string = (process.env.CASSANDRA_CLIENT_ID || '').trim();
   public static readonly CASSANDRA_SECRET: string = (process.env.CASSANDRA_SECRET || '').trim();

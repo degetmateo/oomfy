@@ -1,15 +1,33 @@
+import { isIP } from 'net';
 import { Request } from 'express';
+import { Environment } from '../../config/Environment.js';
 
 export class ClientInfoParser {
-  public static extractClientIp(req: Request): string {
-    const rawIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
-    if (rawIp === '::1' || rawIp === '::ffff:127.0.0.1') {
+  private static normalizeIp(rawIp: string): string {
+    const trimmed = rawIp.trim();
+    if (trimmed === '::1' || trimmed === '::ffff:127.0.0.1') {
       return '127.0.0.1';
     }
-    if (rawIp.startsWith('::ffff:')) {
-      return rawIp.substring(7);
+    if (trimmed.startsWith('::ffff:')) {
+      return trimmed.substring(7);
     }
-    return rawIp;
+    return trimmed;
+  }
+
+  public static extractClientIp(req: Request): string {
+    if (Environment.TRUST_CLOUDFLARE_IP) {
+      const cfHeader = req.headers?.['cf-connecting-ip'];
+      const cfIp = Array.isArray(cfHeader) ? cfHeader[0] : cfHeader;
+      if (typeof cfIp === 'string') {
+        const candidate = cfIp.trim();
+        if (candidate && isIP(candidate) > 0) {
+          return this.normalizeIp(candidate);
+        }
+      }
+    }
+
+    const rawIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    return this.normalizeIp(rawIp);
   }
 
   public static parseDevicePlatform(userAgent?: string, displayMode?: string, secChUa?: string): string {

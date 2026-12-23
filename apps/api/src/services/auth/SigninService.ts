@@ -7,6 +7,8 @@ import { PasswordHasher } from '../../infrastructure/adapters/PasswordHasher.js'
 import { TokenService } from '../../infrastructure/adapters/TokenService.js';
 import { UnauthorizedError, ForbiddenError } from '../../errors/AppError.js';
 import { SystemSettingsService } from '../admin/SystemSettingsService.js';
+import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
+import { TrustScoreService } from '../security/TrustScoreService.js';
 
 const DUMMY_PASSWORD_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKxGhu5xJ9Q6S4Q7K6vT5u1p2B1R3yQ7rQ9y.';
 
@@ -76,6 +78,10 @@ export class SigninService {
       ip,
       platform: platform || 'Web',
       token: refreshToken,
+    });
+
+    BackgroundTaskDispatcher.dispatch(`trust-age-${user.id}`, async () => {
+      await TrustScoreService.evaluateAccountAgeBonus(user.id);
     });
 
     return {

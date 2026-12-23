@@ -5,6 +5,7 @@ import { PublicationMapper } from './PublicationMapper.js';
 import { PublicationTargetPopulator } from './PublicationTargetPopulator.js';
 import { PublicationInteractionDecorator } from './PublicationInteractionDecorator.js';
 import { buildOrderedSubthread, groupByParent, sameAuthor, sortDirectReplies, traceAuthorChain } from './SubthreadGraphHelper.js';
+import { ShadowbanVisibilityService } from '../../../services/security/ShadowbanVisibilityService.js';
 
 export class PublicationSubthreadResolver {
   private static async decorateList(items: Publication[], userId?: string): Promise<Publication[]> {
@@ -13,7 +14,14 @@ export class PublicationSubthreadResolver {
     return PublicationInteractionDecorator.decorate(populated, userId);
   }
 
-  private static async fetchThreadDescendants(col: Collection<any>, parentIds: string[], rootId?: string | null): Promise<Publication[]> {
+  private static async filterShadowbanned(items: Publication[], userId?: string): Promise<Publication[]> {
+    if (items.length === 0) return items;
+    const excluded = new Set(await ShadowbanVisibilityService.getExcludedIdsForViewer(userId));
+    if (excluded.size === 0) return items;
+    return items.filter((p) => !excluded.has(String(p.author?.id || '').toLowerCase()));
+  }
+
+  private static async fetchThreadDescendants(col: Collection<any>, parentIds: string[], rootId?: string | null, userId?: string): Promise<Publication[]> {
     const variants = Array.from(new Set(parentIds.flatMap((id) => MongoIdHelper.idVariants(id))));
     const rootVariants = rootId ? MongoIdHelper.idVariants(rootId) : [];
     const orClauses: any[] = [
@@ -23,13 +31,13 @@ export class PublicationSubthreadResolver {
       { root_publication_id: { $in: rootVariants.length > 0 ? rootVariants : variants } },
     ];
     const docs = await col.find({ type: 'reply', $or: orClauses }).sort({ created_at: 1, _id: 1 }).limit(300).toArray();
-    return docs.map(PublicationMapper.toDomain);
+    return this.filterShadowbanned(docs.map(PublicationMapper.toDomain), userId);
   }
 
   public static async attachAuthorThreadPreviews(col: Collection<any>, posts: Publication[], userId?: string, previewLimit = 2): Promise<Publication[]> {
     const candidates = posts.filter((p) => p.type === 'default' || p.type === 'quote');
     if (candidates.length === 0) return posts;
-    const allReplies = await this.fetchThreadDescendants(col, candidates.map((p) => p.id));
+    const allReplies = await this.fetchThreadDescendants(col, candidates.map((p) => p.id), undefined, userId);
     if (allReplies.length === 0) return posts;
 
     const previewPool: Publication[] = [];
@@ -55,8 +63,10 @@ export class PublicationSubthreadResolver {
     }).sort({ created_at: 1, _id: 1 }).limit(limit).toArray();
     if (docs.length === 0) return [];
 
-    const directReplies = await this.decorateList(docs.map(PublicationMapper.toDomain), userId);
-    const descendants = await this.fetchThreadDescendants(col, directReplies.map((r) => r.id), parentPub?.root_publication_id || targetId);
+    const visibleDirect = await this.filterShadowbanned(docs.map(PublicationMapper.toDomain), userId);
+    if (visibleDirect.length === 0) return [];
+    const directReplies = await this.decorateList(visibleDirect, userId);
+    const descendants = await this.fetchThreadDescendants(col, directReplies.map((r) => r.id), parentPub?.root_publication_id || targetId, userId);
     const byParent = groupByParent(descendants);
     const rootAuthor = parentPub?.author;
     const previewPool: Publication[] = [];
@@ -80,7 +90,7 @@ export class PublicationSubthreadResolver {
   }
 
   public static async getPaginatedSubthread(col: Collection<any>, pub: Publication, mode: 'author' | 'subthread', offset = 0, limit = 5, userId?: string) {
-    const descendants = await this.fetchThreadDescendants(col, [pub.id], mode === 'subthread' ? (pub.root_publication_id || pub.id) : pub.id);
+    const descendants = await this.fetchThreadDescendants(col, [pub.id], mode === 'subthread' ? (pub.root_publication_id || pub.id) : pub.id, userId);
     let rootAuthor = pub.author;
     if (mode === 'subthread' && (pub.root_publication_id || pub.parent_publication_id)) {
       const rootDoc = await col.findOne(MongoIdHelper.idFilter(pub.root_publication_id || pub.parent_publication_id!));

@@ -1,6 +1,35 @@
+export const SECURITY_ERROR_CODES = {
+  REQUIRE_TURNSTILE: 'REQUIRE_TURNSTILE',
+  TURNSTILE_FAILED: 'TURNSTILE_FAILED',
+  RATE_LIMIT_EXCEEDED: 'RATE_LIMIT_EXCEEDED',
+  DISPOSABLE_EMAIL_BLOCKED: 'DISPOSABLE_EMAIL_BLOCKED',
+  NEW_ACCOUNT_EXTERNAL_LINKS_BLOCKED: 'NEW_ACCOUNT_EXTERNAL_LINKS_BLOCKED',
+} as const;
+
+export type SecurityErrorCode = (typeof SECURITY_ERROR_CODES)[keyof typeof SECURITY_ERROR_CODES];
+
+export const TRUST_CONFIG = {
+  DEFAULT_SCORE: 50,
+  MIN_SCORE: 0,
+  MAX_SCORE: 100,
+  STEP_UP_THRESHOLD: 35,
+  SHADOWBAN_THRESHOLD: 15,
+  NEW_ACCOUNT_HOURS: 48,
+  NEW_ACCOUNT_LIMIT_MULTIPLIER: 0.3,
+  DELTAS: {
+    EMAIL_VERIFIED: 15,
+    ACCOUNT_AGE_WEEKLY: 5,
+    ACCOUNT_AGE_MAX: 25,
+    STEP_UP_PASSED: 10,
+    VELOCITY_VIOLATION: -20,
+    REPETITIVE_CONTENT: -25,
+    RATE_LIMIT_REPEATED: -10,
+  },
+} as const;
+
 export const CSP_DIRECTIVES: Record<string, string[]> = {
   defaultSrc: ["'self'"],
-  scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://static.cloudflareinsights.com', 'https://www.youtube.com'],
+  scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://static.cloudflareinsights.com', 'https://www.youtube.com', 'https://challenges.cloudflare.com'],
   styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
   fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
   imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
@@ -18,8 +47,9 @@ export const CSP_DIRECTIVES: Record<string, string[]> = {
     'https://*.onrender.com',
     'https://cloudflareinsights.com',
     'https://*.cloudflareinsights.com',
+    'https://challenges.cloudflare.com',
   ],
-  frameSrc: ["'self'", 'https://open.spotify.com', 'https://www.youtube.com', 'https://youtube.com', 'https://www.youtube-nocookie.com', 'https://www.tiktok.com'],
+  frameSrc: ["'self'", 'https://open.spotify.com', 'https://www.youtube.com', 'https://youtube.com', 'https://www.youtube-nocookie.com', 'https://www.tiktok.com', 'https://challenges.cloudflare.com'],
   workerSrc: ["'self'", 'blob:'],
   manifestSrc: ["'self'"],
   frameAncestors: ["'self'"],
@@ -40,7 +70,7 @@ export function buildCspHeader(directives: Record<string, string[]> = CSP_DIRECT
 export function buildDevCspHeader(): string {
   const devDirectives: Record<string, string[]> = {
     ...CSP_DIRECTIVES,
-    scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://www.youtube.com'],
+    scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://www.youtube.com', 'https://challenges.cloudflare.com'],
     connectSrc: ["'self'", 'blob:', 'data:', 'https:', 'http:', 'ws:', 'wss:'],
   };
   delete devDirectives.upgradeInsecureRequests;

@@ -3,6 +3,8 @@ import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, CheckCircle } from 'lucide-react';
 import { ApiClient } from '../services/api.js';
 import { PixelLogo } from '../components/icons/PixelLogo.js';
+import { TurnstileWidget } from '../components/security/TurnstileWidget.js';
+import { useTurnstileConfig } from '../hooks/useTurnstileConfig.js';
 
 export const ResetPasswordView: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -15,6 +17,9 @@ export const ResetPasswordView: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const { siteKey } = useTurnstileConfig();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,13 +40,20 @@ export const ResetPasswordView: React.FC = () => {
 
     setLoading(true);
     try {
-      await ApiClient.post('/auth/reset-password', {
-        token,
-        new_password: newPassword,
-      });
+      await ApiClient.post(
+        '/auth/reset-password',
+        {
+          token,
+          new_password: newPassword,
+          ...(turnstileToken ? { 'cf-turnstile-response': turnstileToken } : {}),
+        },
+        turnstileToken ? { headers: { 'X-Turnstile-Token': turnstileToken } } : undefined
+      );
       setSuccess(true);
     } catch (err) {
       setError((err as Error).message);
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -78,6 +90,12 @@ export const ResetPasswordView: React.FC = () => {
               <label htmlFor="reset-confirm-password" className="block text-xs font-semibold text-dark-muted mb-1">Confirmar Nueva Contraseña</label>
               <input id="reset-confirm-password" name="confirm_password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" enterKeyHint="done" required minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Repite tu nueva contraseña" className="w-full px-3 py-2 bg-dark-card border border-dark-border text-xs text-white focus:outline-none focus:border-brand-500 font-sans" />
             </div>
+            <TurnstileWidget
+              siteKey={siteKey}
+              resetKey={turnstileResetKey}
+              onVerify={setTurnstileToken}
+              onExpire={() => setTurnstileToken('')}
+            />
             <button type="submit" disabled={loading || !newPassword || !confirmPassword} className="w-full py-2.5 mt-2 font-bold text-xs bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black uppercase tracking-wider transition-colors pixel-button">
               {loading ? 'Restableciendo...' : 'Guardar nueva contraseña'}
             </button>

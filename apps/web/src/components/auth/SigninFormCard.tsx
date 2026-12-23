@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
+import { SECURITY_ERROR_CODES } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { PixelLogo } from '../icons/PixelLogo.js';
 import { PushNotificationService } from '../../services/PushNotificationService.js';
 import { PasswordRecoveryModal } from './PasswordRecoveryModal.js';
+import { TurnstileWidget } from '../security/TurnstileWidget.js';
+import { useTurnstileConfig } from '../../hooks/useTurnstileConfig.js';
 
 interface Props {
   onSwitchToSignup?: () => void;
@@ -21,13 +24,22 @@ export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState<'none' | 'password' | 'username'>('none');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [requireChallenge, setRequireChallenge] = useState(false);
+  const { siteKey } = useTurnstileConfig();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const res = await ApiClient.post<any>('/auth/signin', { username, password });
+      const payload = { username, password, ...(turnstileToken ? { 'cf-turnstile-response': turnstileToken } : {}) };
+      const res = await ApiClient.post<any>(
+        '/auth/signin',
+        payload,
+        turnstileToken ? { headers: { 'X-Turnstile-Token': turnstileToken } } : undefined
+      );
       setAuth(res.user, res.accessToken, res.refreshToken);
       let isStandalone = Boolean((navigator as any)?.standalone);
       try { if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') isStandalone ||= window.matchMedia('(display-mode: standalone)').matches; } catch {}
@@ -42,7 +54,11 @@ export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
         if (wantPush) navigate('/settings?tab=app');
       }
     } catch (err) {
-      setError((err as Error).message);
+      const httpErr = err as Error & { code?: string };
+      if (httpErr.code === SECURITY_ERROR_CODES.REQUIRE_TURNSTILE) setRequireChallenge(true);
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
+      setError(httpErr.message);
     } finally {
       setLoading(false);
     }
@@ -72,6 +88,14 @@ export const SigninFormCard: React.FC<Props> = ({ onSwitchToSignup }) => {
           <button type="button" onClick={() => setRecoveryMode('password')} className="text-brand-400 hover:underline">¿Olvidaste tu contraseña?</button>
           <button type="button" onClick={() => setRecoveryMode('username')} className="text-dark-muted hover:text-white hover:underline">¿Olvidaste tu usuario?</button>
         </div>
+        {(Boolean(siteKey) || requireChallenge) && (
+          <TurnstileWidget
+            siteKey={siteKey}
+            resetKey={turnstileResetKey}
+            onVerify={setTurnstileToken}
+            onExpire={() => setTurnstileToken('')}
+          />
+        )}
         <button type="submit" disabled={loading} className="w-full py-2.5 mt-2 font-bold text-xs bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black uppercase tracking-wider transition-colors pixel-button">
           {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
         </button>

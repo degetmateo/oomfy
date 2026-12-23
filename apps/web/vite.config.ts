@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { SECURITY_HEADER_VALUES, buildDevCspHeader } from '../../packages/shared/src/constants/security.js';
 
@@ -33,9 +33,16 @@ function securityHeadersPlugin() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const rootEnv = loadEnv(mode, path.resolve(process.cwd(), '../..'), '');
+  const turnstileSiteKey = (rootEnv.VITE_TURNSTILE_SITE_KEY || rootEnv.TURNSTILE_SITE_KEY || '').trim();
+
+  return {
   base: '/',
   plugins: [react(), securityHeadersPlugin()],
+  define: {
+    'import.meta.env.VITE_TURNSTILE_SITE_KEY': JSON.stringify(turnstileSiteKey),
+  },
   resolve: {
     alias: { '@oomfy/shared': fileURLToPath(new URL('../../packages/shared/src/index.ts', import.meta.url)) },
   },
@@ -72,4 +79,5 @@ export default defineConfig({
     },
   },
   test: { globals: true, environment: 'jsdom', setupFiles: './src/setupTests.ts' },
+  };
 });

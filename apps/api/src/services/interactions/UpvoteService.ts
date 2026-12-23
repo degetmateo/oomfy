@@ -8,6 +8,8 @@ import { MongoNotificationRepository } from '../../infrastructure/repositories/m
 import { SocketGateway } from '../../socket/SocketGateway.js';
 import { AffinityUpdateService } from '../topics/AffinityUpdateService.js';
 import { ForbiddenError, NotFoundError } from '../../errors/AppError.js';
+import { BackgroundTaskDispatcher } from '../../infrastructure/async/BackgroundTaskDispatcher.js';
+import { BehaviorDetectionService } from '../security/BehaviorDetectionService.js';
 
 export class UpvoteService {
   private static getCollection() {
@@ -50,6 +52,11 @@ export class UpvoteService {
 
     await MongoPublicationRepository.incrementCounters(pubId, { upvotes_count: 1 });
     AffinityUpdateService.dispatchInteraction(user.id, pub, 'upvote');
+    if (user.role !== 'admin') {
+      BackgroundTaskDispatcher.dispatch(`vel-like-${user.id}-${Date.now()}`, async () => {
+        await BehaviorDetectionService.checkVelocity(user.id, 'like');
+      });
+    }
     SocketGateway.broadcastPublicationInteraction({ postId: pubId, upvotes_count: currentUpvotes + 1 });
     await NotificationDispatcher.dispatch({
       recipientId: pub.author.id,

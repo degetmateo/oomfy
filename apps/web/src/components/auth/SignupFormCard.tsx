@@ -4,6 +4,9 @@ import { Eye, EyeOff } from 'lucide-react';
 import { PublicSignupConfig, UsernameSchema } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
 import { PixelLogo } from '../icons/PixelLogo.js';
+import { HoneypotField } from '../security/HoneypotField.js';
+import { TurnstileWidget } from '../security/TurnstileWidget.js';
+import { getTurnstileSiteKey, setRuntimeTurnstileSiteKey } from '../../config/turnstile.js';
 
 export const SignupFormCard: React.FC<{ onSwitchToSignin?: () => void }> = ({ onSwitchToSignin }) => {
   const [searchParams] = useSearchParams();
@@ -15,11 +18,23 @@ export const SignupFormCard: React.FC<{ onSwitchToSignin?: () => void }> = ({ on
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [siteKey, setSiteKey] = useState<string>(() => getTurnstileSiteKey());
 
   useEffect(() => {
     let active = true;
     ApiClient.get<{ success: boolean; data: PublicSignupConfig }>('/auth/signup-config')
-      .then((res) => { if (active && res?.data) setConfig(res.data); })
+      .then((res) => {
+        if (active && res?.data) {
+          setConfig(res.data);
+          if (res.data.turnstile_site_key) {
+            setRuntimeTurnstileSiteKey(res.data.turnstile_site_key);
+            setSiteKey(res.data.turnstile_site_key);
+          }
+        }
+      })
       .catch(() => {});
     return () => { active = false; };
   }, []);
@@ -34,12 +49,24 @@ export const SignupFormCard: React.FC<{ onSwitchToSignin?: () => void }> = ({ on
     if (!v.success) { setError(v.error.issues[0]?.message || 'Usuario inválido.'); return; }
     setLoading(true);
     try {
-      const payload: Record<string, any> = { ...formData, accepted_terms: true };
+      const payload: Record<string, any> = {
+        ...formData,
+        accepted_terms: true,
+        website_url: honeypot,
+        ...(turnstileToken ? { 'cf-turnstile-response': turnstileToken } : {}),
+      };
       if (inviteCode.trim()) payload.invite_code = inviteCode.trim();
-      await ApiClient.post('/auth/signup', payload);
+      await ApiClient.post(
+        '/auth/signup',
+        payload,
+        turnstileToken ? { headers: { 'X-Turnstile-Token': turnstileToken } } : undefined
+      );
       setSuccess(true);
-    } catch (err) { setError((err as Error).message); }
-    finally { setLoading(false); }
+    } catch (err) {
+      setError((err as Error).message);
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
+    } finally { setLoading(false); }
   };
 
   return (
@@ -84,6 +111,13 @@ export const SignupFormCard: React.FC<{ onSwitchToSignin?: () => void }> = ({ on
             <input id="signup-terms" name="accepted_terms" type="checkbox" required checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-0.5 accent-brand-500 w-4 h-4 flex-shrink-0 cursor-pointer" />
             <span>Acepto los <Link to="/terms" className="text-brand-400 font-bold hover:underline">Términos y Condiciones</Link> y la <Link to="/privacy" className="text-brand-400 font-bold hover:underline">Política de Privacidad</Link> de Oomfy.</span>
           </label>
+          <HoneypotField value={honeypot} onChange={setHoneypot} />
+          <TurnstileWidget
+            siteKey={siteKey}
+            resetKey={turnstileResetKey}
+            onVerify={setTurnstileToken}
+            onExpire={() => setTurnstileToken('')}
+          />
           <button type="submit" disabled={loading || !acceptedTerms || Boolean(config?.disable_signups)} className="w-full py-2.5 mt-1 font-bold text-xs bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black uppercase tracking-wider transition-colors pixel-button">{loading ? 'Creando cuenta...' : 'Registrarse'}</button>
         </form>
       )}

@@ -5,6 +5,7 @@ import { MongoAffinityRepository } from '../../infrastructure/repositories/mongo
 import { MongoBlockRepository } from '../../infrastructure/repositories/mongo/MongoBlockRepository.js';
 import { MongoFollowRepository } from '../../infrastructure/repositories/mongo/MongoFollowRepository.js';
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
+import { ShadowbanVisibilityService } from '../security/ShadowbanVisibilityService.js';
 import { ForYouBackfillHelper } from './ForYouBackfillHelper.js';
 import { ForYouCandidateRecall } from './ForYouCandidateRecall.js';
 import { ForYouHardFilter } from './ForYouHardFilter.js';
@@ -22,11 +23,16 @@ export class ForYouTimelineStrategy implements TimelineStrategy {
     const cache = this.getCache();
     const decoded = ctx.cursor ? TimelineCursorCodec.decode(ctx.cursor) : null;
 
+    const shadowExcluded = new Set(await ShadowbanVisibilityService.getExcludedIdsForViewer(ctx.userId));
+
     if (!decoded || decoded.mode === 'cache') {
       const offset = decoded?.mode === 'cache' ? decoded.offset : 0;
       const slice = await cache.getFeedSlice(ctx.userId, offset, ctx.limit);
       if (slice && slice.ids.length > 0) {
-        const items = await MongoPublicationRepository.findHydratedOrderedByIds(slice.ids, ctx.userId);
+        const rawItems = await MongoPublicationRepository.findHydratedOrderedByIds(slice.ids, ctx.userId);
+        const items = shadowExcluded.size > 0
+          ? rawItems.filter((p) => !shadowExcluded.has(String(p.author?.id || '').toLowerCase()))
+          : rawItems;
         const nextOffset = offset + slice.ids.length;
         const next_cursor = nextOffset < slice.total
           ? TimelineCursorCodec.encodeCache(nextOffset)
@@ -38,12 +44,13 @@ export class ForYouTimelineStrategy implements TimelineStrategy {
 
     const anchorMs = decoded?.mode === 'mongo' ? decoded.anchor_ts : Date.now();
     const anchorDate = new Date(anchorMs);
-    const [topTopics, authorScores, followedIds, blockedAuthorIds] = await Promise.all([
+    const [topTopics, authorScores, followedIds, rawBlockedAuthorIds] = await Promise.all([
       MongoAffinityRepository.getTopTopics(ctx.userId, 5),
       MongoAffinityRepository.getAuthorAffinities(ctx.userId, 100),
       MongoFollowRepository.getFollowedUserIds(ctx.userId),
       MongoBlockRepository.getBlockedRelationIds(ctx.userId),
     ]);
+    const blockedAuthorIds = new Set([...rawBlockedAuthorIds, ...shadowExcluded]);
     const topicScores = new Map(topTopics.map((t) => [t.topic_slug, t.score]));
 
     if (decoded?.mode === 'backfill') {
