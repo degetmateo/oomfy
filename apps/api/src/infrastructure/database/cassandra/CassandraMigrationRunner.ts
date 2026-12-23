@@ -1,6 +1,7 @@
 import { CassandraDatabase } from './CassandraDatabase.js';
 import { ALL_CASSANDRA_TABLE_SPECS } from './CassandraSchemas.js';
 import { MongoToCassandraChatMigrator } from './MongoToCassandraChatMigrator.js';
+import { CassandraChatLastMessageReconciler } from './CassandraChatLastMessageReconciler.js';
 
 export class CassandraMigrationRunner {
   private static ensured = false;
@@ -32,7 +33,8 @@ export class CassandraMigrationRunner {
   public static async run() {
     await this.ensureTables();
     const migrated = await MongoToCassandraChatMigrator.run();
+    const reconciled = await CassandraChatLastMessageReconciler.run();
     const verified = await MongoToCassandraChatMigrator.verify();
-    return { migrated, verified };
+    return { migrated, reconciled, verified };
   }
 }

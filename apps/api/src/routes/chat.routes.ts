@@ -7,7 +7,7 @@ import { imageFileFilter, validateUploadedImages } from '../middlewares/FileUplo
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
 import { TurnstileGuard } from '../middlewares/TurnstileGuard.js';
 import {
-  CreateChatSchema, SendMessageSchema, SendMessageAdminSchema, SharePublicationMessageSchema, EntityIdParamSchema, PaginationQuerySchema,
+  CreateChatSchema, SendMessageSchema, SendMessageAdminSchema, SharePublicationMessageSchema, ListChatsQuerySchema, EntityIdParamSchema, PaginationQuerySchema,
 } from '@oomfy/shared';
 
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: imageFileFilter });
@@ -16,8 +16,12 @@ const msgLimiter = createRateLimiter({ windowMs: 60_000, max: 60, prefix: 'chat-
 const stepUpGuard = TurnstileGuard.requireStepUpIfFlagged();
 
 router.use(AuthGuard.requireAuth);
+router.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 
-router.get('/', ChatController.listChats);
+router.get('/', ValidateRequest.query(ListChatsQuerySchema), ChatController.listChats);
 router.get('/unread-count', ChatController.getUnreadCount);
 router.get('/:id/messages', ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), ChatController.listMessages);
 router.post('/start', msgLimiter, ValidateRequest.body(CreateChatSchema), ChatController.getOrCreatePrivateChat);

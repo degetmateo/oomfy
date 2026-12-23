@@ -24,7 +24,7 @@ export const DesktopLayout: React.FC = () => {
       <main
         data-oomfy-nudge-target="true"
         className={`relative flex-1 min-w-0 ${
-          isChatsRoute ? 'max-w-none h-full overflow-hidden' : 'max-w-2xl min-h-screen pb-24'
+          isChatsRoute ? 'max-w-none h-full min-h-0 flex flex-col overflow-hidden' : 'max-w-2xl min-h-screen pb-24'
         } border-r border-dark-border`}
       >
         <PushReconnectBanner />

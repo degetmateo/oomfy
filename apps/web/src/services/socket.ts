@@ -13,6 +13,7 @@ export class SocketClient {
   private static viewingNotifications = false;
   private static lastEmittedPresenceKey: string | null = null;
   private static lastAuthRetryAt = 0;
+  private static globalSyncAttached = false;
 
   private static attachAuthErrorHandler(sock: Socket): void {
     if (typeof sock?.on !== 'function') return;
@@ -85,12 +86,15 @@ export class SocketClient {
   public static isViewingNotifications(): boolean { return this.viewingNotifications; }
   public static getTrackedChatIds(): string[] { return Array.from(this.joinedChatIds); }
   public static isConnected(): boolean { return Boolean(this.socket?.connected); }
+  public static setGlobalSyncAttached(attached: boolean): void { this.globalSyncAttached = attached; }
+  public static isGlobalSyncAttached(): boolean { return this.globalSyncAttached; }
 
   public static disconnect(): void {
     this.joinedChatIds.clear();
     this.activeChatId = null;
     this.viewingNotifications = false;
     this.lastEmittedPresenceKey = null;
+    this.globalSyncAttached = false;
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;

@@ -74,11 +74,16 @@ export function useChatMessages(chatId: string, currentUserId: string, scrollToB
   useEffect(() => {
     const lastMsg = messages[messages.length - 1], nextTailId = lastMsg?.id ?? null;
     if (nextTailId && nextTailId !== prevTailIdRef.current) {
+      const hadPreviousTail = prevTailIdRef.current !== null;
       prevTailIdRef.current = nextTailId;
       const isMine = lastMsg.sender_id === currentUserId;
+      const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
       if (isViewActiveRef.current) {
-        setTimeout(() => scrollToBottomRef.current('smooth', isMine), 30);
-        if (!isMine && !String(nextTailId).startsWith('temp-')) void markRead();
+        if (hadPreviousTail) setTimeout(() => scrollToBottomRef.current('smooth', isMine), 30);
+        if (!isMine && !String(nextTailId).startsWith('temp-')) {
+          if (isVisible) void markRead();
+          else hasPendingUnreadRef.current = true;
+        }
       } else if (!isMine && !String(nextTailId).startsWith('temp-')) {
         hasPendingUnreadRef.current = true;
       }
@@ -91,25 +96,44 @@ export function useChatMessages(chatId: string, currentUserId: string, scrollToB
     let active = true;
     setIsLoading(!chatIdentityMap.getMessages(chatId)?.length); setHasMore(chatIdentityMap.hasMore(chatId));
     void syncMessages(true, false);
-    const socket = SocketClient.getSocket(), joinAndSync = () => { socket.emit('join-chat', chatId); if (active) void syncMessages(false, true); };
+    const socket = SocketClient.getSocket();
+    const joinAndSync = () => {
+      socket.emit('join-chat', chatId);
+      if (active && isViewActiveRef.current) void syncMessages(false, true);
+    };
     SocketClient.trackChatRoom(chatId);
     if (isViewActiveRef.current) SocketClient.setActiveChat(chatId);
     socket.emit('join-chat', chatId);
 
     const handleMessage = (msg: any) => {
+      if (SocketClient.isGlobalSyncAttached()) return;
       if (msg?.chat_id?.toLowerCase() !== chatId.toLowerCase()) return;
       const isMine = msg.sender_id === currentUserId;
-      ChatController.receiveRealtimeMessage(msg, currentUserId, isViewActiveRef.current, queryClient);
-      if (isViewActiveRef.current && !isMine) void markRead();
+      const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
+      ChatController.receiveRealtimeMessage(msg, currentUserId, isViewActiveRef.current && isVisible, queryClient);
+      if (isViewActiveRef.current && !isMine) {
+        if (isVisible) void markRead();
+        else hasPendingUnreadRef.current = true;
+      }
     };
     const handleTyping = (d: { chatId: string; userId: string; username: string }) => {
+      if (SocketClient.isGlobalSyncAttached()) return;
       if (d?.chatId?.toLowerCase() === chatId.toLowerCase()) ChatController.receiveTyping(d, currentUserId);
     };
     const handleStopTyping = (d: { chatId: string; userId: string }) => {
+      if (SocketClient.isGlobalSyncAttached()) return;
       if (d?.chatId?.toLowerCase() === chatId.toLowerCase()) ChatController.receiveStopTyping(d, currentUserId);
     };
-    const handleDelete = ({ messageId }: { messageId: string }) => ChatController.receiveMessageDeleted(chatId, messageId, queryClient);
-    const onFallbackSync = () => { if (isViewActiveRef.current && document.visibilityState === 'visible' && !SocketClient.isConnected()) void syncMessages(false, true); };
+    const handleDelete = (d: { chatId?: string; messageId?: string }) => {
+      if (SocketClient.isGlobalSyncAttached()) return;
+      if (!d?.messageId || (d.chatId && d.chatId.toLowerCase() !== chatId.toLowerCase())) return;
+      ChatController.receiveMessageDeleted(chatId, d.messageId, queryClient);
+    };
+    const onFallbackSync = () => {
+      if (!isViewActiveRef.current || document.visibilityState !== 'visible') return;
+      if (hasPendingUnreadRef.current) void markRead();
+      if (!SocketClient.isConnected()) void syncMessages(false, true);
+    };
     const onClientSyncEvent = (e: Event) => {
       const detail = (e as CustomEvent<{ chatId?: string }>).detail;
       if (isViewActiveRef.current && detail?.chatId === chatId.toLowerCase()) { void markRead(); scrollToBottomRef.current('smooth', false); }

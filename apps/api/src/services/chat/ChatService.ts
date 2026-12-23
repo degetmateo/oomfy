@@ -39,27 +39,23 @@ export class ChatService {
     return { id: newChat.id, isNew: true };
   }
 
-  public static async listUserChats(userId: string) {
-    const chats = await CassandraChatRepository.listUserChats(userId);
+  private static async enrichChats(userId: string, chats: any[], unreadMap: Map<string, number>) {
     if (chats.length === 0) return chats;
     const peerIds = Array.from(
       new Set(
         chats
           .filter((c) => c.type === 'private')
-          .map((c) => c.participant_ids.find((pid) => pid !== userId))
+          .map((c) => c.participant_ids.find((pid: string) => pid !== userId))
           .filter((id): id is string => Boolean(id))
       )
     );
-    const [peers, unreadMap] = await Promise.all([
-      peerIds.length > 0 ? MongoMemberRepository.findManyByIds(peerIds) : Promise.resolve([]),
-      CassandraMessageRepository.countUnreadByChat(userId).catch(() => new Map<string, number>()),
-    ]);
+    const peers = peerIds.length > 0 ? await MongoMemberRepository.findManyByIds(peerIds) : [];
     const permMap = peers.length > 0 ? await ChatPrivacyService.evaluateBatch(userId, peers) : new Map();
 
     return chats.map((chat) => {
       const unread_count = unreadMap.get(chat.id) ?? 0;
       if (chat.type !== 'private') return { ...chat, unread_count, can_message: true, cannot_message_reason: null };
-      const peerId = chat.participant_ids.find((pid) => pid !== userId);
+      const peerId = chat.participant_ids.find((pid: string) => pid !== userId);
       const perm = peerId ? permMap.get(peerId) : undefined;
       return {
         ...chat,
@@ -68,5 +64,24 @@ export class ChatService {
         cannot_message_reason: perm && !perm.allowed ? (perm.message || null) : null,
       };
     });
+  }
+
+  public static async listUserChats(userId: string) {
+    const [chats, unreadMap] = await Promise.all([
+      CassandraChatRepository.listUserChats(userId),
+      CassandraMessageRepository.countUnreadByChat(userId).catch(() => new Map<string, number>()),
+    ]);
+    return this.enrichChats(userId, chats, unreadMap);
+  }
+
+  public static async listUserChatsPage(userId: string, options: { limit?: number; cursor?: string | null } = {}) {
+    const [page, unreadMap] = await Promise.all([
+      CassandraChatRepository.listUserChatsPage(userId, options),
+      CassandraMessageRepository.countUnreadByChat(userId).catch(() => new Map<string, number>()),
+    ]);
+    let totalUnread = 0;
+    for (const c of unreadMap.values()) totalUnread += c;
+    const chats = await this.enrichChats(userId, page.chats, unreadMap);
+    return { chats, hasMore: page.hasMore, nextCursor: page.nextCursor, totalUnread };
   }
 }

@@ -105,7 +105,7 @@ const CachedViewPaneBase: React.FC<{
       ref={handleRef}
       data-view-key={entry.key}
       aria-hidden={!isActive}
-      className={isActive ? (isChats ? 'spa-view-active h-full' : 'spa-view-active') : 'spa-view-inactive'}
+      className={isActive ? (isChats ? 'spa-view-active flex-1 min-h-0 h-full flex flex-col' : 'spa-view-active') : 'spa-view-inactive'}
     >
       <ViewActivityProvider isActive={isActive} viewKey={entry.key} isPersistent>
         <RouteErrorBoundary resetKey={entry.key} onNavigateHome={onNavigateHome}>

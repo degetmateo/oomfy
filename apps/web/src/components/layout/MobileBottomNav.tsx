@@ -8,7 +8,12 @@ import { buildMobileBottomNavItems } from '../../config/navigation.js';
 import { useNavBadges } from '../../hooks/useNavBadges.js';
 import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
 import { isEditableElement } from '../../hooks/virtualKeyboardHelpers.js';
-import { isMobileNavVisuallyLifted, isStandalonePwa } from '../../utils/iosStandaloneViewport.js';
+import {
+  isMobileNavVisuallyLifted,
+  isStandalonePwa,
+  isUserTouchScrolling,
+  isViewportNudgeActive,
+} from '../../utils/iosStandaloneViewport.js';
 import { scheduleMobileBottomNavRecovery, snapMobileBottomNav } from '../../utils/mobileViewportReset.js';
 
 const MobileBottomNavBase: React.FC = () => {
@@ -36,9 +41,11 @@ const MobileBottomNavBase: React.FC = () => {
     });
     const vv = window.visualViewport;
     const onViewportChange = () => {
-      if (isEditableElement(document.activeElement)) return;
+      if (isViewportNudgeActive() || isUserTouchScrolling() || isEditableElement(document.activeElement)) return;
       if (vv && vv.height < window.innerHeight - 60) return;
       const lifted = Boolean(navRef.current && isMobileNavVisuallyLifted(navRef.current));
+      const hasOffset = (window.scrollY || 0) > 0 || Boolean(vv && vv.offsetTop > 0);
+      if (!lifted && !hasOffset) return;
       snapMobileBottomNav(navRef.current, isChats, {
         forceStandaloneReflow: lifted || (standalone && Boolean(vv && vv.offsetTop > 0)),
       });
@@ -52,7 +59,7 @@ const MobileBottomNavBase: React.FC = () => {
       vv?.removeEventListener('scroll', onViewportChange);
       window.removeEventListener('pageshow', onViewportChange);
     };
-  }, [isAuthenticated, user, isMobileChatRoomOpen, location.pathname, location.search]);
+  }, [isAuthenticated, user, isMobileChatRoomOpen, location.pathname]);
 
   if (!isAuthenticated || !user || isMobileChatRoomOpen) return null;
 

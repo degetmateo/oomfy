@@ -7,6 +7,7 @@ import { useCloseOnViewInactive, useViewActive } from '../contexts/ViewActivityC
 import { useViewSearchParams } from './useViewSearchParams.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
+import { SocketClient } from '../services/socket.js';
 import { blurActiveEditable, scheduleMobileBottomNavRecovery } from '../utils/mobileViewportReset.js';
 
 export function useChatsController({ isMobile }: { isMobile: boolean }) {
@@ -21,8 +22,6 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
 
   const prevActiveRef = useRef(isViewActive);
   const prevRoomOpenRef = useRef(false);
-  const prevRecoveryOpenRef = useRef(false);
-  const recoveryRef = useRef<(() => void) | null>(null);
   const lastAppliedUrlChatIdRef = useRef<string | null>(queryChatId);
   const expectedUrlChatIdRef = useRef<string | null | undefined>(undefined);
   const isRoomOpen = Boolean(isMobile && isViewActive && selectedChatId);
@@ -35,10 +34,12 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
       lastAppliedUrlChatIdRef.current = queryChatId;
       return;
     }
-    if (queryChatId === lastAppliedUrlChatIdRef.current) return;
+    const prevUrlChatId = lastAppliedUrlChatIdRef.current;
+    if (queryChatId === prevUrlChatId) return;
     lastAppliedUrlChatIdRef.current = queryChatId;
     if (queryChatId) setSelectedChatId(queryChatId);
-  }, [isViewActive, queryChatId]);
+    else if (isMobile && prevUrlChatId) setSelectedChatId(null);
+  }, [isViewActive, queryChatId, isMobile]);
 
   useEffect(() => {
     const wasActive = prevActiveRef.current;
@@ -49,6 +50,10 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
   }, [isViewActive, navigationType, queryChatId, isMobile]);
 
   useLayoutEffect(() => {
+    SocketClient.setActiveChat(isViewActive && selectedChatId ? selectedChatId : null);
+  }, [isViewActive, selectedChatId]);
+
+  useLayoutEffect(() => {
     const wasRoomOpen = prevRoomOpenRef.current;
     prevRoomOpenRef.current = isRoomOpen;
     if (wasRoomOpen && !isRoomOpen) {
@@ -57,27 +62,16 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
     useUIStore.getState().setMobileChatRoomOpen(isRoomOpen);
   }, [isRoomOpen]);
 
-  useEffect(() => {
-    const wasOpen = prevRecoveryOpenRef.current;
-    prevRecoveryOpenRef.current = isRoomOpen;
-    if (wasOpen && !isRoomOpen) {
-      recoveryRef.current?.();
-      recoveryRef.current = scheduleMobileBottomNavRecovery({
-        resetScrollTop: isViewActive,
-        forceStandaloneReflow: true,
-      });
-    }
-  }, [isRoomOpen, isViewActive]);
-
   useEffect(() => () => {
     if (prevRoomOpenRef.current) {
       blurActiveEditable();
       scheduleMobileBottomNavRecovery({ resetScrollTop: false, forceStandaloneReflow: true });
     }
     useUIStore.getState().setMobileChatRoomOpen(false);
+    SocketClient.setActiveChat(null);
   }, []);
 
-  const { chats, isLoading, markChatOpened, typingChats } = useChatsList(user?.id, selectedChatId, isViewActive);
+  const { chats, isLoading, hasMoreChats, isLoadingMore, loadMoreChats, markChatOpened, typingChats } = useChatsList(user?.id, selectedChatId, isViewActive);
 
   const selectedChat =
     chats.find((c) => c.id?.toLowerCase() === selectedChatId?.toLowerCase()) ||
@@ -109,7 +103,7 @@ export function useChatsController({ isMobile }: { isMobile: boolean }) {
   const closeStartModal = useCallback(() => setIsStartOpen(false), []);
 
   return {
-    user, isViewActive, chats, isLoading, typingChats,
+    user, isViewActive, chats, isLoading, hasMoreChats, isLoadingMore, loadMoreChats, typingChats,
     selectedChatId, selectedChat, isStartOpen,
     openStartModal, closeStartModal, handleSelectChat, handleBackToInbox, getOtherParticipant,
   };

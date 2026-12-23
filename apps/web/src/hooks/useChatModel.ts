@@ -9,6 +9,12 @@ export function useChatsListModel(): any[] {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+export function useChatsPaginationModel(): { hasMore: boolean; nextCursor: string | null } {
+  const subscribe = useCallback((cb: () => void) => chatIdentityMap.subscribeChatsPagination(cb), []);
+  const getSnapshot = useCallback(() => chatIdentityMap.getChatsPagination(), []);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
 export function useChatModel(chatId?: string | null): any | undefined {
   const subscribe = useCallback(
     (cb: () => void) => (chatId ? chatIdentityMap.subscribeChat(chatId, cb) : () => {}),

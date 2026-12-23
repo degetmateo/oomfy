@@ -1,6 +1,27 @@
 import { isEditableElement } from '../hooks/virtualKeyboardHelpers.js';
 
 let lastReflowAt = 0;
+let nudgeActive = false;
+let touchActive = false;
+let touchListenersAttached = false;
+
+function ensureTouchTracker(): void {
+  if (touchListenersAttached || typeof window === 'undefined') return;
+  touchListenersAttached = true;
+  window.addEventListener('touchstart', () => { touchActive = true; }, { passive: true });
+  const endTouch = () => { touchActive = false; };
+  window.addEventListener('touchend', endTouch, { passive: true });
+  window.addEventListener('touchcancel', endTouch, { passive: true });
+}
+
+export function isViewportNudgeActive(): boolean {
+  return nudgeActive;
+}
+
+export function isUserTouchScrolling(): boolean {
+  ensureTouchTracker();
+  return touchActive;
+}
 
 export function isStandalonePwa(): boolean {
   if (typeof window === 'undefined') return false;
@@ -31,13 +52,18 @@ export function forceScrollNudge(targetY: number): void {
       window.scrollTo(0, top);
     }
   };
-  scrollInstant(nudgeY);
-  scrollInstant(normalizedTarget);
+  nudgeActive = true;
+  try {
+    scrollInstant(nudgeY);
+    scrollInstant(normalizedTarget);
+  } finally {
+    nudgeActive = false;
+  }
 }
 
 export function forceStandaloneWebKitReflow(resetScrollTop: boolean): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  if (isEditableElement(document.activeElement)) return false;
+  if (isEditableElement(document.activeElement) || isUserTouchScrolling()) return false;
 
   const now = Date.now();
   if (now >= lastReflowAt && now - lastReflowAt < 180) return false;

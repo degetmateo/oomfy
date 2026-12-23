@@ -1,3 +1,4 @@
+import { LIMITS } from '@oomfy/shared';
 import { CassandraDatabase } from '../../database/cassandra/CassandraDatabase.js';
 import { CASSANDRA_TABLES } from '../../database/cassandra/CassandraSchemas.js';
 import { ChatLastMessage, ChatParticipant, ChatRecord } from '../chat/ChatRepositoryTypes.js';
@@ -57,12 +58,47 @@ export class CassandraChatRepository {
     const rows = (await this.table(CASSANDRA_TABLES.USER_CHATS).find({ user_id: userId }).toArray())
       .filter((r) => Boolean(r?.chat_id && r?.type));
     rows.sort((a, b) =>
-      new Date(CassandraChatHelper.toIsoString(b.updated_at)).getTime() -
-      new Date(CassandraChatHelper.toIsoString(a.updated_at)).getTime()
+      CassandraChatHelper.getChatActivityMs(b) - CassandraChatHelper.getChatActivityMs(a) ||
+      String(b.chat_id).localeCompare(String(a.chat_id))
     );
     const allIds = rows.flatMap((r) => (Array.isArray(r.participant_ids) ? r.participant_ids.map(String) : []));
     const memberMap = await CassandraChatHelper.hydrateMembersMap(allIds);
     return rows.map((r) => CassandraChatMapper.mapChatRow(r, memberMap));
+  }
+
+  public static async listUserChatsPage(
+    userId: string,
+    options: { limit?: number; cursor?: string | null } = {}
+  ): Promise<{ chats: ChatRecord[]; hasMore: boolean; nextCursor: string | null }> {
+    const limit = Math.min(Math.max(1, Math.floor(options.limit || LIMITS.CHATS_PAGE_LIMIT_DEFAULT)), LIMITS.CHATS_PAGE_LIMIT_MAX);
+    const parsedCursor = CassandraChatHelper.parseChatCursor(options.cursor);
+    const rows = (await this.table(CASSANDRA_TABLES.USER_CHATS).find({ user_id: userId }).toArray())
+      .filter((r) => Boolean(r?.chat_id && r?.type))
+      .map((row) => ({
+        row,
+        chatId: String(row.chat_id),
+        activityMs: CassandraChatHelper.getChatActivityMs(row),
+      }))
+      .sort((a, b) => b.activityMs - a.activityMs || b.chatId.localeCompare(a.chatId));
+
+    const filtered = parsedCursor
+      ? rows.filter((item) =>
+          item.activityMs < parsedCursor.ts ||
+          (item.activityMs === parsedCursor.ts && item.chatId.localeCompare(parsedCursor.id) < 0)
+        )
+      : rows;
+
+    const sliced = filtered.slice(0, limit + 1);
+    const hasMore = sliced.length > limit;
+    const pageItems = sliced.slice(0, limit);
+    const allIds = pageItems.flatMap((item) =>
+      Array.isArray(item.row.participant_ids) ? item.row.participant_ids.map(String) : []
+    );
+    const memberMap = await CassandraChatHelper.hydrateMembersMap(allIds);
+    const chats = pageItems.map((item) => CassandraChatMapper.mapChatRow(item.row, memberMap));
+    const tail = pageItems[pageItems.length - 1];
+    const nextCursor = hasMore && tail ? CassandraChatHelper.encodeChatCursor(tail.activityMs, tail.chatId) : null;
+    return { chats, hasMore, nextCursor };
   }
 
   public static async updateLastMessage(chatId: string, lastMessage: ChatLastMessage | null, participantIds?: string[]): Promise<void> {

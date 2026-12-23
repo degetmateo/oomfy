@@ -12,6 +12,9 @@ export const MobileChatsView: React.FC = () => {
     isViewActive,
     chats,
     isLoading,
+    hasMoreChats,
+    isLoadingMore,
+    loadMoreChats,
     typingChats,
     selectedChatId,
     selectedChat,
@@ -44,6 +47,10 @@ export const MobileChatsView: React.FC = () => {
           isLoading={isLoading}
           selectedChatId={selectedChatId}
           typingChats={typingChats}
+          hasMoreChats={hasMoreChats}
+          isLoadingMore={isLoadingMore}
+          onLoadMore={loadMoreChats}
+          isHidden={isInboxHidden}
           getOtherParticipant={getOtherParticipant}
           onSelectChat={handleSelectChat}
           onOpenNewChat={openStartModal}

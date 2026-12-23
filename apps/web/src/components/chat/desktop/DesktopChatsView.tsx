@@ -10,7 +10,7 @@ import { ChatThreadPane } from '../ChatThreadPane.js';
 export const DesktopChatsView: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const {
-    user, isViewActive, chats, isLoading, typingChats,
+    user, isViewActive, chats, isLoading, hasMoreChats, isLoadingMore, loadMoreChats, typingChats,
     selectedChatId, selectedChat, isStartOpen,
     openStartModal, closeStartModal, handleSelectChat, handleBackToInbox, getOtherParticipant,
   } = useChatsController({ isMobile: false });
@@ -35,6 +35,9 @@ export const DesktopChatsView: React.FC = () => {
         isLoading={isLoading}
         selectedChatId={selectedChatId}
         typingChats={typingChats}
+        hasMoreChats={hasMoreChats}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={loadMoreChats}
         width={sidebarWidth}
         showMobileDrawerTrigger={false}
         getOtherParticipant={getOtherParticipant}

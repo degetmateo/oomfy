@@ -35,6 +35,33 @@ export class CassandraChatHelper {
     return `${String(ms).padStart(15, '0')}#\uffff`;
   }
 
+  public static getChatActivityMs(row: Record<string, any>): number {
+    const rawLast = this.parseJsonSafe<{ created_at?: string | null } | null>(row.last_message_json, null);
+    const lastMs = rawLast?.created_at ? Date.parse(rawLast.created_at) : 0;
+    const updatedMs = row.updated_at ? Date.parse(this.toIsoString(row.updated_at)) : 0;
+    const createdMs = row.created_at ? Date.parse(this.toIsoString(row.created_at)) : 0;
+    return Math.max(
+      Number.isFinite(lastMs) ? lastMs : 0,
+      Number.isFinite(updatedMs) ? updatedMs : 0,
+      Number.isFinite(createdMs) ? createdMs : 0
+    );
+  }
+
+  public static encodeChatCursor(activityMs: number, chatId: string): string {
+    return `${Math.max(0, Math.floor(activityMs))}|${chatId}`;
+  }
+
+  public static parseChatCursor(cursor?: string | null): { ts: number; id: string } | null {
+    if (!cursor || typeof cursor !== 'string') return null;
+    const sep = cursor.indexOf('|');
+    if (sep <= 0 || sep >= cursor.length - 1) return null;
+    const tsRaw = cursor.slice(0, sep).trim();
+    const id = cursor.slice(sep + 1).trim();
+    if (!/^\d+$/.test(tsRaw) || !id) return null;
+    const ts = Number(tsRaw);
+    return Number.isSafeInteger(ts) && ts >= 0 ? { ts, id } : null;
+  }
+
   public static parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
     if (!raw || typeof raw !== 'string') return fallback;
     try {

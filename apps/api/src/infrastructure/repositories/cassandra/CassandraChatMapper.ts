@@ -17,11 +17,14 @@ export class CassandraChatMapper {
       };
     });
     const rawLast = CassandraChatHelper.parseJsonSafe<ChatLastMessage | null>(row.last_message_json, null);
+    const rawUpdatedIso = CassandraChatHelper.toIsoString(row.updated_at);
+    const lastCreatedIso = rawLast?.created_at ? CassandraChatHelper.toIsoString(rawLast.created_at) : null;
+    const updatedAt = lastCreatedIso && Date.parse(lastCreatedIso) > Date.parse(rawUpdatedIso) ? lastCreatedIso : rawUpdatedIso;
     return {
       id: String(row.chat_id), type: row.type === 'group' ? 'group' : 'private',
       participant_ids: Array.isArray(row.participant_ids) ? row.participant_ids.map(String) : [],
       participants, last_message: rawLast ? { ...rawLast, id: String(rawLast.id), sender_id: String(rawLast.sender_id) } : null,
-      created_at: CassandraChatHelper.toIsoString(row.created_at), updated_at: CassandraChatHelper.toIsoString(row.updated_at),
+      created_at: CassandraChatHelper.toIsoString(row.created_at), updated_at: updatedAt,
     };
   }
 

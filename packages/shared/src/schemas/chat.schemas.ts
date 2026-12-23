@@ -58,6 +58,12 @@ export const SharePublicationMessageSchema = z.object({
     .default(''),
 });
 
+export const ListChatsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(LIMITS.CHATS_PAGE_LIMIT_MAX).optional(),
+  cursor: z.preprocess(emptyToNull, z.string().trim().max(128).nullable().optional()),
+});
+
 export type CreateChatInput = z.infer<typeof CreateChatSchema>;
 export type SendMessageInput = z.infer<typeof SendMessageSchema>;
 export type SharePublicationMessageInput = z.infer<typeof SharePublicationMessageSchema>;
+export type ListChatsQueryInput = z.infer<typeof ListChatsQuerySchema>;

@@ -50,15 +50,21 @@ export function useRealtimeSync(): void {
     wasAuthRef.current = true;
 
     const socket = SocketClient.getSocket(useAuthStore.getState().token || undefined);
-    const syncBadgesAndLists = () => {
+    SocketClient.setGlobalSyncAttached(true);
+    const syncBadgesAndLists = (force = false) => {
       const now = Date.now();
-      if (now - lastSyncAtRef.current < 1500) return;
+      if (!force && now - lastSyncAtRef.current < 1500) return;
       lastSyncAtRef.current = now;
       queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
       queryClient.invalidateQueries({ queryKey: ['notifications-infinite-list'] });
       queryClient.invalidateQueries({ queryKey: ['unread-messages-count'] });
       queryClient.invalidateQueries({ queryKey: ['chats'] });
       queryClient.invalidateQueries({ queryKey: ['online-following'] });
+    };
+    const syncChatsIfStale = () => {
+      if (chatIdentityMap.isChatsStale(3_000)) {
+        void ChatController.fetchChats(queryClient).catch(() => {});
+      }
     };
 
     const emitLeave = () => {
@@ -179,6 +185,7 @@ export function useRealtimeSync(): void {
         wasAwayRef.current = false;
         SocketClient.emitPresence(true, true);
         syncBadgesAndLists();
+        syncChatsIfStale();
         if (wasAway) void sendReturn(false);
       }
     };
@@ -188,19 +195,23 @@ export function useRealtimeSync(): void {
         wasAwayRef.current = false;
         SocketClient.emitPresence(true, true);
         syncBadgesAndLists();
+        syncChatsIfStale();
         void sendReturn(false);
       }
     };
     const onOnline = () => {
       wasAwayRef.current = false;
       SocketClient.emitPresence(true, true);
-      syncBadgesAndLists();
+      syncBadgesAndLists(true);
+      syncChatsIfStale();
       void sendReturn(true);
     };
     const onConnect = () => {
       SocketClient.emitPresence(true);
-      syncBadgesAndLists();
+      syncBadgesAndLists(true);
+      syncChatsIfStale();
     };
+    const onWindowFocus = () => syncBadgesAndLists();
 
     socket.on('notification', onNotification);
     socket.on('publication-interaction-updated', onInteraction);
@@ -215,12 +226,13 @@ export function useRealtimeSync(): void {
     socket.on('delete-message', onDeleteMessage);
     socket.on('client:sync', onClientSync);
     socket.on('connect', onConnect);
-    window.addEventListener('focus', syncBadgesAndLists);
+    window.addEventListener('focus', onWindowFocus);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
     window.addEventListener('online', onOnline);
     return () => {
+      SocketClient.setGlobalSyncAttached(false);
       socket.off('notification', onNotification);
       socket.off('publication-interaction-updated', onInteraction);
       socket.off('publication-poll-updated', onPollUpdated);
@@ -234,7 +246,7 @@ export function useRealtimeSync(): void {
       socket.off('delete-message', onDeleteMessage);
       socket.off('client:sync', onClientSync);
       socket.off('connect', onConnect);
-      window.removeEventListener('focus', syncBadgesAndLists);
+      window.removeEventListener('focus', onWindowFocus);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('pageshow', onPageShow);

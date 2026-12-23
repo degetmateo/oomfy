@@ -9,20 +9,24 @@ export function applyRealtimeMessage(
   isChatActive: boolean,
   queryClient: QueryClient | null | undefined,
   bumpEpoch: () => void,
-  syncUnread: (qc?: QueryClient | null) => void
+  syncUnread: (qc?: QueryClient | null) => void,
+  refreshChats?: (qc?: QueryClient | null) => Promise<unknown>
 ): { alreadyKnown: boolean; existed: boolean } {
   if (!msg?.chat_id || !msg?.id) return { alreadyKnown: false, existed: false };
   const alreadyKnown = chatIdentityMap.hasMessage(msg.chat_id, msg.id);
   const existed = chatIdentityMap.receiveRealtimeMessage(msg, userId, isChatActive);
-  const syncedQuery = queryClient ? syncChatListQueryOnMessage(queryClient, msg, userId, isChatActive ? msg.chat_id : null, alreadyKnown) : false;
-  if (queryClient && (!existed || (!alreadyKnown && !syncedQuery))) {
+  if (alreadyKnown) return { alreadyKnown: true, existed };
+  const syncedQuery = queryClient ? syncChatListQueryOnMessage(queryClient, msg, userId, isChatActive ? msg.chat_id : null, false) : false;
+  if (!existed && refreshChats) {
+    void refreshChats(queryClient).catch(() => {});
+  } else if (queryClient && !syncedQuery) {
     queryClient.invalidateQueries({ queryKey: ['chats'] });
   }
-  if (queryClient && !alreadyKnown && !isChatActive && msg.sender_id !== userId) {
+  if (queryClient && !isChatActive && msg.sender_id !== userId) {
     bumpEpoch();
     syncUnread(queryClient);
   }
-  return { alreadyKnown, existed };
+  return { alreadyKnown: false, existed };
 }
 
 export function applyClientSyncPayload(
@@ -46,6 +50,6 @@ export function applyClientSyncPayload(
     for (const m of msgs) chatIdentityMap.upsertMessage(cid, m);
     if (activeCid && cid.toLowerCase() === activeCid) addedToActive = true;
   }
-  if (missedEntries.length > 0) void refreshChats(queryClient).catch(() => {});
+  void refreshChats(queryClient).catch(() => {});
   return addedToActive;
 }

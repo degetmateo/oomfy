@@ -45,3 +45,11 @@ export interface Chat {
   cannot_message_reason?: string | null;
 }
 
+export interface ChatsListPageResponse {
+  success: boolean;
+  data: Chat[];
+  hasMore?: boolean;
+  nextCursor?: string | null;
+  totalUnread?: number;
+}
+

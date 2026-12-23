@@ -1,16 +1,19 @@
 import { QueryClient } from '@tanstack/react-query';
-import { ClientSyncPayload } from '@oomfy/shared';
+import { ChatsListPageResponse, ClientSyncPayload, LIMITS } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { clearUnreadInChatsQuery, runBounded, selectChatsNeedingMessageSync } from './chatSyncHelpers.js';
 import { applyClientSyncPayload, applyRealtimeMessage } from './chatRealtimeHelpers.js';
 
+type ChatsPageResult = Omit<ChatsListPageResponse, 'data'> & { data: any[] };
 interface FetchMessagesOptions { limit?: number; markRead?: boolean; force?: boolean; queryClient?: QueryClient | null; }
 interface SyncOnEnterOptions { userId?: string; selectedChatId?: string | null; isViewActive: boolean; forceChats?: boolean; }
 
 export class ChatController {
-  private static inFlightChats: Promise<{ success: boolean; data: any[] }> | null = null;
+  private static inFlightChats: Promise<ChatsPageResult> | null = null;
+  private static inFlightMoreChats: Promise<ChatsPageResult> | null = null;
   private static inFlightMessages = new Map<string, Promise<any[]>>();
+  private static inFlightMarkRead = new Map<string, Promise<void>>();
   private static pendingMarkRead = new Set<string>();
   private static unreadEpoch = 0;
 
@@ -21,25 +24,55 @@ export class ChatController {
     else queryClient.invalidateQueries({ queryKey: ['unread-messages-count'] });
   }
 
-  public static async fetchChats(queryClient?: QueryClient | null): Promise<{ success: boolean; data: any[] }> {
+  public static async fetchChats(queryClient?: QueryClient | null): Promise<ChatsPageResult> {
     if (this.inFlightChats) return this.inFlightChats;
     const req = (async () => {
       const fetchedAt = Date.now(), epoch = this.unreadEpoch;
-      const res = await ApiClient.get<{ success: boolean; data: any[] }>('/chats');
+      const res = await ApiClient.get<ChatsPageResult>('/chats');
       const list = Array.isArray(res?.data) ? res.data : [];
       chatIdentityMap.ingestChats(list, fetchedAt, true);
+      chatIdentityMap.setChatsPagination(Boolean(res?.hasMore), res?.nextCursor ?? null, true);
+      const mergedChats = chatIdentityMap.getChats();
       if (queryClient) {
-        queryClient.setQueryData(['chats'], res);
-        if (list.length > 0 && list.every((c) => typeof c?.unread_count === 'number') && epoch === this.unreadEpoch) {
-          const total = list.reduce((sum, c) => sum + Math.max(0, c.unread_count || 0), 0);
-          chatIdentityMap.setUnreadCount(total);
-          queryClient.setQueryData(['unread-messages-count'], { success: true, count: total });
+        queryClient.setQueryData(['chats'], { ...res, data: mergedChats });
+        if (epoch === this.unreadEpoch) {
+          if (!res?.hasMore && mergedChats.length > 0 && mergedChats.every((c) => typeof c?.unread_count === 'number')) {
+            const total = mergedChats.reduce((sum, c) => sum + Math.max(0, c.unread_count || 0), 0);
+            chatIdentityMap.setUnreadCount(total);
+            queryClient.setQueryData(['unread-messages-count'], { success: true, count: total });
+          } else if (typeof res?.totalUnread === 'number') {
+            const total = Math.max(0, res.totalUnread);
+            chatIdentityMap.setUnreadCount(total);
+            queryClient.setQueryData(['unread-messages-count'], { success: true, count: total });
+          } else if (mergedChats.length > 0 && mergedChats.every((c) => typeof c?.unread_count === 'number')) {
+            const total = mergedChats.reduce((sum, c) => sum + Math.max(0, c.unread_count || 0), 0);
+            chatIdentityMap.setUnreadCount(total);
+            queryClient.setQueryData(['unread-messages-count'], { success: true, count: total });
+          }
         }
       }
-      return res;
+      return { ...res, data: mergedChats };
     })();
     this.inFlightChats = req;
     try { return await req; } finally { this.inFlightChats = null; }
+  }
+
+  public static async loadMoreChats(queryClient?: QueryClient | null): Promise<ChatsPageResult> {
+    const { hasMore, nextCursor } = chatIdentityMap.getChatsPagination();
+    if (!hasMore || !nextCursor) return { success: true, data: [], hasMore: false, nextCursor: null };
+    if (this.inFlightMoreChats) return this.inFlightMoreChats;
+    const req = (async () => {
+      const fetchedAt = Date.now();
+      const url = `/chats?limit=${LIMITS.CHATS_PAGE_LIMIT_DEFAULT}&cursor=${encodeURIComponent(nextCursor)}`;
+      const res = await ApiClient.get<ChatsPageResult>(url);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      chatIdentityMap.ingestChats(list, fetchedAt, true);
+      chatIdentityMap.setChatsPagination(Boolean(res?.hasMore), res?.nextCursor ?? null, false);
+      queryClient?.setQueryData(['chats'], { ...res, data: chatIdentityMap.getChats() });
+      return { ...res, data: list };
+    })();
+    this.inFlightMoreChats = req;
+    try { return await req; } finally { this.inFlightMoreChats = null; }
   }
 
   public static async fetchUnreadCount(): Promise<{ success: boolean; count: number }> {
@@ -51,11 +84,19 @@ export class ChatController {
 
   public static async markChatAsRead(chatId: string, queryClient?: QueryClient | null): Promise<void> {
     if (!chatId) return;
+    const key = chatId.toLowerCase();
     this.unreadEpoch += 1;
     chatIdentityMap.markChatRead(chatId);
     clearUnreadInChatsQuery(queryClient, chatId);
     this.syncUnreadQuery(queryClient);
-    await ApiClient.post(`/chats/${chatId}/read`).then(() => this.syncUnreadQuery(queryClient)).catch(() => {});
+    const existing = this.inFlightMarkRead.get(key);
+    if (existing) return existing;
+    const req = ApiClient.post(`/chats/${chatId}/read`)
+      .then(() => this.syncUnreadQuery(queryClient))
+      .catch(() => {})
+      .finally(() => { this.inFlightMarkRead.delete(key); });
+    this.inFlightMarkRead.set(key, req);
+    return req;
   }
 
   public static async fetchMessages(chatId: string, options: FetchMessagesOptions = {}): Promise<any[]> {
@@ -74,7 +115,7 @@ export class ChatController {
       const res = await ApiClient.get<{ success: boolean; data: any[] }>(`/chats/${chatId}/messages?limit=${limit}${queryMark}`);
       const list = (res?.data || []).filter((m: any) => m && typeof m === 'object' && m.id);
       const cached = chatIdentityMap.getMessages(chatId) || [];
-      const pending = cached.filter((m) => m.deliveryState || new Date(m.created_at).getTime() > startedAt);
+      const pending = cached.filter((m) => m.deliveryState || chatIdentityMap.getLocalReceivedAt(m.id) >= startedAt);
       chatIdentityMap.ingestMessages(chatId, list, 'replace', startedAt, true, list.length >= limit);
       pending.forEach((m) => chatIdentityMap.upsertMessage(chatId, m));
       if (this.pendingMarkRead.has(key)) {
@@ -134,7 +175,15 @@ export class ChatController {
   }
 
   public static receiveRealtimeMessage(msg: any, userId: string | undefined, isChatActive: boolean, queryClient?: QueryClient | null) {
-    return applyRealtimeMessage(msg, userId, isChatActive, queryClient, () => { this.unreadEpoch += 1; }, (qc) => this.syncUnreadQuery(qc));
+    return applyRealtimeMessage(
+      msg,
+      userId,
+      isChatActive,
+      queryClient,
+      () => { this.unreadEpoch += 1; },
+      (qc) => this.syncUnreadQuery(qc),
+      (qc) => this.fetchChats(qc)
+    );
   }
   public static receiveTyping(d: { chatId?: string; userId?: string; username?: string }, currentUserId?: string): void {
     if (d?.chatId && d.username && d.userId !== currentUserId) chatIdentityMap.setTyping(d.chatId, d.username);

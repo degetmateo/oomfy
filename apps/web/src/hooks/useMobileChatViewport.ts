@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { clearTimerList, isEditableElement, resetWindowScrollTop } from './virtualKeyboardHelpers.js';
 import { blurActiveEditable } from '../utils/mobileViewportReset.js';
-import { forceScrollNudge, forceStandaloneWebKitReflow, isStandalonePwa } from '../utils/iosStandaloneViewport.js';
+import {
+  forceScrollNudge,
+  forceStandaloneWebKitReflow,
+  isStandalonePwa,
+  isUserTouchScrolling,
+  isViewportNudgeActive,
+} from '../utils/iosStandaloneViewport.js';
 
 interface Options {
   enabled: boolean;
@@ -34,6 +40,7 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
     else resetWindowScrollTop();
 
     let rafId = 0;
+    let hadKeyboardOpen = false;
     const focusTimers: Array<ReturnType<typeof setTimeout>> = [];
     const blurTimers: Array<ReturnType<typeof setTimeout>> = [];
 
@@ -62,8 +69,10 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       const wasKeyboardOpen = prevStateRef.current.keyboardOpen;
       const prevHeight = prevStateRef.current.height;
       prevStateRef.current = { keyboardOpen: nextKeyboardOpen, height: vvHeight };
+      if (nextKeyboardOpen) hadKeyboardOpen = true;
 
       if (wasKeyboardOpen && !nextKeyboardOpen) {
+        hadKeyboardOpen = false;
         if (standalone) forceStandaloneWebKitReflow(true);
         else resetWindowScrollTop();
       }
@@ -99,12 +108,15 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       clearTimerList(focusTimers);
       clearTimerList(blurTimers);
       const settle = (triggerReflow: boolean) => {
-        if (!isEditableElement(document.activeElement)) {
-          if (isStandalonePwa()) {
-            if (triggerReflow) forceStandaloneWebKitReflow(true);
-            else forceScrollNudge(0);
-          } else {
-            resetWindowScrollTop();
+        if (!isEditableElement(document.activeElement) && !isUserTouchScrolling()) {
+          const hasOffset = (window.scrollY || 0) > 0 || (window.visualViewport?.offsetTop || 0) > 0;
+          if (hadKeyboardOpen || hasOffset) {
+            if (isStandalonePwa()) {
+              if (triggerReflow) forceStandaloneWebKitReflow(true);
+              else forceScrollNudge(0);
+            } else {
+              resetWindowScrollTop();
+            }
           }
         }
         sync();
@@ -127,7 +139,7 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
     sync();
 
     const vv = window.visualViewport;
-    const onVvEvent = () => sync();
+    const onVvEvent = () => { if (!isViewportNudgeActive()) sync(); };
     vv?.addEventListener('resize', onVvEvent);
     vv?.addEventListener('scroll', onVvEvent);
     window.addEventListener('resize', onVvEvent);

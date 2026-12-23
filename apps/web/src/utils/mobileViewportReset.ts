@@ -5,7 +5,11 @@ import {
   isIOSDevice,
   isMobileNavVisuallyLifted,
   isStandalonePwa,
+  isUserTouchScrolling,
+  isViewportNudgeActive,
 } from './iosStandaloneViewport.js';
+
+let activeRecoveryCancel: (() => void) | null = null;
 
 export function blurActiveEditable(): void {
   if (typeof document === 'undefined') return;
@@ -35,27 +39,37 @@ export function snapMobileBottomNav(
 
   const standalone = isStandalonePwa();
   const vv = window.visualViewport;
-  if (resetScrollTop) {
+  const nav = navEl || document.querySelector<HTMLElement>('.mobile-bottom-nav');
+  const lifted = Boolean(nav && isMobileNavVisuallyLifted(nav));
+  const hasWindowOffset = (window.scrollY || 0) > 0 || Boolean(vv && vv.offsetTop > 0);
+  if (resetScrollTop && (hasWindowOffset || lifted)) {
     if (standalone || isIOSDevice()) {
       forceScrollNudge(0);
     } else {
       resetWindowScrollTop();
     }
-  } else if (vv && vv.offsetTop > 0) {
+  } else if (!resetScrollTop && vv && vv.offsetTop > 0) {
     forceScrollNudge(window.scrollY || 0);
   }
 
-  if (options?.forceStandaloneReflow && standalone && !isEditableElement(document.activeElement)) {
+  if (
+    options?.forceStandaloneReflow &&
+    standalone &&
+    !isEditableElement(document.activeElement) &&
+    !isUserTouchScrolling() &&
+    (lifted || hasWindowOffset)
+  ) {
     forceStandaloneWebKitReflow(resetScrollTop);
   }
 
-  const nav = navEl || document.querySelector<HTMLElement>('.mobile-bottom-nav');
   if (!nav) return;
-  nav.style.bottom = '1px';
-  nav.style.transform = 'none';
-  void nav.offsetHeight;
-  nav.style.bottom = '0px';
-  nav.style.transform = '';
+  if (lifted || nav.style.bottom !== '0px' || nav.style.transform !== '') {
+    nav.style.bottom = '1px';
+    nav.style.transform = 'none';
+    void nav.offsetHeight;
+    nav.style.bottom = '0px';
+    nav.style.transform = '';
+  }
 }
 
 export function scheduleMobileBottomNavRecovery(options?: {
@@ -64,6 +78,7 @@ export function scheduleMobileBottomNavRecovery(options?: {
   forceStandaloneReflow?: boolean;
 }): () => void {
   if (typeof window === 'undefined') return () => {};
+  activeRecoveryCancel?.();
   const navEl = options?.navEl ?? null;
   const resetScrollTop = Boolean(options?.resetScrollTop);
   const allowReflow = Boolean(options?.forceStandaloneReflow || isStandalonePwa());
@@ -71,6 +86,7 @@ export function scheduleMobileBottomNavRecovery(options?: {
   let rafId = 0;
 
   const runSnap = (triggerReflow: boolean) => {
+    if (isViewportNudgeActive() || isUserTouchScrolling()) return;
     const nav = navEl || document.querySelector<HTMLElement>('.mobile-bottom-nav');
     const lifted = Boolean(nav && isMobileNavVisuallyLifted(nav));
     snapMobileBottomNav(navEl, resetScrollTop, {
@@ -90,7 +106,7 @@ export function scheduleMobileBottomNavRecovery(options?: {
 
   const vv = window.visualViewport;
   const onViewportEvent = () => {
-    if (!vv) return;
+    if (!vv || isViewportNudgeActive() || isUserTouchScrolling()) return;
     if (vv.height >= window.innerHeight - 60 && !isEditableElement(document.activeElement)) {
       runSnap(true);
     }
@@ -104,7 +120,8 @@ export function scheduleMobileBottomNavRecovery(options?: {
   }, 1400);
   timers.push(detachTimer);
 
-  return () => {
+  const cancel = () => {
+    if (activeRecoveryCancel === cancel) activeRecoveryCancel = null;
     if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
     while (timers.length > 0) {
       const id = timers.pop();
@@ -113,4 +130,6 @@ export function scheduleMobileBottomNavRecovery(options?: {
     vv?.removeEventListener('resize', onViewportEvent);
     vv?.removeEventListener('scroll', onViewportEvent);
   };
+  activeRecoveryCancel = cancel;
+  return cancel;
 }

@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { LIMITS } from '@oomfy/shared';
 import { ChatService } from '../services/chat/ChatService.js';
 import { MessageService } from '../services/chat/MessageService.js';
 import { ChatNudgeService } from '../services/chat/ChatNudgeService.js';
@@ -69,7 +70,17 @@ export class ChatController {
 
   public static async listChats(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      res.status(200).json({ success: true, data: await ChatService.listUserChats(req.user!.id) });
+      const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : LIMITS.CHATS_PAGE_LIMIT_DEFAULT;
+      const limit = Math.min(Math.max(1, Number.isFinite(rawLimit) ? rawLimit : LIMITS.CHATS_PAGE_LIMIT_DEFAULT), LIMITS.CHATS_PAGE_LIMIT_MAX);
+      const cursor = typeof req.query.cursor === 'string' && req.query.cursor.trim() ? req.query.cursor.trim() : null;
+      const page = await ChatService.listUserChatsPage(req.user!.id, { limit, cursor });
+      res.status(200).json({
+        success: true,
+        data: page.chats,
+        hasMore: page.hasMore,
+        nextCursor: page.nextCursor,
+        totalUnread: page.totalUnread,
+      });
     } catch (err) { next(err); }
   }
 

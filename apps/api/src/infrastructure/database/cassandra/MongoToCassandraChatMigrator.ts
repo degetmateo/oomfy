@@ -13,8 +13,13 @@ export class MongoToCassandraChatMigrator {
     return CassandraDatabase.getDb().table<Record<string, any>>(name);
   }
 
-  public static async run(): Promise<{ chats: number; messages: number; unreadEntries: number }> {
+  public static async run(): Promise<{ chats: number; messages: number; unreadEntries: number; skipped?: boolean }> {
     const db = MongoDatabase.getDb();
+    const alreadyApplied = await db.collection('mongo_migrations').findOne({ name: MIGRATION_NAME });
+    if (alreadyApplied) {
+      return { chats: 0, messages: 0, unreadEntries: 0, skipped: true };
+    }
+
     const [mongoChats, mongoMessages] = await Promise.all([
       db.collection<any>('chats').find({}).toArray(),
       db.collection<any>('messages').find({}).toArray(),
@@ -32,6 +37,11 @@ export class MongoToCassandraChatMigrator {
         ...(Array.isArray(doc.participant_ids) ? doc.participant_ids.map(String) : []), ...participants.map((p) => p.id),
       ].filter(Boolean)));
       participantsByChat.set(chatId, pids);
+      const existingChat = await this.table(CASSANDRA_TABLES.CHATS).findOne(
+        { chat_id: chatId },
+        { projection: { chat_id: 1 } }
+      );
+      if (existingChat?.chat_id) return;
       const lastMsg = doc.last_message ? {
         id: String(doc.last_message.id), content: String(doc.last_message.content || ''),
         sender_id: String(doc.last_message.sender_id), created_at: CassandraChatHelper.toIsoString(doc.last_message.created_at),

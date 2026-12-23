@@ -21,7 +21,9 @@ export function useVirtualKeyboard(): void {
       document.body.classList.remove('keyboard-open');
       if (forceScrollReset) {
         resetLockedChatScroll();
-        snapMobileBottomNav(null, false, { forceStandaloneReflow: isStandalonePwa() });
+        if (!document.documentElement.classList.contains('mobile-chat-room-open')) {
+          snapMobileBottomNav(null, false, { forceStandaloneReflow: isStandalonePwa() });
+        }
       }
     };
 

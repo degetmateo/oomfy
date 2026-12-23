@@ -8,8 +8,9 @@ async function migrateChatsToCassandra() {
   try {
     await MongoDatabase.connect();
     await CassandraDatabase.connect();
-    const { migrated, verified } = await CassandraMigrationRunner.run();
+    const { migrated, reconciled, verified } = await CassandraMigrationRunner.run();
     console.log('🟩 Migración completada:', migrated);
+    console.log('🟩 Reconciliación last_message:', reconciled);
     console.log('🟩 Verificación de paridad:', verified);
     if (!verified.matched) {
       throw new Error(`Discrepancia de paridad: chats ${verified.cassandraChats}/${verified.mongoChats}, mensajes ${verified.cassandraMessages}/${verified.mongoMessages}`);

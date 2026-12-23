@@ -25,7 +25,7 @@ export const MobileLayout: React.FC = () => {
       <main
         data-oomfy-nudge-target="true"
         className={`relative flex-1 min-w-0 ${
-          isChatsRoute ? 'h-full overflow-hidden' : 'min-h-screen pb-40'
+          isChatsRoute ? 'h-full min-h-0 flex flex-col overflow-hidden' : 'min-h-screen pb-40'
         }`}
       >
         <PushReconnectBanner />
