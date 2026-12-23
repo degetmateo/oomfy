@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ImageCropperModal } from './ImageCropperModal.js';
 import { ImageCropService } from '../../utils/ImageCropService.js';
+import { InterfaceModeProvider } from '../../interfaces/core/InterfaceModeContext.js';
 
 const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 const HEIC_BYTES = new Uint8Array(Array.from('\x00\x00\x00\x18ftypheic', (c) => c.charCodeAt(0)));
@@ -111,5 +112,26 @@ describe('ImageCropperModal resilient loading & native dialog', () => {
     expect(await screen.findByText('Canvas bloqueado')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Usar sin recortar' }));
     expect(onCrop).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders dedicated desktop and mobile cropper surfaces based on InterfaceMode', () => {
+    const file = new File([JPEG_BYTES], 'surface.jpg', { type: 'image/jpeg' });
+    const { rerender } = render(
+      <InterfaceModeProvider forcedMode="desktop">
+        <ImageCropperModal file={file} isOpen={true} onClose={vi.fn()} onCrop={vi.fn()} />
+      </InterfaceModeProvider>
+    );
+    const desktopDialog = document.querySelector('dialog[data-cropper-modal="true"]')!;
+    expect(desktopDialog.getAttribute('data-cropper-surface')).toBe('desktop');
+    expect(desktopDialog.classList.contains('oomfy-cropper-dialog--mobile')).toBe(false);
+
+    rerender(
+      <InterfaceModeProvider forcedMode="mobile">
+        <ImageCropperModal file={file} isOpen={true} onClose={vi.fn()} onCrop={vi.fn()} />
+      </InterfaceModeProvider>
+    );
+    const mobileDialog = document.querySelector('dialog[data-cropper-modal="true"]')!;
+    expect(mobileDialog.getAttribute('data-cropper-surface')).toBe('mobile');
+    expect(mobileDialog.classList.contains('oomfy-cropper-dialog--mobile')).toBe(true);
   });
 });

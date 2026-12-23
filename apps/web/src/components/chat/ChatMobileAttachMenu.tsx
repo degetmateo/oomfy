@@ -19,6 +19,7 @@ interface Props {
   onSelectGif: (url: string) => void;
   onPickImages: () => void;
   onRemoveFile: (index: number) => void;
+  onEditFile?: (index: number) => void;
 }
 
 const TABS: Array<{ id: MobileAttachTab; label: string; Icon: React.FC<{ className?: string }> }> = [
@@ -29,7 +30,7 @@ const TABS: Array<{ id: MobileAttachTab; label: string; Icon: React.FC<{ classNa
 
 export const ChatMobileAttachMenu: React.FC<Props> = ({
   id, isOpen, triggerRef, files, gifsCount, maxTotal, remainingSlots,
-  onClose, onSelectEmoji, onSelectGif, onPickImages, onRemoveFile,
+  onClose, onSelectEmoji, onSelectGif, onPickImages, onRemoveFile, onEditFile,
 }) => {
   const [activeTab, setActiveTab] = useState<MobileAttachTab>('emojis');
   const containerRef = useRef<HTMLDivElement>(null);
@@ -108,7 +109,7 @@ export const ChatMobileAttachMenu: React.FC<Props> = ({
         <div className="p-2.5"><ChatAttachGifTab isActive={isOpen && activeTab === 'gifs'} gifsCount={gifsCount} remainingSlots={remainingSlots} onSelectGif={onSelectGif} /></div>
       </div>
       <div role="tabpanel" aria-labelledby={`${baseId}-images`} hidden={activeTab !== 'images'}>
-        <div className="p-2.5"><ChatAttachImageTab files={files} gifsCount={gifsCount} maxTotal={maxTotal} remainingSlots={remainingSlots} onPickImages={onPickImages} onRemoveFile={onRemoveFile} /></div>
+        <div className="p-2.5"><ChatAttachImageTab files={files} gifsCount={gifsCount} maxTotal={maxTotal} remainingSlots={remainingSlots} onPickImages={onPickImages} onRemoveFile={onRemoveFile} onEditFile={onEditFile} /></div>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { Crop, ImagePlus, X } from 'lucide-react';
+import { isEditableImageFile } from '../../hooks/useChatImageCrop.js';
 
 interface Props {
   files: File[];
@@ -8,6 +9,7 @@ interface Props {
   remainingSlots: number;
   onPickImages: () => void;
   onRemoveFile: (index: number) => void;
+  onEditFile?: (index: number) => void;
 }
 
 export const ChatAttachImageTab: React.FC<Props> = ({
@@ -17,6 +19,7 @@ export const ChatAttachImageTab: React.FC<Props> = ({
   remainingSlots,
   onPickImages,
   onRemoveFile,
+  onEditFile,
 }) => {
   const [previews, setPreviews] = useState<string[]>([]);
   const [failedIndices, setFailedIndices] = useState<Set<number>>(() => new Set());
@@ -55,23 +58,42 @@ export const ChatAttachImageTab: React.FC<Props> = ({
 
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {files.map((file, idx) => (
-            <div key={`${file.name}-${idx}`} className="relative w-16 h-16 border border-dark-border bg-dark-bg overflow-hidden">
-              {previews[idx] && !failedIndices.has(idx) ? (
-                <img src={previews[idx]} alt={file.name} onError={() => setFailedIndices((prev) => new Set(prev).add(idx))} className="w-full h-full object-cover" />
-              ) : (
-                <span className="flex items-center justify-center w-full h-full px-1 text-[9px] text-brand-400 truncate">{file.name}</span>
-              )}
-              <button
-                type="button"
-                onClick={() => onRemoveFile(idx)}
-                aria-label={`Quitar ${file.name}`}
-                className="absolute top-0.5 right-0.5 p-0.5 bg-black/80 text-white hover:text-red-400"
-              >
-                <X className="w-3 h-3" aria-hidden="true" />
-              </button>
-            </div>
-          ))}
+          {files.map((file, idx) => {
+            const canEdit = Boolean(onEditFile && isEditableImageFile(file));
+            const thumb = previews[idx] && !failedIndices.has(idx) ? (
+              <img src={previews[idx]} alt={file.name} onError={() => setFailedIndices((prev) => new Set(prev).add(idx))} className="w-full h-full object-cover" />
+            ) : (
+              <span className="flex items-center justify-center w-full h-full px-1 text-[9px] text-brand-400 truncate">{file.name}</span>
+            );
+            return (
+              <div key={`${file.name}-${idx}`} className={`relative w-16 h-16 border border-dark-border bg-dark-bg overflow-hidden ${canEdit ? 'hover:border-brand-500 transition-colors' : ''}`}>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    onClick={() => onEditFile?.(idx)}
+                    aria-label={`Recortar ${file.name}`}
+                    title="Recortar imagen"
+                    className="block w-full h-full p-0 border-0 bg-transparent cursor-pointer"
+                  >
+                    {thumb}
+                  </button>
+                ) : thumb}
+                {canEdit && (
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0.5 left-0.5 p-0.5 bg-black/80 text-brand-400 rounded-sm">
+                    <Crop className="w-2.5 h-2.5" />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onRemoveFile(idx); }}
+                  aria-label={`Quitar ${file.name}`}
+                  className="absolute top-0.5 right-0.5 p-0.5 bg-black/80 text-white hover:text-red-400 z-10"
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

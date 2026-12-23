@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { Crop, X } from 'lucide-react';
 import { MediaWarning } from '@oomfy/shared';
 import { MediaWarningFlagMenu } from './MediaWarningFlagMenu.js';
+import { isEditableImageFile } from '../../hooks/useChatImageCrop.js';
 
 interface Props {
   files: File[];
@@ -10,6 +11,7 @@ interface Props {
   gifWarnings?: (MediaWarning | null)[];
   onRemoveFile: (index: number) => void;
   onRemoveGif: (index: number) => void;
+  onEditFile?: (index: number) => void;
   onChangeFileWarning?: (index: number, warning: MediaWarning | null) => void;
   onChangeGifWarning?: (index: number, warning: MediaWarning | null) => void;
   variant?: 'default' | 'compact';
@@ -22,6 +24,7 @@ export const ComposerAttachmentPreviews: React.FC<Props> = ({
   gifWarnings,
   onRemoveFile,
   onRemoveGif,
+  onEditFile,
   onChangeFileWarning,
   onChangeGifWarning,
   variant = 'default',
@@ -56,18 +59,35 @@ export const ComposerAttachmentPreviews: React.FC<Props> = ({
     <div className={wrapClass}>
       {files.map((file, i) => {
         const warning = fileWarnings?.[i] ?? null;
+        const canEdit = Boolean(onEditFile && isEditableImageFile(file));
+        const mediaContent = fileUrls[i] && !failedFileIndices.has(i) ? (
+          <img
+            src={fileUrls[i]}
+            alt={file.name}
+            onError={() => setFailedFileIndices((prev) => new Set(prev).add(i))}
+            className={`w-full h-full object-cover ${warning ? 'blur-[3px] brightness-75' : ''}`}
+          />
+        ) : (
+          <span className="flex items-center justify-center w-full h-full px-1 text-[10px] text-brand-400 truncate">
+            {file.name}
+          </span>
+        );
         return (
-          <div key={`${file.name}-${i}`} className={thumbClass}>
-            {fileUrls[i] && !failedFileIndices.has(i) ? (
-              <img
-                src={fileUrls[i]}
-                alt={file.name}
-                onError={() => setFailedFileIndices((prev) => new Set(prev).add(i))}
-                className={`w-full h-full object-cover ${warning ? 'blur-[3px] brightness-75' : ''}`}
-              />
-            ) : (
-              <span className="flex items-center justify-center w-full h-full px-1 text-[10px] text-brand-400 truncate">
-                {file.name}
+          <div key={`${file.name}-${i}`} className={`${thumbClass} ${canEdit ? 'hover:border-brand-500 transition-colors' : ''}`}>
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={() => onEditFile?.(i)}
+                aria-label={`Recortar ${file.name}`}
+                title="Recortar imagen"
+                className="block w-full h-full p-0 border-0 bg-transparent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400"
+              >
+                {mediaContent}
+              </button>
+            ) : mediaContent}
+            {canEdit && (
+              <span aria-hidden="true" className={`pointer-events-none absolute left-0.5 bg-black/80 text-brand-400 p-0.5 rounded-sm ${isCompact ? 'bottom-0.5' : 'bottom-4'}`}>
+                <Crop className="w-2.5 h-2.5" />
               </span>
             )}
             {onChangeFileWarning && !isCompact && (
@@ -83,17 +103,18 @@ export const ComposerAttachmentPreviews: React.FC<Props> = ({
               </span>
             )}
             {fileUrls[i] && !isCompact && (
-              <span className="absolute bottom-0 inset-x-0 bg-black/80 px-1 text-[9px] text-brand-400 truncate text-center">
+              <span className="absolute bottom-0 inset-x-0 bg-black/80 px-1 text-[9px] text-brand-400 truncate text-center pointer-events-none">
                 {file.name}
               </span>
             )}
             <button
               type="button"
-              onClick={() => onRemoveFile(i)}
+              onClick={(e) => { e.stopPropagation(); onRemoveFile(i); }}
+              aria-label={`Quitar ${file.name}`}
               className="absolute top-0 right-0 z-10 bg-black/80 text-white p-0.5 hover:bg-red-600"
               title="Quitar archivo"
             >
-              <X className="w-3 h-3" />
+              <X className="w-3 h-3" aria-hidden="true" />
             </button>
           </div>
         );

@@ -247,6 +247,10 @@ export function useComposerMedia(options: Options = {}) {
     setFileEntries((prev) => prev.map((entry, idx) => (idx === index ? { ...entry, warning } : entry)));
   }, []);
 
+  const replaceFile = useCallback((index: number, nextFile: File) => {
+    setFileEntries((prev) => prev.map((entry, idx) => (idx === index ? { ...entry, file: nextFile } : entry)));
+  }, []);
+
   const setGifWarning = useCallback((index: number, warning: MediaWarning | null) => {
     setGifEntries((prev) => prev.map((entry, idx) => (idx === index ? { ...entry, warning } : entry)));
   }, []);
@@ -255,6 +259,7 @@ export function useComposerMedia(options: Options = {}) {
     files,
     fileWarnings,
     setFiles,
+    replaceFile,
     setFileWarning,
     gifs,
     gifWarnings,

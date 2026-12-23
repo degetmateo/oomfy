@@ -4,10 +4,12 @@ import { LIMITS } from '@oomfy/shared';
 import { useAuthStore } from '../../../stores/authStore.js';
 import { ComposerAutocompleteMenu } from '../../common/ComposerAutocompleteMenu.js';
 import { ComposerAttachmentPreviews } from '../../common/ComposerAttachmentPreviews.js';
+import { ImageCropperModal } from '../../common/ImageCropperModal.js';
 import { ChatReplyBanner } from '../ChatReplyBanner.js';
 import { ChatMobileAttachMenu } from '../ChatMobileAttachMenu.js';
 import { OutgoingChatPayload } from '../ChatInputBar.js';
 import { useComposerMedia } from '../../../hooks/useComposerMedia.js';
+import { useChatImageCrop } from '../../../hooks/useChatImageCrop.js';
 import { useComposerAutocomplete } from '../../../hooks/useComposerAutocomplete.js';
 import { scheduleFileInputReset } from '../../../utils/localImageFileHelper.js';
 
@@ -31,6 +33,7 @@ export const MobileChatComposer: React.FC<Props> = ({
   const mobileMenuId = useId();
   const maxLen = useAuthStore((s) => s.user?.role === 'admin') ? undefined : LIMITS.MESSAGE_CONTENT_MAX;
   const media = useComposerMedia({ allowCrop: false, maxGifs: 1, maxTotal: 4, maxLength: maxLen });
+  const chatCrop = useChatImageCrop(media.files, media.replaceFile);
   const ac = useComposerAutocomplete(content, setContent, media.textareaRef, media.textareaEl, maxLen);
 
   useEffect(() => {
@@ -52,6 +55,7 @@ export const MobileChatComposer: React.FC<Props> = ({
       replyToId: replyingTo?.id || null, replyTo: replyingTo,
     };
     setContent('');
+    chatCrop.closeCropper();
     media.clearMedia();
     setIsMobileMenuOpen(false);
     onCancelReply();
@@ -65,7 +69,7 @@ export const MobileChatComposer: React.FC<Props> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229 || (ac.isOpen && ac.items.length > 0)) return;
-    if (e.key === 'Escape' && replyingTo && !isMobileMenuOpen) {
+    if (e.key === 'Escape' && replyingTo && !isMobileMenuOpen && !chatCrop.isOpen) {
       e.preventDefault();
       onCancelReply();
       return;
@@ -77,7 +81,7 @@ export const MobileChatComposer: React.FC<Props> = ({
   return (
     <div className={`mobile-chat-composer border-t border-dark-border bg-dark-bg flex flex-col flex-shrink-0 font-mono relative ${isKeyboardOpen ? 'pb-0' : 'pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]'}`}>
       <ChatReplyBanner replyingTo={replyingTo} onCancel={onCancelReply} />
-      <ComposerAttachmentPreviews variant="compact" files={media.files} gifs={media.gifs} onRemoveFile={media.removeFile} onRemoveGif={media.removeGif} />
+      <ComposerAttachmentPreviews variant="compact" files={media.files} gifs={media.gifs} onRemoveFile={media.removeFile} onRemoveGif={media.removeGif} onEditFile={chatCrop.openCropper} />
       {isMobileMenuOpen && (
         <ChatMobileAttachMenu
           id={mobileMenuId} isOpen={isMobileMenuOpen} triggerRef={mobileMenuBtnRef}
@@ -86,6 +90,7 @@ export const MobileChatComposer: React.FC<Props> = ({
           onSelectEmoji={(emoji) => media.insertEmoji(emoji, content, setContent)}
           onSelectGif={(url) => { media.attachGifUrl(url); setIsMobileMenuOpen(false); }}
           onPickImages={() => fileInputRef.current?.click()} onRemoveFile={media.removeFile}
+          onEditFile={(idx) => { setIsMobileMenuOpen(false); chatCrop.openCropper(idx); }}
         />
       )}
       <form onSubmit={handleSubmit} className="p-2 flex items-end gap-1.5 relative">
@@ -111,6 +116,7 @@ export const MobileChatComposer: React.FC<Props> = ({
           <Send className="w-5 h-5" aria-hidden="true" />
         </button>
       </form>
+      <ImageCropperModal file={chatCrop.editingFile} isOpen={chatCrop.isOpen} aspectRatio="free" title="Recortar imagen" allowAspectChange onCrop={chatCrop.confirmCrop} onClose={chatCrop.closeCropper} />
       <ComposerAutocompleteMenu isOpen={ac.isOpen} mode={ac.mode} items={ac.items} activeIndex={ac.activeIndex} isSearching={ac.isSearching} anchorRef={media.textareaRef} preferredPosition="top" onSelect={ac.selectItem} onHoverIndex={ac.setActiveIndex} />
     </div>
   );

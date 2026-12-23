@@ -208,7 +208,7 @@ export const BookmarkSortableList: React.FC<Props> = ({
               </div>
 
               {entry.publication ? (
-                <PublicationCard post={{ ...entry.publication, is_bookmarked: true }} hideBottomBorder />
+                <PublicationCard post={{ ...entry.publication, is_bookmarked: true }} hideBottomBorder hideThreadPreview />
               ) : (
                 <div className="p-4 text-xs text-dark-muted">Publicación no disponible o eliminada.</div>
               )}

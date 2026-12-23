@@ -9,7 +9,9 @@ import { ChatInputMediaActions } from './ChatInputMediaActions.js';
 import { ChatMobileAttachMenu } from './ChatMobileAttachMenu.js';
 import { ComposerAttachmentPreviews } from '../common/ComposerAttachmentPreviews.js';
 import { ComposerDropFeedback, ComposerDropOverlay } from '../common/ComposerDropOverlay.js';
+import { ImageCropperModal } from '../common/ImageCropperModal.js';
 import { useComposerMedia } from '../../hooks/useComposerMedia.js';
+import { useChatImageCrop } from '../../hooks/useChatImageCrop.js';
 import { useComposerAutocomplete } from '../../hooks/useComposerAutocomplete.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { scheduleFileInputReset } from '../../utils/localImageFileHelper.js';
@@ -36,6 +38,7 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
   const isDesktop = useMediaQuery('(min-width: 640px)', true);
   const maxLen = useAuthStore((s) => s.user?.role === 'admin') ? undefined : LIMITS.MESSAGE_CONTENT_MAX;
   const media = useComposerMedia({ allowCrop: false, maxGifs: 1, maxTotal: 4, maxLength: maxLen });
+  const chatCrop = useChatImageCrop(media.files, media.replaceFile);
   const ac = useComposerAutocomplete(content, setContent, media.textareaRef, media.textareaEl, maxLen);
 
   useEffect(() => { if (isDesktop && isMobileMenuOpen) setIsMobileMenuOpen(false); }, [isDesktop, isMobileMenuOpen]);
@@ -49,7 +52,7 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229 || (ac.isOpen && ac.items.length > 0)) return;
-    if (e.key === 'Escape' && replyingTo && !isEmojiOpen && !isGifModalOpen && !isMobileMenuOpen) {
+    if (e.key === 'Escape' && replyingTo && !isEmojiOpen && !isGifModalOpen && !isMobileMenuOpen && !chatCrop.isOpen) {
       e.preventDefault(); onCancelReply(); return;
     }
     const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -65,7 +68,7 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
       content: content.trim(), files: [...media.files], gifUrl: media.gifs[0] || null,
       replyToId: replyingTo?.id || null, replyTo: replyingTo,
     };
-    setContent(''); media.clearMedia(); setIsMobileMenuOpen(false); setIsEmojiOpen(false); onCancelReply();
+    setContent(''); chatCrop.closeCropper(); media.clearMedia(); setIsMobileMenuOpen(false); setIsEmojiOpen(false); onCancelReply();
     if (media.textareaRef.current) { media.textareaRef.current.style.height = 'auto'; media.textareaRef.current.focus({ preventScroll: true }); }
     requestAnimationFrame(() => media.textareaRef.current?.focus({ preventScroll: true }));
     void onSendMessage(payload);
@@ -76,7 +79,7 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
       <ComposerDropOverlay isDragging={media.isDraggingMedia} remainingSlots={media.remainingSlots} maxTotal={media.maxTotal} compact />
       <ChatReplyBanner replyingTo={replyingTo} onCancel={onCancelReply} />
       <ComposerDropFeedback message={media.dropFeedback} compact />
-      <ComposerAttachmentPreviews variant="compact" files={media.files} gifs={media.gifs} onRemoveFile={media.removeFile} onRemoveGif={media.removeGif} />
+      <ComposerAttachmentPreviews variant="compact" files={media.files} gifs={media.gifs} onRemoveFile={media.removeFile} onRemoveGif={media.removeGif} onEditFile={chatCrop.openCropper} />
       {isMobileMenuOpen && (
         <ChatMobileAttachMenu
           id={mobileMenuId} isOpen={isMobileMenuOpen} triggerRef={mobileMenuBtnRef}
@@ -85,6 +88,7 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
           onSelectEmoji={(emoji) => media.insertEmoji(emoji, content, setContent)}
           onSelectGif={(url) => { media.attachGifUrl(url); setIsMobileMenuOpen(false); }}
           onPickImages={() => fileInputRef.current?.click()} onRemoveFile={media.removeFile}
+          onEditFile={(idx) => { setIsMobileMenuOpen(false); chatCrop.openCropper(idx); }}
         />
       )}
       <form onSubmit={handleSubmit} className="p-2 sm:p-2.5 flex items-end gap-1.5 sm:gap-2 relative">
@@ -111,6 +115,7 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
         </button>
       </form>
       {isGifModalOpen && <KlipyGifModal isOpen={isGifModalOpen} onClose={() => setIsGifModalOpen(false)} onSelect={(url) => { media.attachGifUrl(url); setIsGifModalOpen(false); }} />}
+      <ImageCropperModal file={chatCrop.editingFile} isOpen={chatCrop.isOpen} aspectRatio="free" title="Recortar imagen" allowAspectChange onCrop={chatCrop.confirmCrop} onClose={chatCrop.closeCropper} />
       <ComposerAutocompleteMenu isOpen={ac.isOpen} mode={ac.mode} items={ac.items} activeIndex={ac.activeIndex} isSearching={ac.isSearching} anchorRef={media.textareaRef} preferredPosition="top" onSelect={ac.selectItem} onHoverIndex={ac.setActiveIndex} />
     </div>
   );

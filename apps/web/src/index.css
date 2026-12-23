@@ -1082,12 +1082,34 @@ body.mobile-chat-room-open {
   overscroll-behavior: contain;
 }
 
+.oomfy-cropper-dialog:modal {
+  overscroll-behavior: contain;
+}
+
 .oomfy-cropper-dialog[open] {
   display: flex;
 }
 
 .oomfy-cropper-dialog::backdrop {
   background-color: rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.oomfy-cropper-dialog--mobile {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.oomfy-cropper-dialog--mobile::backdrop {
+  background-color: #0c0c0c;
   overflow: hidden;
   overscroll-behavior: contain;
 }

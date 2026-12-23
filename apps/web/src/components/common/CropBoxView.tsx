@@ -65,7 +65,7 @@ export const CropBoxView: React.FC<Props> = ({ crop, onDragStart, onDragMove, on
           onPointerUp={endPointerDrag}
           onPointerCancel={endPointerDrag}
           onLostPointerCapture={endPointerDrag}
-          className={`absolute w-3.5 h-3.5 bg-brand-400 border border-black shadow-pixel touch-none [-webkit-user-select:none] select-none before:content-[''] before:absolute before:-inset-3 ${className}`}
+          className={`absolute w-3.5 h-3.5 bg-brand-400 border border-black shadow-pixel touch-none [-webkit-user-select:none] select-none before:content-[''] before:absolute before:-inset-4 ${className}`}
         />
       ))}
     </div>
