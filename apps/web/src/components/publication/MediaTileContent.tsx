@@ -76,7 +76,6 @@ export const MediaTileContent: React.FC<MediaTileContentProps> = ({
     <div
       onClick={(e) => {
         if (isObscured) { e.preventDefault(); e.stopPropagation(); return; }
-        if (display.isGifVideo) { handleTogglePause(e); return; }
         onOpenZoom(e, zoomTarget);
       }}
       className={`${wrapperClassName} ${isObscured ? 'cursor-default' : 'cursor-pointer'}`}

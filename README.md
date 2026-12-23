@@ -239,7 +239,7 @@ oomfy/
 │
 ├── pnpm-workspace.yaml           # Configuración de workspaces
 ├── package.json                  # Scripts globales de desarrollo y test
-├── REQUERIMIENTOS.md             # Especificación técnica detallada
+├── AGENTS.md                     # Memoria técnica y directrices para agentes
 └── README.md                     # Este archivo
 ```
 
@@ -408,7 +408,7 @@ pnpm test:coverage
 
 ## 🗺️ Hoja de Ruta (Roadmap)
 
-- [x] **Fase 0: Auditoría y Documentación:** Diagnóstico de deuda técnica, redacción de `REQUERIMIENTOS.md` y `README.md`.
+- [x] **Fase 0: Auditoría y Documentación:** Diagnóstico de deuda técnica, redacción de `REQUERIMIENTOS.md` (posteriormente consolidado y reemplazado por `AGENTS.md`) y `README.md`.
 - [x] **Fase 1: Configuración del Monorepo:** Creación de workspaces PNPM (`apps/api`, `apps/web`, `packages/shared`).
 - [x] **Fase 2: Migraciones y Esquemas DB:** Saneamiento de esquemas PostgreSQL y MongoDB con migraciones controladas, soporte para UUID v7/BSON/ObjectId y vinculación de 6.257 respuestas heredadas.
 - [x] **Fase 3: Backend Modular (Express + Socket.IO + TS):** Reescritura a clases (< 100 LOC) con patrones PEAA/GoF/POSA, corrección de endpoints de upvotes/favs, retweets/shares y threads de publicaciones.
