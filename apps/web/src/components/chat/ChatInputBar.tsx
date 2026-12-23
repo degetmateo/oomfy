@@ -12,6 +12,7 @@ import { ComposerDropFeedback, ComposerDropOverlay } from '../common/ComposerDro
 import { useComposerMedia } from '../../hooks/useComposerMedia.js';
 import { useComposerAutocomplete } from '../../hooks/useComposerAutocomplete.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+import { scheduleFileInputReset } from '../../utils/localImageFileHelper.js';
 
 export interface OutgoingChatPayload {
   content: string; files: File[]; gifUrl: string | null; replyToId: string | null; replyTo?: any | null;
@@ -88,7 +89,8 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
       )}
       <form onSubmit={handleSubmit} className="p-2 sm:p-2.5 flex items-end gap-1.5 sm:gap-2 relative">
         <input ref={fileInputRef} type="file" accept="image/*" multiple aria-label="Adjuntar imagen" className="hidden"
-          onChange={(e) => { media.attachFiles(Array.from(e.target.files || [])); e.target.value = ''; setIsMobileMenuOpen(false); }} />
+          onClick={(e) => { e.currentTarget.value = ''; }}
+          onChange={(e) => { media.attachFiles(Array.from(e.target.files || [])); scheduleFileInputReset(e.currentTarget); setIsMobileMenuOpen(false); }} />
         <ChatInputMediaActions
           totalAttachments={media.files.length + media.gifs.length} gifsCount={media.gifs.length}
           isEmojiOpen={isEmojiOpen} isMobileMenuOpen={isMobileMenuOpen} mobileMenuId={mobileMenuId}

@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
+import { scheduleFileInputReset } from '../../utils/localImageFileHelper.js';
 import { ImageCropperModal } from '../common/ImageCropperModal.js';
 
 interface Props {
@@ -19,9 +20,14 @@ export const EditProfileMedia: React.FC<Props> = ({
   const iconInputRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropTarget, setCropTarget] = useState<'banner' | 'icon' | null>(null);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
+  const [iconImgFailed, setIconImgFailed] = useState(false);
 
   const resolvedBanner = bannerPreview?.startsWith('blob:') ? bannerPreview : resolveMediaUrl(bannerPreview);
   const resolvedIcon = iconPreview?.startsWith('blob:') ? iconPreview : resolveMediaUrl(iconPreview);
+
+  useEffect(() => { setBannerImgFailed(false); }, [resolvedBanner]);
+  useEffect(() => { setIconImgFailed(false); }, [resolvedIcon]);
 
   const handleFileSelected = (file: File, target: 'banner' | 'icon') => {
     const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
@@ -44,7 +50,11 @@ export const EditProfileMedia: React.FC<Props> = ({
   return (
     <>
       <div className="relative h-32 bg-dark-border flex items-center justify-center overflow-hidden">
-        {resolvedBanner && <img src={resolvedBanner} alt="Banner" style={{ imageRendering: 'auto' }} className="block w-full h-full object-cover" />}
+        {resolvedBanner && !bannerImgFailed ? (
+          <img src={resolvedBanner} alt="Banner" onError={() => setBannerImgFailed(true)} style={{ imageRendering: 'auto' }} className="block w-full h-full object-cover" />
+        ) : resolvedBanner ? (
+          <span className="text-[11px] font-mono text-dark-muted px-2">Imagen lista para guardar</span>
+        ) : null}
         <div className="absolute inset-0 bg-black/30 flex items-center justify-center gap-3">
           <button type="button" onClick={() => bannerInputRef.current?.click()} className="p-2 bg-black/60 hover:bg-black/80 border border-white/40 text-white" title="Cambiar banner">
             <Camera className="w-5 h-5" />
@@ -55,13 +65,13 @@ export const EditProfileMedia: React.FC<Props> = ({
             </button>
           )}
         </div>
-        <input type="file" ref={bannerInputRef} className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) handleFileSelected(f, 'banner'); }} />
+        <input type="file" ref={bannerInputRef} className="hidden" accept="image/*" onClick={(e) => { e.currentTarget.value = ''; }} onChange={(e) => { const f = e.target.files?.[0]; scheduleFileInputReset(e.currentTarget); if (f) handleFileSelected(f, 'banner'); }} />
       </div>
 
       <div className="px-4 -mt-10 mb-4 relative z-10 flex">
         <div className="relative w-20 h-20 aspect-square flex-shrink-0 bg-dark-card border-2 border-dark-border overflow-hidden group">
-          {resolvedIcon ? (
-            <img src={resolvedIcon} alt="Avatar" width={80} height={80} style={{ imageRendering: 'auto' }} className="block w-full h-full object-cover" />
+          {resolvedIcon && !iconImgFailed ? (
+            <img src={resolvedIcon} alt="Avatar" width={80} height={80} onError={() => setIconImgFailed(true)} style={{ imageRendering: 'auto' }} className="block w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-brand-400 font-bold text-xl bg-brand-950/40">
               {username.slice(0, 2).toUpperCase()}
@@ -70,7 +80,7 @@ export const EditProfileMedia: React.FC<Props> = ({
           <button type="button" onClick={() => iconInputRef.current?.click()} className="absolute inset-0 bg-black/50 flex items-center justify-center text-white opacity-80 hover:opacity-100" title="Cambiar avatar">
             <Camera className="w-5 h-5" />
           </button>
-          <input type="file" ref={iconInputRef} className="hidden" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) handleFileSelected(f, 'icon'); }} />
+          <input type="file" ref={iconInputRef} className="hidden" accept="image/*" onClick={(e) => { e.currentTarget.value = ''; }} onChange={(e) => { const f = e.target.files?.[0]; scheduleFileInputReset(e.currentTarget); if (f) handleFileSelected(f, 'icon'); }} />
         </div>
       </div>
 

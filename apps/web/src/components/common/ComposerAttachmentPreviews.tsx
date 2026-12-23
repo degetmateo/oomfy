@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { MediaWarning } from '@oomfy/shared';
 import { MediaWarningFlagMenu } from './MediaWarningFlagMenu.js';
@@ -30,6 +30,9 @@ export const ComposerAttachmentPreviews: React.FC<Props> = ({
     () => files.map((f) => (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(f) : '')),
     [files]
   );
+  const [failedFileIndices, setFailedFileIndices] = useState<Set<number>>(() => new Set());
+
+  useEffect(() => { setFailedFileIndices(new Set()); }, [files]);
 
   useEffect(() => {
     return () => {
@@ -55,10 +58,11 @@ export const ComposerAttachmentPreviews: React.FC<Props> = ({
         const warning = fileWarnings?.[i] ?? null;
         return (
           <div key={`${file.name}-${i}`} className={thumbClass}>
-            {fileUrls[i] ? (
+            {fileUrls[i] && !failedFileIndices.has(i) ? (
               <img
                 src={fileUrls[i]}
                 alt={file.name}
+                onError={() => setFailedFileIndices((prev) => new Set(prev).add(i))}
                 className={`w-full h-full object-cover ${warning ? 'blur-[3px] brightness-75' : ''}`}
               />
             ) : (

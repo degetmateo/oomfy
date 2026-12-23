@@ -7,6 +7,7 @@ import { useEmoteStore } from '../../stores/emoteStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { EmoteListSection } from './EmoteListSection.js';
 import { ThemeSettingsSection } from './ThemeSettingsSection.js';
+import { materializeLocalFile, readBlobAsDataUrl, scheduleFileInputReset } from '../../utils/localImageFileHelper.js';
 
 export const CustomizationSettingsTab: React.FC = () => {
   const { user } = useAuthStore();
@@ -21,20 +22,39 @@ export const CustomizationSettingsTab: React.FC = () => {
   const limitReached = myCount >= LIMITS.EMOTE_MAX_PER_USER;
 
   useEffect(() => { void fetchEmotes(true); }, [fetchEmotes]);
-  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+  useEffect(() => () => { if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   const selectFile = (incoming?: File) => {
     if (!incoming || limitReached) return;
     if (incoming.size > LIMITS.EMOTE_MAX_FILE_BYTES) return void dialog.alert('El emote es muy pesado. Máximo 256 KB (estilo Discord).', 'Imagen demasiado pesada');
-    const url = URL.createObjectURL(incoming);
-    const img = new Image();
-    img.onload = () => {
-      if (img.naturalWidth > 256 || img.naturalHeight > 256) { URL.revokeObjectURL(url); return void dialog.alert('La imagen debe ser pequeña (máximo 128x128 o 256x256 px).', 'Dimensiones demasiado grandes'); }
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setFile(incoming); setPreviewUrl(url);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); void dialog.alert('No se pudo leer la imagen.', 'Archivo inválido'); };
-    img.src = url;
+    void (async () => {
+      const mat = await materializeLocalFile(incoming);
+      if (mat.unreadable) return void dialog.alert('No se pudo leer la imagen.', 'Archivo inválido');
+      const sourceFile = mat.file;
+      const validateAndApply = (url: string, isBlob: boolean, onFail?: () => void) => {
+        const img = new Image();
+        img.onload = () => {
+          if (img.naturalWidth > 256 || img.naturalHeight > 256) {
+            if (isBlob) URL.revokeObjectURL(url);
+            return void dialog.alert('La imagen debe ser pequeña (máximo 128x128 o 256x256 px).', 'Dimensiones demasiado grandes');
+          }
+          if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+          setFile(sourceFile); setPreviewUrl(url);
+        };
+        img.onerror = () => {
+          if (isBlob) URL.revokeObjectURL(url);
+          if (onFail) onFail();
+          else void dialog.alert('No se pudo leer la imagen.', 'Archivo inválido');
+        };
+        img.src = url;
+      };
+      const blobUrl = URL.createObjectURL(sourceFile);
+      validateAndApply(blobUrl, true, () => {
+        readBlobAsDataUrl(sourceFile)
+          .then((dataUrl) => validateAndApply(dataUrl, false))
+          .catch(() => void dialog.alert('No se pudo leer la imagen.', 'Archivo inválido'));
+      });
+    })();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,7 +69,7 @@ export const CustomizationSettingsTab: React.FC = () => {
       formData.append('name', parsed.data); formData.append('image', file);
       const res = await ApiClient.post<{ success: boolean; data: CustomEmote }>('/settings/emotes', formData);
       addEmote(res.data); setName(''); setFile(null);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
       if (fileRef.current) fileRef.current.value = '';
       await dialog.alert(`Emote :${res.data.name}: subido. ¡Ya puedes usarlo en publicaciones y chats!`, 'Personalización');
@@ -79,7 +99,7 @@ export const CustomizationSettingsTab: React.FC = () => {
             <label className={`px-3 py-2 bg-dark-card border border-dark-border text-xs text-white flex items-center justify-center gap-1.5 ${limitReached ? 'opacity-50 cursor-not-allowed' : 'hover:border-brand-500 cursor-pointer'}`}>
               <Upload className="w-3.5 h-3.5 text-brand-400" />
               <span>{file ? 'Cambiar imagen' : 'Elegir imagen'}</span>
-              <input ref={fileRef} type="file" disabled={limitReached} accept="image/png,image/gif,image/webp,image/jpeg" aria-label="Imagen del emote" className="hidden" onChange={(e) => selectFile(e.target.files?.[0])} />
+              <input ref={fileRef} type="file" disabled={limitReached} accept="image/png,image/gif,image/webp,image/jpeg" aria-label="Imagen del emote" className="hidden" onClick={(e) => { e.currentTarget.value = ''; }} onChange={(e) => { selectFile(e.target.files?.[0]); scheduleFileInputReset(e.currentTarget); }} />
             </label>
           </div>
           {previewUrl && (

@@ -1062,6 +1062,21 @@ body.mobile-chat-room-open {
   overscroll-behavior: contain;
 }
 
+.oomfy-cropper-dialog {
+  max-height: calc(100dvh - 2rem);
+  overscroll-behavior: contain;
+}
+
+.oomfy-cropper-dialog[open] {
+  display: flex;
+}
+
+.oomfy-cropper-dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oomfy-media-dialog {
     transition-duration: 100ms;

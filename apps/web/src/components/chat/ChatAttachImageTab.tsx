@@ -19,8 +19,10 @@ export const ChatAttachImageTab: React.FC<Props> = ({
   onRemoveFile,
 }) => {
   const [previews, setPreviews] = useState<string[]>([]);
+  const [failedIndices, setFailedIndices] = useState<Set<number>>(() => new Set());
 
   useEffect(() => {
+    setFailedIndices(new Set());
     const urls = files.map((file) =>
       typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : ''
     );
@@ -55,7 +57,11 @@ export const ChatAttachImageTab: React.FC<Props> = ({
         <div className="flex flex-wrap gap-2">
           {files.map((file, idx) => (
             <div key={`${file.name}-${idx}`} className="relative w-16 h-16 border border-dark-border bg-dark-bg overflow-hidden">
-              {previews[idx] && <img src={previews[idx]} alt={file.name} className="w-full h-full object-cover" />}
+              {previews[idx] && !failedIndices.has(idx) ? (
+                <img src={previews[idx]} alt={file.name} onError={() => setFailedIndices((prev) => new Set(prev).add(idx))} className="w-full h-full object-cover" />
+              ) : (
+                <span className="flex items-center justify-center w-full h-full px-1 text-[9px] text-brand-400 truncate">{file.name}</span>
+              )}
               <button
                 type="button"
                 onClick={() => onRemoveFile(idx)}

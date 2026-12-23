@@ -8,6 +8,7 @@ import { ImageCropperModal } from '../common/ImageCropperModal.js';
 import { ComposerAutocompleteMenu } from '../common/ComposerAutocompleteMenu.js';
 import { useComposerAutocomplete } from '../../hooks/useComposerAutocomplete.js';
 import { syncTextareaHeight } from '../../utils/composerMediaHelper.js';
+import { scheduleFileInputReset } from '../../utils/localImageFileHelper.js';
 
 interface Props {
   content: string;
@@ -55,7 +56,7 @@ export const PublicationComposerToolbar: React.FC<Props> = ({
         <div className="flex items-center gap-2 text-dark-muted relative">
           <label className={`${pad} hover:text-brand-400 cursor-pointer transition-colors border border-transparent hover:border-dark-border`} title="Subir imagen/GIF">
             <Image className="w-4 h-4" aria-hidden="true" />
-            <input type="file" accept="image/*" multiple aria-label="Subir imagen o GIF" className="hidden" onChange={(e) => { media.attachFiles(Array.from(e.target.files || [])); e.target.value = ''; e.target.blur(); }} />
+            <input type="file" accept="image/*" multiple aria-label="Subir imagen o GIF" className="hidden" onClick={(e) => { e.currentTarget.value = ''; }} onChange={(e) => { media.attachFiles(Array.from(e.target.files || [])); scheduleFileInputReset(e.currentTarget); e.currentTarget.blur(); }} />
           </label>
           <button type="button" onClick={() => toggleGifModal(true)} aria-label="Buscar GIF" className={`${pad} hover:text-brand-400 transition-colors border border-transparent hover:border-dark-border`} title="Buscar GIF">
             <Film className="w-4 h-4" aria-hidden="true" />

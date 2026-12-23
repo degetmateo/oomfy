@@ -9,6 +9,7 @@ import { ChatMobileAttachMenu } from '../ChatMobileAttachMenu.js';
 import { OutgoingChatPayload } from '../ChatInputBar.js';
 import { useComposerMedia } from '../../../hooks/useComposerMedia.js';
 import { useComposerAutocomplete } from '../../../hooks/useComposerAutocomplete.js';
+import { scheduleFileInputReset } from '../../../utils/localImageFileHelper.js';
 
 interface Props {
   replyingTo: any | null;
@@ -89,7 +90,8 @@ export const MobileChatComposer: React.FC<Props> = ({
       )}
       <form onSubmit={handleSubmit} className="p-2 flex items-end gap-1.5 relative">
         <input ref={fileInputRef} type="file" accept="image/*" multiple aria-label="Adjuntar imagen" className="hidden"
-          onChange={(e) => { media.attachFiles(Array.from(e.target.files || [])); e.target.value = ''; setIsMobileMenuOpen(false); }} />
+          onClick={(e) => { e.currentTarget.value = ''; }}
+          onChange={(e) => { media.attachFiles(Array.from(e.target.files || [])); scheduleFileInputReset(e.currentTarget); setIsMobileMenuOpen(false); }} />
         <button
           ref={mobileMenuBtnRef} type="button" onClick={() => setIsMobileMenuOpen((v) => !v)}
           aria-expanded={isMobileMenuOpen} aria-controls={mobileMenuId} aria-label="Adjuntar emotes, GIFs o imágenes"
