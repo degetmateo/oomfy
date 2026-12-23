@@ -5,6 +5,8 @@ import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { PublicationCacheService } from '../services/PublicationCacheService.js';
+import { ImageMemoryCache } from '../utils/imageCache.js';
+import { resolveMediaUrl } from '../utils/mediaUrl.js';
 
 export interface ProfileEditDraft {
   name: string;
@@ -79,6 +81,14 @@ export class ProfileController {
     try {
       const res = await ApiClient.put<{ success: boolean; data: PublicUser }>('/members/me', formData);
       const updated = res.data;
+      if (draft.iconAction !== 'none') {
+        ImageMemoryCache.invalidate(resolveMediaUrl(modelBase.icon_url));
+        ImageMemoryCache.invalidate(resolveMediaUrl(`/members/${modelBase.username}/icon`));
+      }
+      if (draft.bannerAction !== 'none') {
+        ImageMemoryCache.invalidate(resolveMediaUrl(modelBase.banner_url));
+        ImageMemoryCache.invalidate(resolveMediaUrl(`/members/${modelBase.username}/banner`));
+      }
       userIdentityMap.ingest([updated], Date.now(), true);
       publicationIdentityMap.syncAuthor(updated);
       useAuthStore.getState().setUser(updated);

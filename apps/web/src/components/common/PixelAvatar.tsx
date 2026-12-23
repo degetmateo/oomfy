@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
-import { ImageMemoryCache } from '../../utils/imageCache.js';
+import { useMediaLoadState } from '../../hooks/useMediaLoadState.js';
 
 interface Props {
   src?: string | null;
@@ -50,34 +50,34 @@ export const PixelAvatar: React.FC<Props> = ({
   priority = false,
   onClick,
 }) => {
-  const [hasError, setHasError] = useState(false);
   const initials = (username || 'OM').slice(0, 2).toUpperCase();
   const resolvedSrc = resolveMediaUrl(src);
-  const isCached = ImageMemoryCache.has(resolvedSrc);
+  const media = useMediaLoadState<HTMLImageElement>({ src: resolvedSrc });
+  const loadingProps = media.getImgLoadingProps(priority);
   const resolvedSize = resolveAvatarPixelSize(sizeClass, pixelSize);
-
-  React.useEffect(() => {
-    setHasError(false);
-  }, [src]);
 
   return (
     <div
       onClick={onClick}
-      className={`${sizeClass} aspect-square border border-dark-border bg-dark-bg flex items-center justify-center font-bold text-xs text-brand-400 flex-shrink-0 overflow-hidden select-none ${className}`}
+      aria-busy={resolvedSrc && media.isLoading ? 'true' : undefined}
+      className={`oomfy-media-frame ${sizeClass} aspect-square border border-dark-border bg-dark-bg flex items-center justify-center font-bold text-xs text-brand-400 flex-shrink-0 overflow-hidden select-none ${className}`}
     >
-      {!hasError && resolvedSrc ? (
+      {resolvedSrc && !media.isError ? (
         <img
+          ref={media.ref}
           src={resolvedSrc}
           alt={username}
           width={resolvedSize}
           height={resolvedSize}
-          loading={priority || isCached ? 'eager' : 'lazy'}
-          decoding={isCached ? 'sync' : 'async'}
-          fetchpriority={priority ? 'high' : undefined}
-          onLoad={() => ImageMemoryCache.mark(resolvedSrc)}
-          onError={() => setHasError(true)}
+          loading={loadingProps.loading}
+          decoding={loadingProps.decoding}
+          {...(priority ? { fetchpriority: 'high' } : {})}
+          onLoad={media.handleLoad}
+          onError={media.handleError}
           style={{ imageRendering: 'auto' }}
-          className="block w-full h-full object-cover"
+          className={`block w-full h-full object-cover transition-opacity duration-150 motion-reduce:transition-none ${
+            media.isLoading ? 'opacity-0' : 'opacity-100'
+          }`}
           draggable={false}
         />
       ) : (

@@ -15,14 +15,13 @@ interface MediaGridProps {
 
 export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, compact = false }) => {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const [measuredDims, setMeasuredDims] = useState<Record<string, { width: number; height: number }>>({});
 
   const validImages: ResolvedMediaItem[] = (images || [])
     .flatMap((img): ResolvedMediaItem[] => {
       const feedUrl = resolveMediaUrl(img?.variants?.feed || img?.url);
-      if (!feedUrl || failedUrls[feedUrl]) return [];
+      if (!feedUrl) return [];
       const largeUrl = resolveMediaUrl(img?.variants?.large || img?.variants?.feed || img?.url);
       return [{ ...img, resolvedUrl: feedUrl, zoomUrl: largeUrl || feedUrl }];
     })
@@ -59,10 +58,6 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
     setSelectedIndex(idx);
   };
 
-  const handleImageError = (url: string) => {
-    setFailedUrls((prev) => ({ ...prev, [url]: true }));
-  };
-
   const handleDimensionsDetected = (url: string, width: number, height: number) => {
     setMeasuredDims((prev) => {
       if (prev[url]?.width === width && prev[url]?.height === height) return prev;
@@ -82,7 +77,9 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
 
   const singleImg = validImages[0];
   const singleDisplay = count === 1 ? resolveMediaDisplay(singleImg) : null;
-  const singleMeasured = count === 1 ? measuredDims[singleImg.resolvedUrl] : undefined;
+  const singleMeasured = count === 1
+    ? (measuredDims[singleImg.resolvedUrl] || ImageMemoryCache.getDimensions(singleDisplay?.feedUrl || singleImg.resolvedUrl))
+    : undefined;
   const singleSizing = singleDisplay
     ? computeSingleMediaSizing(
         {
@@ -116,6 +113,8 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
         >
           <MediaTileContent
             img={singleImg}
+            isSingle
+            compact={compact}
             sizes="(max-width: 640px) 100vw, 600px"
             imgClassName={`block max-w-full ${expandSingle ? 'w-full' : 'w-auto'} h-auto object-contain ${compact ? 'max-h-[280px]' : 'max-h-[560px] sm:max-h-[600px]'}`}
             wrapperClassName={`relative overflow-hidden ${expandSingle ? 'w-full' : ''} ${isSingleObscured ? 'min-w-[240px] min-h-[160px]' : ''}`}
@@ -124,7 +123,6 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
             onReveal={() => setRevealed((prev) => ({ ...prev, 0: true }))}
             onHide={() => setRevealed((prev) => ({ ...prev, 0: false }))}
             onOpenZoom={(e) => openZoom(e, 0)}
-            onError={handleImageError}
             onDimensionsDetected={
               !singleDisplay?.width || !singleDisplay?.height
                 ? (w, h) => handleDimensionsDetected(singleImg.resolvedUrl, w, h)
@@ -146,6 +144,7 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
             >
               <MediaTileContent
                 img={img}
+                compact={compact}
                 sizes="(max-width: 640px) 50vw, 300px"
                 imgClassName="block w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
                 wrapperClassName="relative w-full h-full overflow-hidden"
@@ -154,7 +153,6 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
                 onReveal={() => setRevealed((prev) => ({ ...prev, [i]: true }))}
                 onHide={() => setRevealed((prev) => ({ ...prev, [i]: false }))}
                 onOpenZoom={(e) => openZoom(e, i)}
-                onError={handleImageError}
               />
             </div>
           ))}

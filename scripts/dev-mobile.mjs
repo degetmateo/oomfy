@@ -26,7 +26,7 @@ function killTree(child) {
   if (IS_WIN) {
     spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   } else {
-    try { child.kill('SIGTERM'); } catch {}
+    try { child.kill('SIGTERM'); } catch { }
   }
 }
 

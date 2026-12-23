@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { CustomEmote, Publication } from '@oomfy/shared';
 import { useEmoteStore } from '../../stores/emoteStore.js';
+import { ImageMemoryCache } from '../../utils/imageCache.js';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
 import { UrlHelper } from '../../utils/UrlHelper.js';
 
@@ -34,6 +35,7 @@ function renderTextWithEmotes(
     }
     const emote = resolveEmote(match[1]);
     if (emote) {
+      const isEmoteCached = ImageMemoryCache.has(emote.image_url);
       nodes.push(
         <img
           key={`ne-${keyIdx++}`}
@@ -41,8 +43,9 @@ function renderTextWithEmotes(
           alt={`:${emote.name}:`}
           width={16}
           height={16}
-          loading="lazy"
-          decoding="async"
+          loading={isEmoteCached ? 'eager' : 'lazy'}
+          decoding={isEmoteCached ? 'sync' : 'async'}
+          onLoad={() => ImageMemoryCache.mark(emote.image_url)}
           className="inline-block w-4 h-4 align-text-bottom object-contain mx-0.5"
         />
       );

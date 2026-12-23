@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
+import { CachedMediaImage } from '../common/CachedMediaImage.js';
 
 interface Props {
   isActive: boolean;
@@ -70,12 +71,14 @@ export const ChatAttachGifTab: React.FC<Props> = ({ isActive, gifsCount, remaini
               onClick={() => onSelectGif(gif.url)}
               className="h-24 bg-dark-bg border border-dark-border overflow-hidden hover:border-brand-500 p-0"
             >
-              <img
+              <CachedMediaImage
                 src={gif.preview_url || gif.url}
                 alt={gif.title || 'GIF'}
+                errorVariant="compact"
+                errorLabel="Error"
+                allowRetry={false}
+                wrapperClassName="relative w-full h-full overflow-hidden"
                 className="w-full h-full object-cover"
-                loading="lazy"
-                decoding="async"
               />
             </button>
           ))

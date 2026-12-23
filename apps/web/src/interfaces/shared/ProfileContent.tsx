@@ -8,6 +8,8 @@ import { ProfileTabs } from '../../components/profile/ProfileTabs.js';
 import { GuestProfilePostsPreview } from '../../components/profile/GuestProfilePostsPreview.js';
 import { EditProfileModal } from '../../components/profile/EditProfileModal.js';
 import { ImageViewerModal } from '../../components/common/ImageViewerModal.js';
+import { MediaErrorFallback } from '../../components/common/MediaErrorFallback.js';
+import { useMediaLoadState } from '../../hooks/useMediaLoadState.js';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
 import { PublicationCacheService } from '../../services/PublicationCacheService.js';
 import { RoutePrefetchService } from '../../services/RoutePrefetchService.js';
@@ -45,6 +47,8 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
     zoomedImage,
     setZoomedImage,
   } = vm;
+  const resolvedBannerUrl = resolveMediaUrl(user?.banner_url);
+  const bannerMedia = useMediaLoadState<HTMLImageElement>({ src: resolvedBannerUrl });
 
   return (
     <>
@@ -71,18 +75,36 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
         />
       )}
       <div
-        onClick={() => user?.banner_url && setZoomedImage(user.banner_url)}
-        className={`h-32 sm:h-40 bg-dark-border relative overflow-hidden ${user?.banner_url ? 'cursor-pointer hover:opacity-95' : ''}`}
-        title={user?.banner_url ? 'Ampliar portada' : undefined}
+        onClick={() => user?.banner_url && !bannerMedia.isError && setZoomedImage(user.banner_url)}
+        aria-busy={resolvedBannerUrl && bannerMedia.isLoading ? 'true' : undefined}
+        className={`oomfy-media-frame h-32 sm:h-40 bg-dark-border relative overflow-hidden ${
+          resolvedBannerUrl && !bannerMedia.isError ? 'cursor-pointer hover:opacity-95' : ''
+        }`}
+        title={resolvedBannerUrl && !bannerMedia.isError ? 'Ampliar portada' : undefined}
       >
-        {user?.banner_url && (
-          <img
-            key={user.banner_url}
-            src={resolveMediaUrl(user.banner_url) || ''}
-            alt="Banner"
-            className="w-full h-full object-cover"
+        {resolvedBannerUrl && bannerMedia.isError ? (
+          <MediaErrorFallback
+            variant="compact"
+            label="No se pudo cargar la portada"
+            onRetry={bannerMedia.retry}
+            className="w-full h-full"
           />
-        )}
+        ) : resolvedBannerUrl ? (
+          <img
+            key={bannerMedia.retryCount}
+            ref={bannerMedia.ref}
+            src={resolvedBannerUrl}
+            alt="Banner"
+            loading="eager"
+            decoding={bannerMedia.isCached ? 'sync' : 'async'}
+            fetchpriority="high"
+            onLoad={bannerMedia.handleLoad}
+            onError={bannerMedia.handleError}
+            className={`w-full h-full object-cover transition-opacity duration-150 motion-reduce:transition-none ${
+              bannerMedia.isLoading ? 'opacity-0' : 'opacity-100'
+            }`}
+          />
+        ) : null}
       </div>
       {!user && isLoadingProfile && <ProfileInfoSkeleton />}
       {!user && isProfileError && (

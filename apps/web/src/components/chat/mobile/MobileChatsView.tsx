@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { ViewActivityProvider } from '../../../contexts/ViewActivityContext.js';
 import { useChatsController } from '../../../hooks/useChatsController.js';
@@ -23,21 +23,35 @@ export const MobileChatsView: React.FC = () => {
     getOtherParticipant,
   } = useChatsController({ isMobile: true });
 
+  const inboxHostRef = useRef<HTMLDivElement | null>(null);
+  const isInboxHidden = Boolean(selectedChatId);
+
+  useLayoutEffect(() => {
+    const el = inboxHostRef.current;
+    if (!el) return;
+    (el as any).inert = isInboxHidden;
+  }, [isInboxHidden]);
+
   return (
-    <div data-chat-interface="mobile" className="flex flex-1 w-full h-full overflow-hidden font-mono bg-dark-bg">
+    <div data-chat-interface="mobile" className="relative flex flex-1 w-full h-full overflow-hidden font-mono bg-dark-bg">
+      <div
+        ref={inboxHostRef}
+        aria-hidden={isInboxHidden}
+        className={isInboxHidden ? 'spa-view-inactive' : 'flex flex-1 w-full h-full overflow-hidden'}
+      >
+        <MobileChatInbox
+          chats={chats}
+          isLoading={isLoading}
+          selectedChatId={selectedChatId}
+          typingChats={typingChats}
+          getOtherParticipant={getOtherParticipant}
+          onSelectChat={handleSelectChat}
+          onOpenNewChat={openStartModal}
+        />
+      </div>
+
       {!selectedChatId && (
-        <>
-          <MobileChatInbox
-            chats={chats}
-            isLoading={isLoading}
-            selectedChatId={selectedChatId}
-            typingChats={typingChats}
-            getOtherParticipant={getOtherParticipant}
-            onSelectChat={handleSelectChat}
-            onOpenNewChat={openStartModal}
-          />
-          <StartChatModal isOpen={isStartOpen} onClose={closeStartModal} onChatSelected={handleSelectChat} />
-        </>
+        <StartChatModal isOpen={isStartOpen} onClose={closeStartModal} onChatSelected={handleSelectChat} />
       )}
 
       {selectedChatId && isViewActive && (

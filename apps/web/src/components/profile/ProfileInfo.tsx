@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { PixelBadge } from '../icons/PixelBadge.js';
 import { FormattedText } from '../common/FormattedText.js';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
-import { ImageMemoryCache } from '../../utils/imageCache.js';
+import { useMediaLoadState } from '../../hooks/useMediaLoadState.js';
 import { PublicUser } from '@oomfy/shared';
 import { ReportModal } from '../modals/ReportModal.js';
 import { ProfileMeta } from './ProfileMeta.js';
@@ -22,36 +22,36 @@ export const ProfileInfo: React.FC<Props> = ({ user: rawUser, isOwnProfile = fal
   const liveUser = useUserModel(rawUser);
   const user = liveUser || rawUser;
   const actions = useProfileActions(user);
-  const [avatarError, setAvatarError] = useState(false);
   const resolvedIconUrl = resolveMediaUrl(user.icon_url);
-
-  useEffect(() => {
-    setAvatarError(false);
-  }, [user.icon_url]);
+  const avatarMedia = useMediaLoadState<HTMLImageElement>({ src: resolvedIconUrl });
 
   return (
     <div className="px-4 pb-4 border-b border-dark-border relative bg-dark-bg font-mono">
       <div className="flex justify-between items-end -mt-10 sm:-mt-16 mb-3">
         <div
-          onClick={() => resolvedIconUrl && !avatarError && onAvatarClick?.(user.icon_url!)}
-          className={`w-20 h-20 sm:w-28 sm:h-28 aspect-square flex-shrink-0 border-2 border-dark-border bg-dark-card overflow-hidden flex items-center justify-center font-bold text-2xl text-brand-400 ${
-            resolvedIconUrl && !avatarError ? 'cursor-pointer hover:opacity-90' : ''
+          onClick={() => resolvedIconUrl && !avatarMedia.isError && onAvatarClick?.(user.icon_url!)}
+          aria-busy={resolvedIconUrl && avatarMedia.isLoading ? 'true' : undefined}
+          className={`oomfy-media-frame w-20 h-20 sm:w-28 sm:h-28 aspect-square flex-shrink-0 border-2 border-dark-border bg-dark-card overflow-hidden flex items-center justify-center font-bold text-2xl text-brand-400 ${
+            resolvedIconUrl && !avatarMedia.isError ? 'cursor-pointer hover:opacity-90' : ''
           }`}
         >
-          {resolvedIconUrl && !avatarError ? (
+          {resolvedIconUrl && !avatarMedia.isError ? (
             <img
-              key={resolvedIconUrl}
+              key={avatarMedia.retryCount}
+              ref={avatarMedia.ref}
               src={resolvedIconUrl}
               alt={user.username}
               width={112}
               height={112}
               loading="eager"
               fetchpriority="high"
-              onLoad={() => ImageMemoryCache.mark(resolvedIconUrl)}
-              onError={() => setAvatarError(true)}
-              decoding={ImageMemoryCache.has(resolvedIconUrl) ? 'sync' : 'async'}
+              onLoad={avatarMedia.handleLoad}
+              onError={avatarMedia.handleError}
+              decoding={avatarMedia.isCached ? 'sync' : 'async'}
               style={{ imageRendering: 'auto' }}
-              className="block w-full h-full object-cover"
+              className={`block w-full h-full object-cover transition-opacity duration-150 motion-reduce:transition-none ${
+                avatarMedia.isLoading ? 'opacity-0' : 'opacity-100'
+              }`}
             />
           ) : (
             user.username.slice(0, 2).toUpperCase()

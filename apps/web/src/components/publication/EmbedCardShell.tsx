@@ -1,5 +1,6 @@
 import React from 'react';
 import { ExternalLink, Play } from 'lucide-react';
+import { CachedMediaImage } from '../common/CachedMediaImage.js';
 
 interface Props {
   href: string;
@@ -31,15 +32,18 @@ export const EmbedCardShell: React.FC<Props> = ({
   const rootClass = `embed-card-shell grid ${gridCols} border border-dark-border bg-dark-card/50 hover:border-brand-500 hover:bg-dark-card/80 transition-colors overflow-hidden min-h-[8.75rem] h-full w-full font-mono text-left group`;
 
   const mediaContent = thumb ? (
-    <div className="embed-card-media relative h-full min-h-[8.75rem] bg-dark-bg overflow-hidden border-r border-dark-border">
-      <img
-        src={thumb}
-        alt={imgAlt || title || badgeLabel}
-        referrerPolicy="no-referrer"
-        loading="lazy"
-        fetchpriority={isHiddenSlide ? 'low' : undefined}
-        className="block w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
-      />
+    <CachedMediaImage
+      src={thumb}
+      alt={imgAlt || title || badgeLabel}
+      referrerPolicy="no-referrer"
+      fetchPriority={isHiddenSlide ? 'low' : undefined}
+      errorVariant="compact"
+      errorLabel="Error"
+      allowRetry={false}
+      showLoadingIcon
+      wrapperClassName="embed-card-media relative h-full min-h-[8.75rem] bg-dark-bg overflow-hidden border-r border-dark-border"
+      className="block w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+    >
       {(onPlayClick || showPlayIndicator) && (
         <span className="absolute inset-0 bg-black/30 flex items-center justify-center pointer-events-none">
           <span className={`p-2 border shadow-pixel flex items-center justify-center ${playBadgeClass}`}>
@@ -47,7 +51,7 @@ export const EmbedCardShell: React.FC<Props> = ({
           </span>
         </span>
       )}
-    </div>
+    </CachedMediaImage>
   ) : null;
 
   const headerRow = (

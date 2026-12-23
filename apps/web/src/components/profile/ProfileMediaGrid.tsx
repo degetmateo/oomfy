@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { EyeOff } from 'lucide-react';
 import { MediaWarning, Publication } from '@oomfy/shared';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
+import { resolveMediaDisplay } from '../publication/mediaVariantHelpers.js';
+import { CachedMediaImage } from '../common/CachedMediaImage.js';
 
 interface Props {
   posts: Publication[];
@@ -25,16 +27,20 @@ export const ProfileMediaGrid: React.FC<Props> = ({
   isFetchingNextPage,
   loadMoreRef,
 }) => {
-  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
-
   const tiles = useMemo<MediaGridTile[]>(() => {
     const items: MediaGridTile[] = [];
     for (const post of posts) {
       for (let i = 0; i < (post.images || []).length; i++) {
         const img = post.images![i];
-        const resolved = resolveMediaUrl(img?.url);
-        if (!resolved || failedUrls[resolved]) continue;
+        const display = resolveMediaDisplay(img);
+        const resolved =
+          (img?.variants?.thumb ? resolveMediaUrl(img.variants.thumb) : null) ||
+          display.feedUrl ||
+          display.posterUrl ||
+          resolveMediaUrl(img?.url);
+        if (!resolved) continue;
         const isGif = Boolean(
+          img.type === 'gif_video' ||
           img.is_gif ||
           img.source === 'tenor' ||
           /\.gif(?:$|[?#])/i.test(resolved)
@@ -49,7 +55,7 @@ export const ProfileMediaGrid: React.FC<Props> = ({
       }
     }
     return items;
-  }, [posts, failedUrls]);
+  }, [posts]);
 
   if (loadingPosts) {
     return (
@@ -81,32 +87,34 @@ export const ProfileMediaGrid: React.FC<Props> = ({
             }
             className="aspect-square relative overflow-hidden bg-dark-card border border-dark-border/60 hover:border-brand-500/80 transition-colors block group"
           >
-            <img
+            <CachedMediaImage
               src={tile.url}
               alt="Contenido multimedia de publicación"
-              loading="lazy"
-              decoding="async"
-              onError={() => setFailedUrls((prev) => ({ ...prev, [tile.url]: true }))}
+              errorVariant="compact"
+              errorLabel="Error"
+              allowRetry={false}
+              showLoadingIcon
               className={`w-full h-full object-cover ${
                 tile.warning
                   ? 'blur-xl scale-110 brightness-50'
                   : 'group-hover:scale-[1.03] transition-transform duration-200'
               }`}
-            />
-            {tile.warning ? (
-              <div data-on-dark="true" className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center gap-1 p-1 text-center">
-                <EyeOff className="w-4 h-4 text-amber-400" aria-hidden="true" />
-                <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide leading-tight">
-                  {tile.warning === 'spoiler' ? 'Spoiler' : 'Sensible'}
-                </span>
-              </div>
-            ) : (
-              tile.isGif && (
-                <span className="absolute bottom-1 left-1 bg-black/80 text-brand-400 text-[10px] font-bold px-1.5 py-0.5 border border-dark-border leading-none">
-                  GIF
-                </span>
-              )
-            )}
+            >
+              {tile.warning ? (
+                <div data-on-dark="true" className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center gap-1 p-1 text-center">
+                  <EyeOff className="w-4 h-4 text-amber-400" aria-hidden="true" />
+                  <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide leading-tight">
+                    {tile.warning === 'spoiler' ? 'Spoiler' : 'Sensible'}
+                  </span>
+                </div>
+              ) : (
+                tile.isGif && (
+                  <span className="absolute bottom-1 left-1 bg-black/80 text-brand-400 text-[10px] font-bold px-1.5 py-0.5 border border-dark-border leading-none">
+                    GIF
+                  </span>
+                )
+              )}
+            </CachedMediaImage>
           </Link>
         ))}
       </div>

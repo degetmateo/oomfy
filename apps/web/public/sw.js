@@ -1,6 +1,13 @@
 const STATIC_CACHE = 'oomfy-static-v2';
-const IMAGE_CACHE = 'oomfy-images-v1';
-const MAX_IMAGE_CACHE_ITEMS = 160;
+const IMAGE_CACHE = 'oomfy-images-v2';
+const MAX_IMAGE_CACHE_ITEMS = 400;
+const IMMUTABLE_IMAGE_HOSTS = new Set([
+  'res.cloudinary.com',
+  'i.ibb.co',
+  'media.klipy.com',
+  'static.klipy.com',
+  'media.tenor.com',
+]);
 const ACTIVE_CACHES = new Set([STATIC_CACHE, IMAGE_CACHE]);
 
 async function trimImageCache(cache) {
@@ -53,8 +60,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isMemberMedia = /^\/members\/[^/]+\/(icon|banner)$/.test(url.pathname);
+  const isMemberMedia = /^(\/api)?\/members\/[^/]+\/(icon|banner)$/.test(url.pathname);
   if (req.destination !== 'image' && !isMemberMedia) return;
+
+  const isImmutableImageHost = IMMUTABLE_IMAGE_HOSTS.has(url.hostname.toLowerCase());
 
   const isCacheableImage = (res) => {
     if (res.type === 'opaque') return true;
@@ -65,6 +74,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(IMAGE_CACHE).catch(() => null);
     const cached = cache ? await cache.match(req).catch(() => null) : null;
+    if (isImmutableImageHost && cached) {
+      return cached;
+    }
     const networkFetch = fetch(req).then(async (res) => {
       if (cache && isCacheableImage(res)) {
         await cache.put(req, res.clone()).catch(() => {});
@@ -72,7 +84,6 @@ self.addEventListener('fetch', (event) => {
       }
       return res;
     });
-    if (isMemberMedia) return networkFetch.catch(() => cached || Response.error());
     if (cached) {
       event.waitUntil(networkFetch.catch(() => {}));
       return cached;

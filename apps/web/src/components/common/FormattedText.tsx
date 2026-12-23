@@ -5,6 +5,7 @@ import { UrlHelper } from '../../utils/UrlHelper.js';
 import { InlineToken, parseMarkdownBlocks } from '../../utils/markdownParser.js';
 import { analyzeEmoteOnlyBlocks } from '../../utils/emoteOnlyHelper.js';
 import { useEmoteStore } from '../../stores/emoteStore.js';
+import { ImageMemoryCache } from '../../utils/imageCache.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { useStableNavigate } from '../../hooks/useStableNavigate.js';
@@ -110,6 +111,7 @@ const FormattedTextBase: React.FC<Props> = ({
                   }
                   const { emote } = item;
                   const canImport = canImportEmote(emote);
+                  const isEmoteCached = ImageMemoryCache.has(emote.image_url);
                   const img = (
                     <img
                       src={emote.image_url}
@@ -117,8 +119,9 @@ const FormattedTextBase: React.FC<Props> = ({
                       title={canImport ? `:${emote.name}: (clic para importar a tu colección)` : `:${emote.name}:`}
                       width={imgSizePx}
                       height={imgSizePx}
-                      loading="lazy"
-                      decoding="async"
+                      loading={isEmoteCached ? 'eager' : 'lazy'}
+                      decoding={isEmoteCached ? 'sync' : 'async'}
+                      onLoad={() => ImageMemoryCache.mark(emote.image_url)}
                       className={imgClass}
                     />
                   );
@@ -176,6 +179,7 @@ const FormattedTextBase: React.FC<Props> = ({
           const emote = resolveEmote(tok.name);
           if (!emote) return <React.Fragment key={key}>:{tok.name}:</React.Fragment>;
           const canImport = canImportEmote(emote);
+          const isEmoteCached = ImageMemoryCache.has(emote.image_url);
           const img = (
             <img
               src={emote.image_url}
@@ -183,8 +187,9 @@ const FormattedTextBase: React.FC<Props> = ({
               title={canImport ? `:${emote.name}: (clic para importar a tu colección)` : `:${emote.name}:`}
               width={24}
               height={24}
-              loading="lazy"
-              decoding="async"
+              loading={isEmoteCached ? 'eager' : 'lazy'}
+              decoding={isEmoteCached ? 'sync' : 'async'}
+              onLoad={() => ImageMemoryCache.mark(emote.image_url)}
               className="inline-block w-6 h-6 align-text-bottom object-contain mx-0.5"
             />
           );

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { Publication } from '@oomfy/shared';
 import { formatRelativeTime, formatExactDateTime } from '../../utils/formatTime.js';
 import { FormattedText } from '../common/FormattedText.js';
+import { CachedMediaImage } from '../common/CachedMediaImage.js';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
 import { usePublicationModel } from '../../hooks/usePublicationModel.js';
 
@@ -38,8 +39,19 @@ export const PublicationQuotedPreview: React.FC<Props> = ({ quotedPublication: r
       {quotedPublication.images && quotedPublication.images.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-2">
           {quotedPublication.images.map((img: any, i: number) => {
-            const safeSrc = resolveMediaUrl(img?.url);
-            return safeSrc ? <img key={i} src={safeSrc} alt="" className="w-16 h-16 object-cover border border-dark-border" /> : null;
+            const safeSrc = resolveMediaUrl(img?.variants?.thumb || img?.variants?.feed || img?.url);
+            return safeSrc ? (
+              <CachedMediaImage
+                key={`${safeSrc}-${i}`}
+                src={safeSrc}
+                alt="Adjunto de publicación citada"
+                errorVariant="compact"
+                errorLabel="Error"
+                allowRetry={false}
+                wrapperClassName="relative w-16 h-16 overflow-hidden border border-dark-border flex-shrink-0"
+                className="w-full h-full object-cover"
+              />
+            ) : null;
           })}
         </div>
       )}

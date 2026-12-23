@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ChatsView } from '../src/views/ChatsView.js';
@@ -167,6 +167,53 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
     expect(container.querySelector('[data-mobile-chat-inbox="true"]')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navegación móvil' })).toBeInTheDocument();
     expect(useUIStore.getState().isMobileChatRoomOpen).toBe(false);
+  });
+
+  it('keeps MobileChatInbox DOM and avatar elements mounted across opening a chat room and returning', () => {
+    mockMobileMedia(true);
+    const chatWithAvatar = {
+      ...chatA,
+      participants: [
+        { id: 'u-me', username: 'me', name: 'Me', icon_url: null },
+        { id: 'u-ana', username: 'ana', name: 'Ana', icon_url: 'https://cdn.example.com/ana.webp' },
+      ],
+    };
+    chatIdentityMap.ingestChats([chatWithAvatar], Date.now());
+    chatIdentityMap.ingestMessages('chat-a', [
+      { id: 'm-a1', chat_id: 'chat-a', sender_id: 'u-me', sender: me, content: 'Hola Ana', created_at: '2026-12-01T10:00:00Z' },
+    ], 'replace', Date.now(), true, false);
+    vi.spyOn(ApiClient, 'get').mockResolvedValue({ success: true, data: [] } as any);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/chats']}>
+          <ChatsView />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const inboxEl = container.querySelector('[data-mobile-chat-inbox="true"]') as HTMLElement;
+    const inboxHost = inboxEl.parentElement as HTMLElement;
+    const avatarBefore = inboxEl.querySelector('img[alt="ana"]') as HTMLImageElement;
+    expect(avatarBefore).toBeTruthy();
+    fireEvent.load(avatarBefore);
+
+    // Open chat room -> inbox stays mounted (hidden/inert) instead of unmounting
+    fireEvent.click(container.querySelector('[data-chat-card-id="chat-a"]')!);
+    expect(container.querySelector('[data-mobile-chat-room="true"]')).toBeInTheDocument();
+    expect(inboxHost.className).toContain('spa-view-inactive');
+    expect(inboxHost.getAttribute('aria-hidden')).toBe('true');
+    expect((inboxHost as any).inert).toBe(true);
+    expect(inboxEl.querySelector('img[alt="ana"]')).toBe(avatarBefore);
+
+    // Return back -> exact same DOM node & loaded avatar without skeleton
+    fireEvent.click(screen.getByRole('button', { name: 'Volver atrás' }));
+    expect(inboxHost.className).not.toContain('spa-view-inactive');
+    expect(inboxHost.getAttribute('aria-hidden')).toBe('false');
+    expect((inboxHost as any).inert).toBe(false);
+    expect(container.querySelector('[data-mobile-chat-inbox="true"] img[alt="ana"]')).toBe(avatarBefore);
+    expect(avatarBefore.closest('.oomfy-media-frame')?.getAttribute('aria-busy')).toBeNull();
   });
 
   it('resizes MobileChatRoom and adjusts scroll on both iOS (resizes-visual) and Android (resizes-content), restoring cleanly on blur', () => {
@@ -416,7 +463,8 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
       expect(document.activeElement).toBe(textareaB);
 
       act(() => {
-        fireEvent.click(screen.getByText('AN'));
+        const room = container.querySelector('[data-mobile-chat-room="true"]') as HTMLElement;
+        fireEvent.click(within(room).getByText('AN'));
       });
       act(() => {
         mockVv.height = 800;

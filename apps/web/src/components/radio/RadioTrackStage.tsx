@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RadioRoomState } from '@oomfy/shared';
+import { CachedMediaImage } from '../common/CachedMediaImage.js';
 import { computeExpectedPositionMs, formatRadioTime } from '../../utils/radioSyncMath.js';
 
 interface Props {
@@ -49,11 +50,13 @@ export const RadioTrackStage: React.FC<Props> = ({
       {track ? (
         <>
           <div className="relative w-full aspect-video bg-black border border-dark-border overflow-hidden">
-            <img
+            <CachedMediaImage
               src={thumbUrl}
               alt=""
-              loading="lazy"
-              decoding="async"
+              errorVariant="compact"
+              errorLabel="Error"
+              allowRetry={false}
+              wrapperClassName="relative w-full h-full overflow-hidden"
               className="w-full h-full object-cover opacity-80"
             />
             <div

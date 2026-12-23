@@ -1165,3 +1165,51 @@ body.mobile-chat-room-open {
 .oomfy-aside-card:has(a.oomfy-card-link:hover) {
   background-color: rgb(var(--oomfy-card) / 0.75);
 }
+
+/* Surface-adaptive media skeleton shimmer (modern-web-guidance: skeleton, motion) */
+.oomfy-media-frame {
+  --oomfy-skeleton-tone: rgb(var(--oomfy-border));
+  --oomfy-skeleton-highlight: rgb(var(--oomfy-muted) / 0.35);
+}
+
+@supports (color: color-mix(in oklab, white, black)) {
+  .oomfy-media-frame {
+    --oomfy-skeleton-tone: color-mix(in oklab, rgb(var(--oomfy-card)) 84%, rgb(var(--oomfy-text)) 16%);
+    --oomfy-skeleton-highlight: color-mix(in oklab, rgb(var(--oomfy-card)) 68%, rgb(var(--oomfy-text)) 32%);
+  }
+}
+
+.oomfy-media-frame[aria-busy="true"] {
+  background-color: var(--oomfy-skeleton-tone);
+}
+
+@keyframes oomfy-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oomfy-media-frame[aria-busy="true"] {
+    background-image: linear-gradient(
+      110deg,
+      transparent 20%,
+      var(--oomfy-skeleton-highlight) 50%,
+      transparent 80%
+    );
+    background-size: 200% 100%;
+    animation: oomfy-skeleton-shimmer 1.6s linear infinite;
+  }
+}
+
+@media (forced-colors: active) {
+  .oomfy-media-frame[aria-busy="true"] {
+    --oomfy-skeleton-tone: GrayText;
+    --oomfy-skeleton-highlight: GrayText;
+    background-image: none;
+    forced-color-adjust: none;
+  }
+}

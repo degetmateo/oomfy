@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { X, Search } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
+import { CachedMediaImage } from '../common/CachedMediaImage.js';
 import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
@@ -73,7 +74,15 @@ export const KlipyGifModal: React.FC<Props> = ({ isOpen, onClose, onSelect }) =>
                 onClick={() => { onSelect(gif.url); onClose(); }}
                 className="h-28 bg-dark-bg border border-dark-border overflow-hidden cursor-pointer hover:border-brand-500 group p-0"
               >
-                <img src={gif.preview_url || gif.url} alt={gif.title || 'GIF'} className="w-full h-full object-cover group-hover:scale-105 transition-transform" loading="lazy" decoding="async" />
+                <CachedMediaImage
+                  src={gif.preview_url || gif.url}
+                  alt={gif.title || 'GIF'}
+                  errorVariant="compact"
+                  errorLabel="Error"
+                  allowRetry={false}
+                  wrapperClassName="relative w-full h-full overflow-hidden"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                />
               </button>
             ))
           ) : (
