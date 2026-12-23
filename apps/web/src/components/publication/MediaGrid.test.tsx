@@ -149,4 +149,202 @@ describe('MediaGrid censorship and GIF playback controls', () => {
     const zoomed = screen.getByAltText('Vista ampliada') as HTMLImageElement;
     expect(zoomed.src).toBe('https://cdn.example.com/large.webp');
   });
+
+  it('expands a wide/short single image proportionally to fill available width', () => {
+    const { container } = render(
+      <MediaGrid
+        images={[
+          {
+            url: 'https://cdn.example.com/wide-short.webp',
+            source: 'imgbb',
+            index: 0,
+            type: 'image',
+            width: 220,
+            height: 48,
+            aspectRatio: 4.5833,
+          },
+        ]}
+      />
+    );
+
+    const outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    const img = screen.getByAltText('Adjunto de publicación');
+    expect(outer).toHaveAttribute('data-single-media-expanded', 'true');
+    expect(outer.style.width).toBe('min(100%, 2108px)');
+    expect(outer.className).not.toContain('w-fit');
+    expect(img.className).toContain('w-full');
+    expect(img.className).not.toContain('w-auto');
+  });
+
+  it('expands small square single image up to 460px in normal mode and 240px in compact mode', () => {
+    const { container, rerender } = render(
+      <MediaGrid
+        images={[
+          {
+            url: 'https://cdn.example.com/square.webp',
+            source: 'imgbb',
+            index: 0,
+            type: 'image',
+            width: 200,
+            height: 200,
+          },
+        ]}
+      />
+    );
+
+    let outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    expect(outer).toHaveAttribute('data-single-media-expanded', 'true');
+    expect(outer.style.width).toBe('min(100%, 460px)');
+
+    rerender(
+      <MediaGrid
+        compact
+        images={[
+          {
+            url: 'https://cdn.example.com/square.webp',
+            source: 'imgbb',
+            index: 0,
+            type: 'image',
+            width: 200,
+            height: 200,
+          },
+        ]}
+      />
+    );
+
+    outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    expect(outer).toHaveAttribute('data-single-media-expanded', 'true');
+    expect(outer.style.width).toBe('min(100%, 240px)');
+  });
+
+  it('does not expand tall single images whose height meets or exceeds threshold', () => {
+    const { container, rerender } = render(
+      <MediaGrid
+        images={[
+          {
+            url: 'https://cdn.example.com/tall-1.webp',
+            source: 'imgbb',
+            index: 0,
+            type: 'image',
+            width: 300,
+            height: 500,
+          },
+        ]}
+      />
+    );
+
+    let outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    let img = screen.getByAltText('Adjunto de publicación');
+    expect(outer).not.toHaveAttribute('data-single-media-expanded');
+    expect(outer.className).toContain('w-fit');
+    expect(img.className).toContain('w-auto');
+
+    rerender(
+      <MediaGrid
+        images={[
+          {
+            url: 'https://cdn.example.com/tall-2.webp',
+            source: 'imgbb',
+            index: 0,
+            type: 'image',
+            width: 1080,
+            height: 1920,
+          },
+        ]}
+      />
+    );
+
+    outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    img = screen.getByAltText('Adjunto de publicación');
+    expect(outer).not.toHaveAttribute('data-single-media-expanded');
+    expect(outer.className).toContain('w-fit');
+    expect(img.className).toContain('w-auto');
+  });
+
+  it('detects legacy image dimensions on load and expands only short images', () => {
+    const { container, rerender } = render(
+      <MediaGrid
+        images={[
+          {
+            url: 'https://cdn.example.com/legacy-short.png',
+            source: 'imgbb',
+            index: 0,
+          },
+        ]}
+      />
+    );
+
+    const shortImg = screen.getByAltText('Adjunto de publicación') as HTMLImageElement;
+    Object.defineProperty(shortImg, 'naturalWidth', { value: 200, configurable: true });
+    Object.defineProperty(shortImg, 'naturalHeight', { value: 50, configurable: true });
+    fireEvent.load(shortImg);
+
+    let outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    expect(outer).toHaveAttribute('data-single-media-expanded', 'true');
+    expect(outer.style.width).toBe('min(100%, 1840px)');
+
+    rerender(
+      <MediaGrid
+        images={[
+          {
+            url: 'https://cdn.example.com/legacy-tall.png',
+            source: 'imgbb',
+            index: 0,
+          },
+        ]}
+      />
+    );
+
+    const tallImg = screen.getByAltText('Adjunto de publicación') as HTMLImageElement;
+    Object.defineProperty(tallImg, 'naturalWidth', { value: 400, configurable: true });
+    Object.defineProperty(tallImg, 'naturalHeight', { value: 600, configurable: true });
+    fireEvent.load(tallImg);
+
+    outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    expect(outer).not.toHaveAttribute('data-single-media-expanded');
+    expect(tallImg.className).toContain('w-auto');
+  });
+
+  it('expands a small single gif_video proportionally', () => {
+    const { container } = render(
+      <MediaGrid
+        images={[
+          {
+            url: 'https://res.cloudinary.com/demo/video/upload/small.mp4',
+            source: 'cloudinary',
+            index: 0,
+            type: 'gif_video',
+            is_gif: true,
+            width: 480,
+            height: 270,
+            variants: {
+              mp4: 'https://res.cloudinary.com/demo/video/upload/small.mp4',
+              poster: 'https://res.cloudinary.com/demo/image/upload/small-poster.webp',
+            },
+          },
+        ]}
+      />
+    );
+
+    const outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    const video = container.querySelector('video') as HTMLVideoElement;
+    expect(outer).toHaveAttribute('data-single-media-expanded', 'true');
+    expect(outer.style.width).toBe('min(100%, 818px)');
+    expect(video.className).toContain('w-full');
+  });
+
+  it('keeps standard 2-column grid layout for multiple images without single-media expansion', () => {
+    const { container } = render(
+      <MediaGrid
+        images={[
+          { url: 'https://cdn.example.com/1.webp', source: 'imgbb', index: 0, width: 200, height: 50 },
+          { url: 'https://cdn.example.com/2.webp', source: 'imgbb', index: 1, width: 200, height: 50 },
+        ]}
+      />
+    );
+
+    const outer = container.querySelector('[data-no-card-nav="true"]') as HTMLElement;
+    expect(outer).not.toHaveAttribute('data-single-media-expanded');
+    expect(outer.className).toContain('grid-cols-2');
+  });
 });

@@ -5,6 +5,7 @@ import { resolveMediaUrl } from '../../utils/mediaUrl.js';
 import { ImageMemoryCache } from '../../utils/imageCache.js';
 import { isGifMedia, MediaTileContent, ResolvedMediaItem } from './MediaTileContent.js';
 import { resolveMediaDisplay } from './mediaVariantHelpers.js';
+import { computeSingleMediaSizing } from './singleMediaSizing.js';
 
 interface MediaGridProps {
   images: MediaItem[];
@@ -16,6 +17,7 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  const [measuredDims, setMeasuredDims] = useState<Record<string, { width: number; height: number }>>({});
 
   const validImages: ResolvedMediaItem[] = (images || [])
     .flatMap((img): ResolvedMediaItem[] => {
@@ -61,6 +63,13 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
     setFailedUrls((prev) => ({ ...prev, [url]: true }));
   };
 
+  const handleDimensionsDetected = (url: string, width: number, height: number) => {
+    setMeasuredDims((prev) => {
+      if (prev[url]?.width === width && prev[url]?.height === height) return prev;
+      return { ...prev, [url]: { width, height } };
+    });
+  };
+
   const getImgLoadingProps = (url: string, idx: number) => {
     const isLcp = priority && idx === 0;
     const isCached = ImageMemoryCache.has(url);
@@ -70,6 +79,22 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
       ...(isLcp ? { fetchpriority: 'high' as const } : {}),
     };
   };
+
+  const singleImg = validImages[0];
+  const singleDisplay = count === 1 ? resolveMediaDisplay(singleImg) : null;
+  const singleMeasured = count === 1 ? measuredDims[singleImg.resolvedUrl] : undefined;
+  const singleSizing = singleDisplay
+    ? computeSingleMediaSizing(
+        {
+          width: singleDisplay.width ?? singleMeasured?.width,
+          height: singleDisplay.height ?? singleMeasured?.height,
+          aspectRatio: singleDisplay.aspectRatio,
+        },
+        compact
+      )
+    : null;
+  const expandSingle = Boolean(singleSizing?.shouldExpand && singleSizing.targetWidthPx);
+  const isSingleObscured = Boolean(count === 1 && singleImg.warning && !revealed[0]);
 
   const gridRowsClass = count >= 3 ? 'grid-rows-2' : '';
   const gridHeightClass = count >= 3
@@ -81,23 +106,30 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ images, priority = false, 
       {count === 1 ? (
         <div
           data-no-card-nav="true"
+          data-single-media-expanded={expandSingle ? 'true' : undefined}
+          style={expandSingle ? { width: `min(100%, ${singleSizing?.targetWidthPx}px)` } : undefined}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className={`w-fit max-w-full overflow-hidden bg-dark-card border border-dark-border transition-colors ${
-            validImages[0].warning && !revealed[0] ? 'min-w-[240px] min-h-[160px]' : 'hover:border-brand-500/60'
+          className={`${expandSingle ? 'max-w-full' : 'w-fit max-w-full'} overflow-hidden bg-dark-card border border-dark-border transition-colors ${
+            isSingleObscured ? 'min-w-[240px] min-h-[160px]' : 'hover:border-brand-500/60'
           }`}
         >
           <MediaTileContent
-            img={validImages[0]}
+            img={singleImg}
             sizes="(max-width: 640px) 100vw, 600px"
-            imgClassName={`block max-w-full w-auto h-auto object-contain ${compact ? 'max-h-[280px]' : 'max-h-[560px] sm:max-h-[600px]'}`}
-            wrapperClassName={`relative overflow-hidden ${validImages[0].warning && !revealed[0] ? 'min-w-[240px] min-h-[160px]' : ''}`}
-            loadingProps={getImgLoadingProps(validImages[0].resolvedUrl, 0)}
+            imgClassName={`block max-w-full ${expandSingle ? 'w-full' : 'w-auto'} h-auto object-contain ${compact ? 'max-h-[280px]' : 'max-h-[560px] sm:max-h-[600px]'}`}
+            wrapperClassName={`relative overflow-hidden ${expandSingle ? 'w-full' : ''} ${isSingleObscured ? 'min-w-[240px] min-h-[160px]' : ''}`}
+            loadingProps={getImgLoadingProps(singleImg.resolvedUrl, 0)}
             isRevealed={Boolean(revealed[0])}
             onReveal={() => setRevealed((prev) => ({ ...prev, 0: true }))}
             onHide={() => setRevealed((prev) => ({ ...prev, 0: false }))}
             onOpenZoom={(e) => openZoom(e, 0)}
             onError={handleImageError}
+            onDimensionsDetected={
+              !singleDisplay?.width || !singleDisplay?.height
+                ? (w, h) => handleDimensionsDetected(singleImg.resolvedUrl, w, h)
+                : undefined
+            }
           />
         </div>
       ) : (

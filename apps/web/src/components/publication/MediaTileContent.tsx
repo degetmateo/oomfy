@@ -21,11 +21,12 @@ interface MediaTileContentProps {
   onHide: () => void;
   onOpenZoom: (e: React.MouseEvent, url: string) => void;
   onError: (url: string) => void;
+  onDimensionsDetected?: (width: number, height: number) => void;
 }
 
 export const MediaTileContent: React.FC<MediaTileContentProps> = ({
   img, imgClassName, wrapperClassName = 'relative', sizes, loadingProps, isRevealed,
-  onReveal, onHide, onOpenZoom, onError,
+  onReveal, onHide, onOpenZoom, onError, onDimensionsDetected,
 }) => {
   const display = resolveMediaDisplay(img);
   const isGif = isGifMedia(img);
@@ -93,6 +94,10 @@ export const MediaTileContent: React.FC<MediaTileContentProps> = ({
           width={display.width}
           height={display.height}
           aria-label="GIF animado"
+          onLoadedMetadata={(e) => {
+            const { videoWidth, videoHeight } = e.currentTarget;
+            if (videoWidth > 0 && videoHeight > 0) onDimensionsDetected?.(videoWidth, videoHeight);
+          }}
           onError={() => onError(img.resolvedUrl)}
           style={mediaStyle}
           className={`${imgClassName} ${isObscured ? 'blur-2xl scale-110 brightness-50 pointer-events-none select-none' : ''}`}
@@ -116,7 +121,11 @@ export const MediaTileContent: React.FC<MediaTileContentProps> = ({
               width={display.width}
               height={display.height}
               alt="Adjunto de publicación"
-              onLoad={() => ImageMemoryCache.mark(display.feedUrl || img.resolvedUrl)}
+              onLoad={(e) => {
+                ImageMemoryCache.mark(display.feedUrl || img.resolvedUrl);
+                const { naturalWidth, naturalHeight } = e.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0) onDimensionsDetected?.(naturalWidth, naturalHeight);
+              }}
               onError={() => onError(img.resolvedUrl)}
               style={mediaStyle}
               className={`${imgClassName} ${isObscured ? 'blur-2xl scale-110 brightness-50 pointer-events-none select-none' : ''}`}
