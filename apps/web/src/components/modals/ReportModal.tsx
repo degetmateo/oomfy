@@ -4,6 +4,7 @@ import { Flag, X, AlertTriangle } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { ReportTargetType } from '@oomfy/shared';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   isOpen: boolean;
@@ -35,6 +36,7 @@ export const ReportModal: React.FC<Props> = ({
   const [reason, setReason] = useState(REPORT_REASONS[0]);
   const [details, setDetails] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
 
   if (!isOpen) return null;
 

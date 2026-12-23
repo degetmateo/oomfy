@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { OnlineFollowedUser } from '@oomfy/shared';
 import { PixelAvatar } from '../common/PixelAvatar.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface OnlineFollowingModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const OnlineFollowingModal: React.FC<OnlineFollowingModalProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
 
   useEffect(() => {
     const dialog = dialogRef.current;

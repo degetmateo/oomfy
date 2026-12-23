@@ -4,6 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { PublicUser } from '@oomfy/shared';
 import { useAuthStore } from '../../stores/authStore.js';
 import { ApiClient } from '../../services/api.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 export const TermsAcceptanceModal: React.FC = () => {
   const { user, isAuthenticated, setUser, logout } = useAuthStore();
@@ -12,7 +13,9 @@ export const TermsAcceptanceModal: React.FC = () => {
   const [error, setError] = useState('');
 
   const isReadingLegal = location.pathname === '/privacy' || location.pathname === '/terms';
-  if (!isAuthenticated || !user || user.terms_accepted !== false || isReadingLegal) {
+  const isVisible = Boolean(isAuthenticated && user && user.terms_accepted === false && !isReadingLegal);
+  useDarkOverlayChrome(isVisible, { mode: 'scrim', opacity: 0.85 });
+  if (!isVisible) {
     return null;
   }
 

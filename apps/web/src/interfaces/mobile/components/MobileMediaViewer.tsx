@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X } from 'lucide-react';
 import { ViewerMediaItem } from '../../shared/mediaViewerTypes.js';
 import { MediaViewerContent } from '../../shared/MediaViewerContent.js';
+import { useDarkOverlayChrome } from '../../../hooks/useDarkOverlayChrome.js';
+import { setDarkOverlayDismissing } from '../../../utils/overlayChrome.js';
 import { MOBILE_ZOOMED_THRESHOLD } from './mobileViewerGestureMath.js';
 import { useMobileMediaViewer } from './useMobileMediaViewer.js';
 
@@ -23,36 +25,47 @@ export const MobileMediaViewer: React.FC<MobileMediaViewerProps> = ({
     handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel,
   } = useMobileMediaViewer(items.length, initialIndex, onClose);
 
-  if (items.length === 0) return null;
-
   const hasMultiple = items.length > 1;
   const isDismissing = dismissFeedback.translateY < -4;
   const chromeVisible = showChrome && !isDismissing;
   const isZoomed = scale > MOBILE_ZOOMED_THRESHOLD;
 
+  useDarkOverlayChrome(items.length > 0, { mode: 'opaque', opacity: 1, color: '#000000' });
+
+  useEffect(() => {
+    setDarkOverlayDismissing(isDismissing);
+    return () => setDarkOverlayDismissing(false);
+  }, [isDismissing]);
+
+  if (items.length === 0) return null;
+
   const modalContent = (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-label="Visor de imagen ampliada"
       data-no-card-nav="true"
       data-on-dark="true"
       data-viewer-surface="mobile"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      style={{ backgroundColor: `rgba(0, 0, 0, ${dismissFeedback.backdropOpacity})` }}
-      className="oomfy-media-dialog oomfy-media-dialog--mobile text-white select-none font-mono overflow-hidden"
+      style={{
+        backgroundColor: `rgba(0, 0, 0, ${dismissFeedback.backdropOpacity})`,
+        ['--media-backdrop-opacity' as string]: isDismissing ? '0' : '1',
+      }}
+      className="oomfy-media-dialog oomfy-media-dialog--mobile text-white select-none font-mono overflow-hidden outline-none"
     >
       <div
-        className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] bg-gradient-to-b from-black/80 to-transparent transition-opacity duration-200 ${
+        className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 pb-3 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] bg-gradient-to-b from-black/80 to-transparent transition-opacity duration-200 ${
           chromeVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
         <button
           type="button"
-          autoFocus
           onClick={(e) => { e.stopPropagation(); onClose(); }}
           aria-label="Cerrar vista ampliada"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-black/70 border border-white/20 text-white active:scale-95 transition-transform touch-manipulation"
+          style={{ WebkitTapHighlightColor: 'transparent' }}
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-black/70 border border-white/20 text-white active:scale-95 transition-transform touch-manipulation outline-none"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>

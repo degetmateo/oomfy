@@ -4,6 +4,7 @@ import { AdminUserSummary, GRANTABLE_BADGE_IDS, GrantableBadgeId, Role, Username
 import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { AdminUserBadgesPicker } from './AdminUserBadgesPicker.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props { user: AdminUserSummary | null; onClose: () => void; onSuccess: () => void; }
 
@@ -20,6 +21,7 @@ export const AdminEditUserModal: React.FC<Props> = ({ user, onClose, onSuccess }
   const [role, setRole] = useState<Role>(user?.role || 'member');
   const [badges, setBadges] = useState<GrantableBadgeId[]>(extractGrantable(user?.badges));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useDarkOverlayChrome(Boolean(user), { mode: 'scrim', opacity: 0.8 });
 
   useEffect(() => {
     setName(user?.name || ''); setUsername(user?.username || '');

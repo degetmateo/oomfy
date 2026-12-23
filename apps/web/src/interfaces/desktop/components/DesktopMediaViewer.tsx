@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { ViewerMediaItem } from '../../shared/mediaViewerTypes.js';
 import { MediaViewerContent } from '../../shared/MediaViewerContent.js';
+import { useDarkOverlayChrome } from '../../../hooks/useDarkOverlayChrome.js';
 import { useDesktopMediaViewer } from './useDesktopMediaViewer.js';
 
 interface DesktopMediaViewerProps {
@@ -23,6 +24,7 @@ export const DesktopMediaViewer: React.FC<DesktopMediaViewerProps> = ({
   } = useDesktopMediaViewer(items.length, initialIndex, onClose);
 
   const currentItem = items[activeIndex];
+  useDarkOverlayChrome(Boolean(currentItem), { mode: 'opaque', opacity: 0.95, color: '#0c0c0c' });
   if (!currentItem) return null;
 
   const hasMultiple = items.length > 1;

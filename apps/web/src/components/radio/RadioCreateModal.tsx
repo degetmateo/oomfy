@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Radio, X } from 'lucide-react';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface Props {
 export const RadioCreateModal: React.FC<Props> = ({ isOpen, onClose, onCreate }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [initialTrackUrl, setInitialTrackUrl] = useState('');

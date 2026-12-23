@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { PublicationCreator } from './PublicationCreator.js';
 import { useUIStore } from '../../stores/uiStore.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface Props {
 export const CreatePostModal: React.FC<Props> = ({ isOpen, onClose, onCreated }) => {
   const quotedPublication = useUIStore((s) => s.quotedPublication);
   const closePostModal = useUIStore((s) => s.closePostModal);
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
 
   const handleClose = () => {
     closePostModal();

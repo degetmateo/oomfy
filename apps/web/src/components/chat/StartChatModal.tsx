@@ -8,6 +8,7 @@ import { PixelAvatar } from '../common/PixelAvatar.js';
 import { ChatStartingOverlay } from './ChatStartingOverlay.js';
 import { PublicUser } from '@oomfy/shared';
 import { useViewActive } from '../../contexts/ViewActivityContext.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const StartChatModal: React.FC<Props> = ({ isOpen, onClose, onChatSelecte
   const [searchTerm, setSearchTerm] = useState('');
   const [isStarting, setIsStarting] = useState(false);
   const [targetUsername, setTargetUsername] = useState<string | null>(null);
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
 
   useEffect(() => {
     if (!isOpen || !isViewActive) return;

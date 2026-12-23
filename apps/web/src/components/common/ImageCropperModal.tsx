@@ -6,6 +6,7 @@ import { computeInitialCropRect } from '../../utils/canvasCropHelper.js';
 import { useCropBox } from '../../hooks/useCropBox.js';
 import { CropBoxView } from './CropBoxView.js';
 import { ImageCropperControls } from './ImageCropperControls.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   file: File | null;
@@ -24,6 +25,7 @@ export const ImageCropperModal: React.FC<Props> = ({
   const [aspect, setAspect] = useState<number | 'free'>(initialAspect);
   const [bounds, setBounds] = useState<{ width: number; height: number } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  useDarkOverlayChrome(Boolean(isOpen && file && imageSrc), { mode: 'scrim', opacity: 0.8 });
   const imgRef = useRef<HTMLImageElement>(null);
   const { crop, setCrop, selectAll, onDragStart, onDragMove, onDragEnd } = useCropBox({
     bounds: bounds || { width: 340, height: 260 },

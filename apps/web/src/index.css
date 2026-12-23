@@ -972,12 +972,56 @@ body.mobile-chat-room-open {
   }
 }
 
+/* Dark-overlay system chrome sync for iOS PWA / Safari 26 edge tinting in Light Mode */
+:root[data-dark-overlay] {
+  color-scheme: dark !important;
+  background-color: var(--oomfy-overlay-chrome-bg, #000000) !important;
+}
+
+:root[data-dark-overlay] body {
+  background-color: var(--oomfy-overlay-chrome-bg, #000000) !important;
+}
+
+:root[data-dark-overlay="opaque"]:not([data-dark-overlay-dismissing="true"]) body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(64px, env(safe-area-inset-top, 0px));
+  background-color: var(--oomfy-overlay-chrome-bg, #000000);
+  z-index: 45;
+  pointer-events: none;
+}
+
+:root[data-dark-overlay="scrim"] body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background-color: var(--oomfy-overlay-chrome-bg, #141414);
+  z-index: 45;
+  pointer-events: none;
+}
+
+:root[data-theme="light"][data-dark-overlay] #root {
+  color-scheme: light;
+  background-color: rgb(var(--oomfy-bg));
+}
+
+:root[data-theme="light"][data-dark-overlay] :is([role="dialog"], [role="alertdialog"], dialog:not(.oomfy-media-dialog)) {
+  color-scheme: light;
+}
+
 /* Dual Desktop & Mobile native modal media viewer dialog */
 .oomfy-media-dialog {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
+  min-height: 100lvh;
   max-width: none;
   max-height: none;
   margin: 0;
@@ -991,6 +1035,17 @@ body.mobile-chat-room-open {
   transition-behavior: allow-discrete;
 }
 
+.oomfy-media-dialog:focus,
+.oomfy-media-dialog:focus-visible {
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .oomfy-media-dialog button:focus-visible {
+    outline: none;
+  }
+}
+
 .oomfy-media-dialog[open] {
   display: flex;
   flex-direction: column;
@@ -1002,7 +1057,7 @@ body.mobile-chat-room-open {
 }
 
 .oomfy-media-dialog::backdrop {
-  background-color: transparent;
+  background-color: rgba(0, 0, 0, var(--media-backdrop-opacity, 1));
   overflow: hidden;
   overscroll-behavior: contain;
 }

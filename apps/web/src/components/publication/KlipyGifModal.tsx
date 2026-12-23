@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { X, Search } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface Props {
 
 export const KlipyGifModal: React.FC<Props> = ({ isOpen, onClose, onSelect }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
 
   useEffect(() => {
     if (!isOpen) return;

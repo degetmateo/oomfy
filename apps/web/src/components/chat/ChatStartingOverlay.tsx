@@ -1,5 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   isOpen: boolean;
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export const ChatStartingOverlay: React.FC<Props> = ({ isOpen, username }) => {
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.85 });
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 font-mono">

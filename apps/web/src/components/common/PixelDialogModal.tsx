@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, AlertTriangle, Info } from 'lucide-react';
 import { useDialogStore } from '../../stores/dialogStore.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 export const PixelDialogModal: React.FC = () => {
   const {
@@ -14,6 +15,7 @@ export const PixelDialogModal: React.FC = () => {
     handleConfirm,
     handleCancel,
   } = useDialogStore();
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

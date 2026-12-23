@@ -7,6 +7,7 @@ import { PixelField } from '../common/PixelField.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { EditProfileMedia } from './EditProfileMedia.js';
 import { ProfileController, ProfileEditDraft } from '../../controllers/ProfileController.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props { user: PublicUser; isOpen: boolean; onClose: () => void; onUpdated: (user: PublicUser) => void; }
 
@@ -28,6 +29,7 @@ export const EditProfileModal: React.FC<Props> = ({ user, isOpen, onClose, onUpd
   const [draft, setDraft] = useState<ProfileEditDraft>(() => ProfileController.createDraft(user));
   const [isSaving, setIsSaving] = useState(false);
   const wasOpenRef = useRef(false);
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.75 });
 
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) setDraft(ProfileController.createDraft(user));

@@ -8,6 +8,7 @@ import { ChatController } from '../../controllers/ChatController.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export const SendPublicationModal: React.FC<Props> = ({
 }) => {
   const titleId = useId();
   const searchInputId = useId();
+  useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
   const messageInputId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const queryClient = useContext(QueryClientContext);

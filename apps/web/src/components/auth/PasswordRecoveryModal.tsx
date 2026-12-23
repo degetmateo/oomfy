@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
+import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
 
 interface Props {
   mode: 'none' | 'password' | 'username';
@@ -12,6 +13,7 @@ export const PasswordRecoveryModal: React.FC<Props> = ({ mode, onClose }) => {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  useDarkOverlayChrome(mode !== 'none', { mode: 'scrim', opacity: 0.7 });
 
   useEffect(() => {
     setInput('');

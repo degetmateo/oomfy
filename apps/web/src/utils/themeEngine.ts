@@ -451,6 +451,12 @@ export function saveDeviceTheme(config: DeviceThemeConfig): void {
   safeLocalSet(THEME_STORAGE_KEY, JSON.stringify(payload));
 }
 
+let onThemeAppliedCallback: (() => void) | null = null;
+
+export function setThemeAppliedListener(listener: (() => void) | null): void {
+  onThemeAppliedCallback = listener;
+}
+
 function setMetaContent(name: string, content: string): void {
   const meta = document.querySelector(`meta[name="${name}"]`);
   if (meta) meta.setAttribute('content', content);
@@ -509,4 +515,5 @@ export function applyThemeToDocument(config: DeviceThemeConfig): void {
   root.style.setProperty('--oomfy-brand-500-hex', palette.hex500);
   root.style.setProperty('--oomfy-brand-contrast', palette.contrastText);
   root.style.setProperty('--oomfy-boot-accent', palette.hex500);
+  onThemeAppliedCallback?.();
 }

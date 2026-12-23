@@ -12,6 +12,9 @@ export function useNativeModalDialog(isOpen: boolean, onClose: () => void) {
     if (!dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
+      if (!dialog.querySelector('[autofocus]') && dialog.tabIndex < 0 && typeof dialog.focus === 'function') {
+        dialog.focus({ preventScroll: true });
+      }
     }
 
     return () => {
