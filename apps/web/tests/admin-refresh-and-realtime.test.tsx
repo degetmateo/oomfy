@@ -47,7 +47,7 @@ describe('Realtime Sync on Resume & Admin/Moderation Refetch', () => {
     expect(invSpy).toHaveBeenCalledWith({ queryKey: ['chats'] });
   });
 
-  it('provides working Refresh button in AdminView and ModerationView and uses /publications/:id for mod post deletion', async () => {
+  it('omits header Refresh button in AdminView and ModerationView, refetches on visibilitychange, and uses /publications/:id for mod post deletion', async () => {
     vi.spyOn(ApiClient, 'get').mockImplementation(async (url: string) => {
       if (url.startsWith('/staff/reports')) {
         return {
@@ -65,12 +65,15 @@ describe('Realtime Sync on Resume & Admin/Moderation Refetch', () => {
     vi.spyOn(useDialogStore.getState(), 'confirm').mockResolvedValue(true);
     vi.spyOn(useDialogStore.getState(), 'alert').mockImplementation(() => {});
 
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+
     const qcMod = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const refetchMod = vi.spyOn(qcMod, 'refetchQueries');
     const modView = render(<MemoryRouter><QueryClientProvider client={qcMod}><ModerationView /></QueryClientProvider></MemoryRouter>);
 
     await screen.findByText('spam');
-    fireEvent.click(modView.getByTitle('Actualizar contenido'));
+    expect(modView.queryByTitle('Actualizar contenido')).not.toBeInTheDocument();
+    document.dispatchEvent(new Event('visibilitychange'));
     expect(refetchMod).toHaveBeenCalled();
 
     fireEvent.click(screen.getByText('Eliminar post'));
@@ -80,8 +83,9 @@ describe('Realtime Sync on Resume & Admin/Moderation Refetch', () => {
     const qcAdmin = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const refetchAdmin = vi.spyOn(qcAdmin, 'refetchQueries');
     render(<MemoryRouter><QueryClientProvider client={qcAdmin}><AdminView /></QueryClientProvider></MemoryRouter>);
-    await waitFor(() => expect(screen.getByTitle('Actualizar contenido')).not.toBeDisabled());
-    fireEvent.click(screen.getByTitle('Actualizar contenido'));
+    await screen.findByText('Administración');
+    expect(screen.queryByTitle('Actualizar contenido')).not.toBeInTheDocument();
+    document.dispatchEvent(new Event('visibilitychange'));
     expect(refetchAdmin).toHaveBeenCalled();
   });
 });

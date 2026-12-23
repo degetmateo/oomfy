@@ -1213,3 +1213,28 @@ body.mobile-chat-room-open {
     forced-color-adjust: none;
   }
 }
+
+/* Collapsible desktop sidebar banners (modern-web-guidance: accordion, animate-to-intrinsic-sizes) */
+.aside-banner-body {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+  block-size: auto;
+}
+
+.aside-banner-body[hidden] {
+  display: none;
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aside-banner-body {
+    transition: block-size 200ms ease-in-out, display 200ms allow-discrete;
+  }
+
+  .aside-banner-body:not([hidden]) {
+    @starting-style {
+      block-size: 0;
+    }
+  }
+}

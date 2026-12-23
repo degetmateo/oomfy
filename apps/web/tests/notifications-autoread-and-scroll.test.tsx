@@ -69,6 +69,8 @@ describe('NotificationsView Auto-Read & Scroll Anchoring', () => {
       expect(postSpy).toHaveBeenCalledWith('/notifications/read');
     });
     expect(notificationIdentityMap.getPendingCount()).toBe(0);
+    expect(screen.queryByRole('button', { name: 'Leídas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actualizar contenido' })).not.toBeInTheDocument();
 
     postSpy.mockClear();
 
@@ -81,6 +83,8 @@ describe('NotificationsView Auto-Read & Scroll Anchoring', () => {
       expect(postSpy).toHaveBeenCalledWith('/notifications/read');
     });
     expect(notificationIdentityMap.getPendingCount()).toBe(0);
+    expect(screen.queryByRole('button', { name: 'Leídas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actualizar contenido' })).not.toBeInTheDocument();
   });
 
   it('marks cached unread notifications even when returning to persistent NotificationsView', async () => {

@@ -28,7 +28,7 @@ const AuthenticatedMobileHomeView: React.FC = () => {
           canonicalPath="/"
           jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'oomfy', url: SITE_URL }}
         />
-        <MobileHeader title="Inicio" onRefresh={vm.handleRefresh} isRefreshing={vm.isRefreshing} hideRefreshOnMobile>
+        <MobileHeader title="Inicio">
           <MobileOnlineFollowingButton />
         </MobileHeader>
         <HomeTimelineTabs activeTab={vm.activeTab} onTabChange={vm.handleTabChange} />

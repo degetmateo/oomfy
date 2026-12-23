@@ -9,12 +9,7 @@ export const DesktopExploreView: React.FC = () => {
 
   return (
     <div className="flex flex-col min-h-screen font-mono">
-      <DesktopHeader
-        title="Explorar"
-        onRefresh={vm.handleRefresh}
-        isRefreshing={vm.isRefreshing}
-        hideRefreshOnMobile
-      >
+      <DesktopHeader title="Explorar">
         <MobileOnlineFollowingButton />
       </DesktopHeader>
       <ExploreResultsSection vm={vm} />

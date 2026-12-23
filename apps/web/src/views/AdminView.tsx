@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQueryClient, useIsFetching } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { BarChart3, Settings, Users, ShieldAlert, Bell, Ticket, FileText, HardDrive } from 'lucide-react';
 import { Header } from '../components/layout/Header.js';
 import { PullToRefresh } from '../components/common/PullToRefresh.js';
@@ -31,7 +31,6 @@ export const AdminView: React.FC = () => {
     initialTabParam && ADMIN_TABS.includes(initialTabParam) ? initialTabParam : 'stats'
   );
   const { touchHandlers } = useTabSwipe({ tabs: ADMIN_TABS, activeTab, onTabChange: setActiveTab });
-  const isFetching = useIsFetching({ predicate: (q) => ADMIN_KEYS.has(String(q.queryKey[0])) }) > 0;
 
   const handleRefresh = useCallback(() => {
     return queryClient.refetchQueries({ predicate: (q) => ADMIN_KEYS.has(String(q.queryKey[0])) });
@@ -58,7 +57,7 @@ export const AdminView: React.FC = () => {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div {...touchHandlers} className="flex flex-col font-mono">
-        <Header title="Administración" subtitle="Gestión y moderación global" onRefresh={handleRefresh} isRefreshing={isFetching} />
+        <Header title="Administración" subtitle="Gestión y moderación global" />
         <div className="flex border-b border-dark-border bg-dark-bg text-xs overflow-x-auto">
           {tabs.map((t) => (
             <button

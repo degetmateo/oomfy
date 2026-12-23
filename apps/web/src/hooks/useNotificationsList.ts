@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { NotificationController, NotificationPageResponse } from '../controllers/NotificationController.js';
 import { useNotificationModel, useNotificationPagination } from './useNotificationModel.js';
 import { useAuthStore } from '../stores/authStore.js';
@@ -74,11 +74,6 @@ export function useNotificationsList() {
     }
   }, [isViewActive, isAuthenticated, notifications, pendingCount, query.data, queryClient]);
 
-  const markAllMutation = useMutation({
-    mutationFn: () => NotificationController.markAllAsRead(queryClient),
-    onSuccess: () => setSessionUnreadIds(new Set()),
-  });
-
   const refresh = useCallback(async () => {
     await NotificationController.refreshFirstPage(queryClient);
   }, [queryClient]);
@@ -92,7 +87,6 @@ export function useNotificationsList() {
   return {
     notifications, isLoading: query.isLoading, isError: query.isError,
     isFetchingNextPage: query.isFetchingNextPage, hasNextPage: Boolean(query.hasNextPage ?? pagination.hasMore),
-    sessionUnreadIds, loadMore, refresh, markAllRead: () => markAllMutation.mutate(),
-    isMarkingAllRead: markAllMutation.isPending,
+    sessionUnreadIds, loadMore, refresh,
   };
 }

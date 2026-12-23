@@ -1,10 +1,11 @@
-import React, { useId } from 'react';
+import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { WeeklyTopPublicationResult } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { publicationIdentityMap } from '../../models/PublicationIdentityMap.js';
+import { CollapsibleAsideBanner } from './CollapsibleAsideBanner.js';
 import { WeeklyTopPublicationCard } from './WeeklyTopPublicationCard.js';
 
 function isValidHighlightPayload(raw: unknown): raw is WeeklyTopPublicationResult {
@@ -14,7 +15,6 @@ function isValidHighlightPayload(raw: unknown): raw is WeeklyTopPublicationResul
 }
 
 const WeeklyTopPublicationBannerBase: React.FC = () => {
-  const headingId = useId();
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
@@ -35,13 +35,7 @@ const WeeklyTopPublicationBannerBase: React.FC = () => {
   if (!isDesktop || !isAuthenticated) return null;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col border border-dark-border bg-dark-card/40">
-      <div className="px-3 py-2 border-b border-dark-border bg-dark-card/60">
-        <h3 id={headingId} className="text-[11px] font-bold uppercase tracking-wider text-white truncate">
-          Publicación semanal
-        </h3>
-      </div>
-
+    <CollapsibleAsideBanner storageKey="weekly-top-publication" title="Publicación semanal">
       {isLoading && !data ? (
         <div aria-busy="true" className="p-3 flex flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -67,7 +61,7 @@ const WeeklyTopPublicationBannerBase: React.FC = () => {
       ) : (
         <WeeklyTopPublicationCard publication={data.publication} />
       )}
-    </section>
+    </CollapsibleAsideBanner>
   );
 };
 

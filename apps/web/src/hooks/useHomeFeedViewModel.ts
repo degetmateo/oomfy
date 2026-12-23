@@ -6,13 +6,17 @@ import {
 } from '../components/publication/HomeTimelineTabs.js';
 import { useViewActive } from '../contexts/ViewActivityContext.js';
 import { useCursorFeed } from './useCursorFeed.js';
+import { useCooldownAction } from './useCooldownAction.js';
 import { useForYouViewTracker } from './useForYouViewTracker.js';
 import { useTimelineAutoRefresh } from './useTimelineAutoRefresh.js';
 import { safeLocalSet } from '../utils/safeStorage.js';
 
+export const DESKTOP_TIMELINE_REFRESH_COOLDOWN_MS = 10_000;
+
 export function useHomeFeedViewModel() {
   const isViewActive = useViewActive();
   const [activeTab, setActiveTab] = useState<HomeTimelineTab>(() => loadSavedTimelineTab());
+  const refreshCooldown = useCooldownAction(DESKTOP_TIMELINE_REFRESH_COOLDOWN_MS);
   const tabScrollRef = useRef<Record<HomeTimelineTab, number>>({ foryou: 0, global: 0, following: 0 });
   const prevTabRef = useRef<HomeTimelineTab>(activeTab);
 
@@ -93,9 +97,19 @@ export function useHomeFeedViewModel() {
         ? followingFeed.isRefetching
         : globalFeed.isRefetching;
 
+  const handleActiveTabReselect = (tab: HomeTimelineTab) => {
+    if (tab !== activeTab) return;
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (isRefreshing) return;
+    refreshCooldown.runIfReady(tab, () => handleRefresh());
+  };
+
   return {
     activeTab,
     handleTabChange,
+    handleActiveTabReselect,
     handleRefresh,
     forYouFeed,
     globalFeed,

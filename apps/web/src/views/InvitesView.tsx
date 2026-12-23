@@ -13,7 +13,7 @@ export const InvitesView: React.FC = () => {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div className="flex flex-col min-h-screen font-mono">
-        <Header title="Invitaciones" subtitle="Genera códigos e invita amigos a oomfy" onRefresh={handleRefresh} />
+        <Header title="Invitaciones" subtitle="Genera códigos e invita amigos a oomfy" />
         <MemberInvitesSection standalone refreshSignal={refreshTick} />
       </div>
     </PullToRefresh>

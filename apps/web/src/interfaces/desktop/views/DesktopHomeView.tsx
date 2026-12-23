@@ -21,10 +21,15 @@ const AuthenticatedDesktopHomeView: React.FC = () => {
         canonicalPath="/"
         jsonLd={{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'oomfy', url: SITE_URL }}
       />
-      <DesktopHeader title="Inicio" onRefresh={vm.handleRefresh} isRefreshing={vm.isRefreshing} hideRefreshOnMobile>
+      <DesktopHeader title="Inicio">
         <MobileOnlineFollowingButton />
       </DesktopHeader>
-      <HomeTimelineTabs activeTab={vm.activeTab} onTabChange={vm.handleTabChange} />
+      <HomeTimelineTabs
+        activeTab={vm.activeTab}
+        onTabChange={vm.handleTabChange}
+        onActiveTabReselect={vm.handleActiveTabReselect}
+        isRefreshing={vm.isRefreshing}
+      />
       <PublicationCreator />
       <HomeFeedPanels vm={vm} />
     </div>

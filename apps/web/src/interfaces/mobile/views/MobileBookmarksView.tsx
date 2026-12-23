@@ -18,9 +18,6 @@ export const MobileBookmarksView: React.FC = () => {
         <MobileHeader
           title="Guardados"
           subtitle={`${vm.items.length} ${vm.items.length === 1 ? 'publicación' : 'publicaciones'}`}
-          onRefresh={vm.handleRefresh}
-          isRefreshing={vm.isRefreshing}
-          hideRefreshOnMobile
         />
         <BookmarksContent vm={vm} />
       </div>

@@ -15,8 +15,6 @@ const DesktopProfileViewContent: React.FC<{ username: string; displayUsername: s
       <DesktopHeader
         title={vm.user?.name || `@${displayUsername}`}
         subtitle={vm.headerSubtitle}
-        onRefresh={vm.handleRefresh}
-        isRefreshing={vm.isRefreshing}
       />
       <ProfileContent username={username} displayUsername={displayUsername} vm={vm} />
     </div>

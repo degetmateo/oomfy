@@ -5,6 +5,8 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useOnlineFollowing } from '../../hooks/useOnlineFollowing.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
+import { useCollapsibleBanner } from '../../hooks/useCollapsibleBanner.js';
+import { CollapsibleAsideBanner } from './CollapsibleAsideBanner.js';
 
 export const MAX_VISIBLE_ONLINE = 6;
 export const ONLINE_ROTATION_INTERVAL_MS = 15_000;
@@ -13,6 +15,7 @@ const OnlineFollowingBannerBase: React.FC = () => {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
   const { onlineFollowing, isLoading } = useOnlineFollowing(isDesktop);
+  const { isOpen, toggle } = useCollapsibleBanner('online-following');
   const [rotationOffset, setRotationOffset] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const prevTopIdRef = useRef<string | null>(null);
@@ -33,14 +36,14 @@ const OnlineFollowingBannerBase: React.FC = () => {
   }, [onlineFollowing, rotationOffset]);
 
   useEffect(() => {
-    if (!isDesktop || !isAuthenticated || onlineFollowing.length <= MAX_VISIBLE_ONLINE || isPaused) {
+    if (!isDesktop || !isAuthenticated || !isOpen || onlineFollowing.length <= MAX_VISIBLE_ONLINE || isPaused) {
       return;
     }
     const timer = window.setInterval(() => {
       setRotationOffset((prev) => (prev + 1) % onlineFollowing.length);
     }, ONLINE_ROTATION_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [isDesktop, isAuthenticated, onlineFollowing.length, isPaused]);
+  }, [isDesktop, isAuthenticated, isOpen, onlineFollowing.length, isPaused]);
 
   const visibleUsers = useMemo(() => {
     const total = onlineFollowing.length;
@@ -56,28 +59,27 @@ const OnlineFollowingBannerBase: React.FC = () => {
   if (!isAuthenticated || !isDesktop) return null;
 
   return (
-    <section
-      aria-label="Seguidos conectados"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocus={() => setIsPaused(true)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPaused(false);
-      }}
-      className="flex flex-col border border-dark-border bg-dark-card/40"
-    >
-      <div className="flex items-center justify-between px-3 py-2 border-b border-dark-border bg-dark-card/60">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-2 h-2 bg-brand-400 inline-block flex-shrink-0" aria-hidden="true" />
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-white truncate">
-            Conectados
-          </h3>
-        </div>
+    <CollapsibleAsideBanner
+      storageKey="online-following"
+      isOpen={isOpen}
+      onToggle={toggle}
+      title="Conectados"
+      ariaLabel="Seguidos conectados"
+      icon={<span className="w-2 h-2 bg-brand-400 inline-block flex-shrink-0" aria-hidden="true" />}
+      headerMeta={
         <span className="text-[10px] font-bold text-brand-400 px-1.5 py-0.5 border border-brand-500/40 bg-brand-500/10">
           {onlineFollowing.length}
         </span>
-      </div>
-
+      }
+      sectionProps={{
+        onMouseEnter: () => setIsPaused(true),
+        onMouseLeave: () => setIsPaused(false),
+        onFocus: () => setIsPaused(true),
+        onBlur: (e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPaused(false);
+        },
+      }}
+    >
       {isLoading && onlineFollowing.length === 0 ? (
         <p className="px-3 py-2.5 text-[11px] text-dark-muted font-sans">Buscando...</p>
       ) : onlineFollowing.length === 0 ? (
@@ -115,7 +117,7 @@ const OnlineFollowingBannerBase: React.FC = () => {
           )}
         </>
       )}
-    </section>
+    </CollapsibleAsideBanner>
   );
 };
 

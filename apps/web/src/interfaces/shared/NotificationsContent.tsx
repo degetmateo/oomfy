@@ -1,25 +1,9 @@
 import React, { useRef } from 'react';
-import { CheckCheck } from 'lucide-react';
 import { NotificationItem } from '../../components/notifications/NotificationItem.js';
 import { NotificationListScrollAnchor } from '../../components/notifications/NotificationListScrollAnchor.js';
 import { useNotificationsList } from '../../hooks/useNotificationsList.js';
 
 type NotificationsListState = ReturnType<typeof useNotificationsList>;
-
-export const NotificationsMarkReadButton: React.FC<{
-  disabled: boolean;
-  onClick: () => void;
-}> = ({ disabled, onClick }) => (
-  <button
-    type="button"
-    disabled={disabled}
-    onClick={onClick}
-    className="flex items-center gap-1.5 text-xs text-brand-400 hover:text-brand-300 font-semibold disabled:opacity-50"
-  >
-    <CheckCheck className="w-4 h-4" aria-hidden="true" />
-    <span>Leídas</span>
-  </button>
-);
 
 interface NotificationsContentProps {
   list: NotificationsListState;

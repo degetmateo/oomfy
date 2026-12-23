@@ -23,9 +23,6 @@ const MobileProfileViewContent: React.FC<{ username: string; displayUsername: st
         <MobileHeader
           title={vm.user?.name || `@${displayUsername}`}
           subtitle={vm.headerSubtitle}
-          onRefresh={vm.handleRefresh}
-          isRefreshing={vm.isRefreshing}
-          hideRefreshOnMobile
         />
         <ProfileContent username={username} displayUsername={displayUsername} vm={vm} />
       </div>

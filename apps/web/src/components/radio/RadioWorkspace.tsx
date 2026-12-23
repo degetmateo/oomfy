@@ -2,6 +2,7 @@ import React from 'react';
 import { Headphones, LogOut, Plus, Radio, Volume2, VolumeX } from 'lucide-react';
 import { useRadioActions, useRadioSyncLifecycle } from '../../hooks/useRadioController.js';
 import { useRadioStore } from '../../stores/radioStore.js';
+import { CollapsibleAsideBanner } from '../layout/CollapsibleAsideBanner.js';
 import { RadioCreateModal } from './RadioCreateModal.js';
 import { RadioHostControls } from './RadioHostControls.js';
 import { RadioLivePanel } from './RadioLivePanel.js';
@@ -60,42 +61,8 @@ export const RadioWorkspace: React.FC<Props> = ({ variant, isActive = true }) =>
 
   const isBanner = variant === 'banner';
 
-  return (
-    <section
-      aria-label="Radio Oomfy"
-      className="flex flex-col border border-dark-border bg-dark-card/40"
-    >
-      {isBanner && (
-        <div className="flex items-center justify-between px-3 py-2 border-b border-dark-border bg-dark-card/60">
-          <div className="flex items-center gap-2 min-w-0">
-            <Radio
-              className={`w-3.5 h-3.5 flex-shrink-0 ${
-                currentRoom || activeRooms.length > 0 ? 'text-brand-400' : 'text-dark-muted'
-              }`}
-              aria-hidden="true"
-            />
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-white truncate">
-              Radio Oomfy
-            </h3>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold text-brand-400 px-1.5 py-0.5 border border-brand-500/40 bg-brand-500/10">
-              {activeRooms.length}
-            </span>
-            {!currentRoom && (
-              <button
-                type="button"
-                onClick={() => setCreateModalOpen(true)}
-                className="flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold uppercase bg-brand-500 text-black hover:bg-brand-400 pixel-button"
-              >
-                <Plus className="w-3 h-3" aria-hidden="true" />
-                <span>Crear</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
+  const bodyContent = (
+    <>
       {error && (
         <p role="alert" className="px-3 pt-2 text-[11px] text-red-400 font-sans">
           {error}
@@ -294,14 +261,64 @@ export const RadioWorkspace: React.FC<Props> = ({ variant, isActive = true }) =>
           ))}
         </ul>
       )}
+    </>
+  );
 
-      {!hasRuntimeHost && (
-        <RadioCreateModal
-          isOpen={isCreateModalOpen}
-          onClose={() => setCreateModalOpen(false)}
-          onCreate={createRoom}
-        />
-      )}
+  const createModal = !hasRuntimeHost ? (
+    <RadioCreateModal
+      isOpen={isCreateModalOpen}
+      onClose={() => setCreateModalOpen(false)}
+      onCreate={createRoom}
+    />
+  ) : null;
+
+  if (isBanner) {
+    return (
+      <>
+        <CollapsibleAsideBanner
+          storageKey="radio-oomfy"
+          title="Radio Oomfy"
+          ariaLabel="Radio Oomfy"
+          icon={
+            <Radio
+              className={`w-3.5 h-3.5 flex-shrink-0 ${
+                currentRoom || activeRooms.length > 0 ? 'text-brand-400' : 'text-dark-muted'
+              }`}
+              aria-hidden="true"
+            />
+          }
+          headerMeta={
+            <span className="text-[10px] font-bold text-brand-400 px-1.5 py-0.5 border border-brand-500/40 bg-brand-500/10">
+              {activeRooms.length}
+            </span>
+          }
+          headerAction={
+            !currentRoom ? (
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(true)}
+                className="flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold uppercase bg-brand-500 text-black hover:bg-brand-400 pixel-button"
+              >
+                <Plus className="w-3 h-3" aria-hidden="true" />
+                <span>Crear</span>
+              </button>
+            ) : undefined
+          }
+        >
+          {bodyContent}
+        </CollapsibleAsideBanner>
+        {createModal}
+      </>
+    );
+  }
+
+  return (
+    <section
+      aria-label="Radio Oomfy"
+      className="flex flex-col border border-dark-border bg-dark-card/40"
+    >
+      {bodyContent}
+      {createModal}
     </section>
   );
 };

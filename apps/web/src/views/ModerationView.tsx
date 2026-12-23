@@ -1,5 +1,5 @@
 import React, { useEffect, useCallback } from 'react';
-import { useQueryClient, useIsFetching } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { ShieldAlert } from 'lucide-react';
 import { Header } from '../components/layout/Header.js';
 import { PullToRefresh } from '../components/common/PullToRefresh.js';
@@ -9,7 +9,6 @@ import { useViewActive } from '../contexts/ViewActivityContext.js';
 export const ModerationView: React.FC = () => {
   const queryClient = useQueryClient();
   const isViewActive = useViewActive();
-  const isFetching = useIsFetching({ queryKey: ['staff-reports'] }) > 0;
 
   const handleRefresh = useCallback(() => {
     return queryClient.refetchQueries({ queryKey: ['staff-reports'] });
@@ -28,8 +27,6 @@ export const ModerationView: React.FC = () => {
         <Header
           title="Moderación de Staff"
           subtitle="Panel de reportes y revisión de contenido"
-          onRefresh={handleRefresh}
-          isRefreshing={isFetching}
         />
         <div className="p-4 flex flex-col gap-4">
           <div className="p-3 bg-brand-950/20 border border-brand-500/40 text-xs text-brand-400 flex items-center gap-2">

@@ -26,7 +26,7 @@ export const FollowListView: React.FC = () => {
     onTabChange: (tab) => navigate(`/${username}/${tab}`, { replace: true }),
   });
 
-  const { data, isLoading, isFetchingNextPage, isRefetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery<{ success: boolean; data: PublicUser[] }>({
+  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery<{ success: boolean; data: PublicUser[] }>({
     queryKey: ['user-follows', username, activeTab],
     queryFn: async ({ pageParam = 0 }) => {
       const res = await ApiClient.get<{ success: boolean; data: PublicUser[] }>(`/follows/${username}/${activeTab}?limit=20&offset=${String(pageParam)}`);
@@ -50,8 +50,6 @@ export const FollowListView: React.FC = () => {
         <Header
           title={activeTab === 'followers' ? 'Seguidores' : 'Siguiendo'}
           subtitle={`@${username}`}
-          onRefresh={() => refetch()}
-          isRefreshing={isRefetching}
         />
       <div className="flex border-b border-dark-border text-center select-none bg-dark-bg/60">
         {(['followers', 'following'] as const).map((tab) => (

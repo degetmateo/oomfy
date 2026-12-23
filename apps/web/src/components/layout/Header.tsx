@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { isMainMobileRoute } from '../../config/navigation.js';
 import { MobileDrawerTrigger } from './MobileDrawerTrigger.js';
 import { useViewActivity } from '../../contexts/ViewActivityContext.js';
@@ -18,33 +18,17 @@ const StandaloneHeaderChrome: React.FC<HeaderProps & { effectivePathname: string
   onBack,
   backLabel,
   backButtonRef,
-  onRefresh,
-  isRefreshing: externalIsRefreshing,
-  hideRefreshOnMobile = false,
   effectivePathname,
   children,
 }) => {
   const navigate = useStableNavigate();
-  const [internalRefreshing, setInternalRefreshing] = useState(false);
   const isMainRoute = isMainMobileRoute(effectivePathname);
   const shouldShowBack = showBack !== undefined ? showBack : !isMainRoute;
   const shouldShowDrawerTrigger = showBack !== true && isMainRoute;
-  const isRefreshing = externalIsRefreshing ?? internalRefreshing;
 
   const handleScrollTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     document.documentElement.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleRefreshClick = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!onRefresh || isRefreshing) return;
-    setInternalRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setInternalRefreshing(false);
-    }
   };
 
   return (
@@ -72,20 +56,6 @@ const StandaloneHeaderChrome: React.FC<HeaderProps & { effectivePathname: string
         </h1>
         {subtitle && <p className="text-xs text-dark-muted truncate">{subtitle}</p>}
       </div>
-
-      {onRefresh && (
-        <button
-          type="button"
-          onClick={handleRefreshClick}
-          disabled={isRefreshing}
-          title="Actualizar contenido"
-          aria-label="Actualizar contenido"
-          className={`${hideRefreshOnMobile ? 'hidden md:flex' : 'flex'} min-w-[28px] min-h-[28px] justify-center p-1.5 border border-dark-border hover:border-brand-500 text-dark-muted hover:text-brand-400 pixel-button transition-colors items-center gap-1.5 text-xs`}
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-brand-400' : ''}`} />
-          <span className="hidden sm:inline text-[11px] font-mono">Actualizar</span>
-        </button>
-      )}
 
       {children && <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-2">{children}</div>}
     </header>

@@ -5,10 +5,7 @@ import { useAuthStore } from '../../../stores/authStore.js';
 import { useInfiniteScroll } from '../../../hooks/useInfiniteScroll.js';
 import { useNotificationsList } from '../../../hooks/useNotificationsList.js';
 import { useViewActive } from '../../../contexts/ViewActivityContext.js';
-import {
-  NotificationsContent,
-  NotificationsMarkReadButton,
-} from '../../shared/NotificationsContent.js';
+import { NotificationsContent } from '../../shared/NotificationsContent.js';
 import { MobileHeader } from '../layout/MobileHeader.js';
 
 export const MobileNotificationsView: React.FC = () => {
@@ -22,9 +19,7 @@ export const MobileNotificationsView: React.FC = () => {
   return (
     <PullToRefresh onRefresh={list.refresh}>
       <div className="flex flex-col min-h-screen font-mono">
-        <MobileHeader title="Notificaciones" onRefresh={list.refresh} hideRefreshOnMobile>
-          <NotificationsMarkReadButton disabled={list.isMarkingAllRead} onClick={list.markAllRead} />
-        </MobileHeader>
+        <MobileHeader title="Notificaciones" />
         <NotificationsContent list={list} isViewActive={isViewActive} loadMoreRef={loadMoreRef} />
       </div>
     </PullToRefresh>

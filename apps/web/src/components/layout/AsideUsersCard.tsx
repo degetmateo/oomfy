@@ -4,6 +4,7 @@ import { LIMITS, PublicUser } from '@oomfy/shared';
 import { PixelAvatar } from '../common/PixelAvatar.js';
 import { useFollowMutation } from '../../hooks/useFollowMutation.js';
 import { useUserModel } from '../../hooks/useUserModel.js';
+import { CollapsibleAsideBanner } from './CollapsibleAsideBanner.js';
 
 function formatSuggestionReason(member: PublicUser): string | null {
   const parts: string[] = [];
@@ -64,9 +65,8 @@ export const AsideUsersCard: React.FC<Props> = ({
   const visibleMembers = suggestedMembers.slice(0, LIMITS.SUGGESTED_MEMBERS_ASIDE_LIMIT);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="p-3 border border-dark-border bg-dark-card/50">
-        <h3 className="font-bold text-xs uppercase tracking-wider text-white mb-3">A quién seguir</h3>
+    <CollapsibleAsideBanner storageKey="suggested-members" title="A quién seguir">
+      <div className="p-3">
         {visibleMembers.length === 0 ? (
           <p className="text-[11px] text-dark-muted font-sans leading-relaxed">
             No hay nuevas recomendaciones por ahora.
@@ -79,6 +79,6 @@ export const AsideUsersCard: React.FC<Props> = ({
           </div>
         )}
       </div>
-    </div>
+    </CollapsibleAsideBanner>
   );
 };

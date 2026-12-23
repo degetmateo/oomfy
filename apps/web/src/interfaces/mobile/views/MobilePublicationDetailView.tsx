@@ -19,12 +19,7 @@ const MobilePublicationDetailContent: React.FC<{ id: string }> = ({ id }) => {
   return (
     <PullToRefresh onRefresh={() => vm.refetch()}>
       <div className="font-mono">
-        <MobileHeader
-          title="Publicación"
-          onRefresh={() => vm.refetch()}
-          isRefreshing={vm.isFetching}
-          hideRefreshOnMobile
-        />
+        <MobileHeader title="Publicación" />
         <PublicationDetailBody id={id} vm={vm} />
       </div>
     </PullToRefresh>

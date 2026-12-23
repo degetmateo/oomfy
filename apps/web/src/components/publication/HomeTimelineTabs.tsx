@@ -23,25 +23,42 @@ export function loadSavedTimelineTab(): HomeTimelineTab {
   return readSavedTimelineTab(safeLocalGet(HOME_TIMELINE_STORAGE_KEY));
 }
 
-export const HomeTimelineTabs: React.FC<{ activeTab: HomeTimelineTab; onTabChange: (t: HomeTimelineTab) => void }> = ({
-  activeTab,
-  onTabChange,
-}) => (
+export const HomeTimelineTabs: React.FC<{
+  activeTab: HomeTimelineTab;
+  onTabChange: (t: HomeTimelineTab) => void;
+  onActiveTabReselect?: (t: HomeTimelineTab) => void;
+  isRefreshing?: boolean;
+}> = ({ activeTab, onTabChange, onActiveTabReselect, isRefreshing = false }) => (
   <div role="tablist" aria-label="Timelines de inicio" className="flex border-b border-dark-border bg-dark-bg/80 select-none">
+    {onActiveTabReselect && (
+      <span role="status" aria-live="polite" className="sr-only">
+        {isRefreshing ? 'Actualizando timeline...' : ''}
+      </span>
+    )}
     {HOME_TIMELINE_TABS.map((tab) => {
       const selected = activeTab === tab;
+      const canReselect = selected && Boolean(onActiveTabReselect);
+      const showRefreshing = selected && isRefreshing;
       return (
         <button
           key={tab}
           type="button"
           role="tab"
           aria-selected={selected}
-          onClick={() => onTabChange(tab)}
+          aria-busy={showRefreshing || undefined}
+          title={canReselect ? 'Volver arriba y actualizar' : undefined}
+          onClick={() => {
+            if (selected) {
+              onActiveTabReselect?.(tab);
+            } else {
+              onTabChange(tab);
+            }
+          }}
           className={`flex-1 py-3 text-xs sm:text-sm font-bold tracking-wider transition-colors border-b-2 ${
             selected ? 'text-brand-400 border-brand-400' : 'text-dark-muted hover:text-white border-transparent'
           }`}
         >
-          <span>{LABELS[tab]}</span>
+          <span className={showRefreshing ? 'motion-safe:animate-pulse' : undefined}>{LABELS[tab]}</span>
         </button>
       );
     })}

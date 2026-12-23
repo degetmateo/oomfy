@@ -42,7 +42,7 @@ describe('Mobile Header Online Following Indicator in HomeView and ExploreView',
     });
   });
 
-  it('HomeView hides refresh on mobile, shows online following count, and opens popup listing connected users', async () => {
+  it('HomeView omits refresh button, shows online following count, and opens popup listing connected users', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -50,8 +50,7 @@ describe('Mobile Header Online Following Indicator in HomeView and ExploreView',
       </MemoryRouter>
     );
 
-    const refreshBtn = screen.getByRole('button', { name: 'Actualizar contenido' });
-    expect(refreshBtn.className).toContain('hidden md:flex');
+    expect(screen.queryByRole('button', { name: 'Actualizar contenido' })).toBeNull();
 
     const onlineBtn = await screen.findByTestId('mobile-online-following-btn');
     await waitFor(() => expect(onlineBtn).toHaveTextContent('2'));
@@ -62,7 +61,7 @@ describe('Mobile Header Online Following Indicator in HomeView and ExploreView',
     expect(screen.getByRole('link', { name: /@carla/i })).toBeInTheDocument();
   });
 
-  it('ExploreView hides refresh on mobile, shows online following count, and opens popup listing connected users', async () => {
+  it('ExploreView omits refresh button, shows online following count, and opens popup listing connected users', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <MemoryRouter initialEntries={['/explore']}>
@@ -70,8 +69,7 @@ describe('Mobile Header Online Following Indicator in HomeView and ExploreView',
       </MemoryRouter>
     );
 
-    const refreshBtn = screen.getByRole('button', { name: 'Actualizar contenido' });
-    expect(refreshBtn.className).toContain('hidden md:flex');
+    expect(screen.queryByRole('button', { name: 'Actualizar contenido' })).toBeNull();
 
     const onlineBtn = await screen.findByTestId('mobile-online-following-btn');
     await waitFor(() => expect(onlineBtn).toHaveTextContent('2'));

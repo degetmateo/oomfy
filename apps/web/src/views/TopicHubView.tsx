@@ -13,7 +13,7 @@ export const TopicHubView: React.FC = () => {
   const { tag = 'comunidad' } = useParams<{ tag: string }>();
   const cleanTag = UrlHelper.decodeParamSafe(tag).replace(/^#/, '').toLowerCase();
 
-  const { posts, isLoading, isFetchingNextPage, isRefetching, hasNextPage, refetch, loadMoreRef } = useCursorFeed({
+  const { posts, isLoading, isFetchingNextPage, hasNextPage, refetch, loadMoreRef } = useCursorFeed({
     queryKey: ['topic-hub', cleanTag],
     buildUrl: (olderId) => {
       const p = new URLSearchParams({ query: cleanTag, limit: '20' });
@@ -30,7 +30,7 @@ export const TopicHubView: React.FC = () => {
           description={`Explora las últimas publicaciones, debates, imágenes y creadores hablando sobre #${cleanTag} en Oomfy.`}
           canonicalPath={`/t/${encodeURIComponent(cleanTag)}`}
         />
-        <Header title={`#${cleanTag}`} subtitle="Comunidad temática" onRefresh={() => refetch()} isRefreshing={isRefetching} />
+        <Header title={`#${cleanTag}`} subtitle="Comunidad temática" />
 
       <section className="p-4 border-b border-dark-border bg-dark-card/30">
         <div className="flex items-center gap-2 text-brand-400 mb-1">

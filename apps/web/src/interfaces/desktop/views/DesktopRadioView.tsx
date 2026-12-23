@@ -1,6 +1,5 @@
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { RadioWorkspace } from '../../../components/radio/RadioWorkspace.js';
 import { useViewActivity } from '../../../contexts/ViewActivityContext.js';
 import { useRadioStore } from '../../../stores/radioStore.js';
@@ -8,7 +7,6 @@ import { DesktopHeader } from '../layout/DesktopHeader.js';
 
 export const DesktopRadioView: React.FC = () => {
   const { isActive } = useViewActivity();
-  const queryClient = useQueryClient();
   const currentRoom = useRadioStore((s) => s.currentRoom);
   const activeRoomsCount = useRadioStore((s) => s.activeRooms.length);
   const setCreateModalOpen = useRadioStore((s) => s.setCreateModalOpen);
@@ -19,11 +17,7 @@ export const DesktopRadioView: React.FC = () => {
 
   return (
     <div className="flex flex-col min-h-full">
-      <DesktopHeader
-        title="Radio Oomfy"
-        subtitle={subtitle}
-        onRefresh={() => queryClient.invalidateQueries({ queryKey: ['active-radios'] })}
-      >
+      <DesktopHeader title="Radio Oomfy" subtitle={subtitle}>
         {!currentRoom && (
           <button
             type="button"

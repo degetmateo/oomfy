@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Header } from '../components/layout/Header.js';
 import { PullToRefresh } from '../components/common/PullToRefresh.js';
 import { CachedTabPanel } from '../components/common/CachedTabPanel.js';
@@ -53,8 +53,6 @@ export const PublicationInteractionsView: React.FC = () => {
     activeTab === 'quotes'
       ? ['publication-quotes', id]
       : ['publication-interactions-users', id, activeTab];
-  const isFetchingPublication = useIsFetching({ queryKey: ['publication', id] }) > 0;
-  const isFetchingTab = useIsFetching({ queryKey: activeTabQueryKey }) > 0;
   const handleRefresh = useCallback(
     () =>
       Promise.all([
@@ -73,8 +71,6 @@ export const PublicationInteractionsView: React.FC = () => {
           title="Interacciones"
           subtitle={subtitle}
           showBack
-          onRefresh={handleRefresh}
-          isRefreshing={isFetchingPublication || isFetchingTab}
         />
         <PublicationInteractionsTabs activeTab={activeTab} onChangeTab={handleTabChange} />
         <div className="flex-1 relative">

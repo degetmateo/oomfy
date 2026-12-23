@@ -16,8 +16,6 @@ export const DesktopBookmarksView: React.FC = () => {
       <DesktopHeader
         title="Guardados"
         subtitle={`${vm.items.length} ${vm.items.length === 1 ? 'publicación' : 'publicaciones'}`}
-        onRefresh={vm.handleRefresh}
-        isRefreshing={vm.isRefreshing}
       />
       <BookmarksContent vm={vm} />
     </div>

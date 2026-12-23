@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Header } from './layout/Header.js';
@@ -23,23 +23,12 @@ describe('Header Component', () => {
     expect(screen.getByLabelText('Volver atrás')).toBeInTheDocument();
   });
 
-  it('hides refresh button on mobile only when hideRefreshOnMobile is true', () => {
-    const onRefresh = vi.fn();
-    const { rerender } = render(
+  it('does not render any manual refresh button in the header', () => {
+    render(
       <MemoryRouter>
-        <Header title="Inicio" onRefresh={onRefresh} />
+        <Header title="Inicio" />
       </MemoryRouter>
     );
-    const defaultBtn = screen.getByRole('button', { name: 'Actualizar contenido' });
-    expect(defaultBtn.className).not.toContain('hidden md:flex');
-    expect(defaultBtn.className).toContain('flex');
-
-    rerender(
-      <MemoryRouter>
-        <Header title="Inicio" onRefresh={onRefresh} hideRefreshOnMobile />
-      </MemoryRouter>
-    );
-    const hiddenMobileBtn = screen.getByRole('button', { name: 'Actualizar contenido' });
-    expect(hiddenMobileBtn.className).toContain('hidden md:flex');
+    expect(screen.queryByRole('button', { name: 'Actualizar contenido' })).not.toBeInTheDocument();
   });
 });

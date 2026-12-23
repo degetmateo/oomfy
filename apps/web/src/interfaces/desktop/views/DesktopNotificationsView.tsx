@@ -4,10 +4,7 @@ import { useAuthStore } from '../../../stores/authStore.js';
 import { useInfiniteScroll } from '../../../hooks/useInfiniteScroll.js';
 import { useNotificationsList } from '../../../hooks/useNotificationsList.js';
 import { useViewActive } from '../../../contexts/ViewActivityContext.js';
-import {
-  NotificationsContent,
-  NotificationsMarkReadButton,
-} from '../../shared/NotificationsContent.js';
+import { NotificationsContent } from '../../shared/NotificationsContent.js';
 import { DesktopHeader } from '../layout/DesktopHeader.js';
 
 export const DesktopNotificationsView: React.FC = () => {
@@ -20,9 +17,7 @@ export const DesktopNotificationsView: React.FC = () => {
 
   return (
     <div className="flex flex-col min-h-screen font-mono">
-      <DesktopHeader title="Notificaciones" onRefresh={list.refresh}>
-        <NotificationsMarkReadButton disabled={list.isMarkingAllRead} onClick={list.markAllRead} />
-      </DesktopHeader>
+      <DesktopHeader title="Notificaciones" />
       <NotificationsContent list={list} isViewActive={isViewActive} loadMoreRef={loadMoreRef} />
     </div>
   );

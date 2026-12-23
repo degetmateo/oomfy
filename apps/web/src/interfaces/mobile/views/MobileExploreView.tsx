@@ -17,12 +17,7 @@ export const MobileExploreView: React.FC = () => {
   return (
     <PullToRefresh onRefresh={vm.handleRefresh}>
       <div {...touchHandlers} className="flex flex-col min-h-screen font-mono">
-        <MobileHeader
-          title="Explorar"
-          onRefresh={vm.handleRefresh}
-          isRefreshing={vm.isRefreshing}
-          hideRefreshOnMobile
-        >
+        <MobileHeader title="Explorar">
           <MobileOnlineFollowingButton />
         </MobileHeader>
         <ExploreResultsSection vm={vm} />

@@ -17,7 +17,7 @@ const DesktopPublicationDetailContent: React.FC<{ id: string }> = ({ id }) => {
 
   return (
     <div className="font-mono">
-      <DesktopHeader title="Publicación" onRefresh={() => vm.refetch()} isRefreshing={vm.isFetching} />
+      <DesktopHeader title="Publicación" />
       <PublicationDetailBody id={id} vm={vm} />
     </div>
   );
