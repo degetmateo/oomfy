@@ -1,24 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { matchesNotificationTab, NotificationTab } from '@oomfy/shared';
 import { NotificationController, NotificationPageResponse } from '../controllers/NotificationController.js';
+import {
+  flattenFilteredNotificationPages,
+  getNotificationsQueryKey,
+} from '../controllers/notificationFilteredSyncHelpers.js';
 import { useNotificationModel, useNotificationPagination } from './useNotificationModel.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useViewActive } from '../contexts/ViewActivityContext.js';
 import { SocketClient } from '../services/socket.js';
 
-export function useNotificationsList() {
+export function useNotificationsList(activeTab: NotificationTab = 'all') {
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const currentUser = useAuthStore((s) => s.user);
   const isViewActive = useViewActive();
-  const { notifications, pendingCount } = useNotificationModel();
+  const { notifications: allNotifications, pendingCount } = useNotificationModel();
   const pagination = useNotificationPagination();
   const [sessionUnreadIds, setSessionUnreadIds] = useState<Set<string>>(new Set());
   const isMarkingReadRef = useRef(false);
   const wasActiveRef = useRef(false);
   const recoveredErrorRef = useRef(false);
 
-  const query = useInfiniteQuery<NotificationPageResponse>({
-    queryKey: ['notifications-infinite-list'],
+  const allQuery = useInfiniteQuery<NotificationPageResponse>({
+    queryKey: getNotificationsQueryKey('all'),
     queryFn: ({ pageParam }) => NotificationController.fetchPage(pageParam ? String(pageParam) : undefined, queryClient),
     initialPageParam: '' as string,
     getNextPageParam: NotificationController.getNextPageParam,
@@ -28,6 +34,46 @@ export function useNotificationsList() {
     gcTime: 30 * 60 * 1000,
     enabled: isAuthenticated,
   });
+
+  const quotesQuery = useInfiniteQuery<NotificationPageResponse>({
+    queryKey: getNotificationsQueryKey('quotes'),
+    queryFn: ({ pageParam }) => NotificationController.fetchFilteredPage('quotes', pageParam ? String(pageParam) : undefined),
+    initialPageParam: '' as string,
+    getNextPageParam: NotificationController.getNextPageParam,
+    retry: 2,
+    staleTime: 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    enabled: isAuthenticated && activeTab === 'quotes',
+  });
+
+  const mentionsQuery = useInfiniteQuery<NotificationPageResponse>({
+    queryKey: getNotificationsQueryKey('mentions'),
+    queryFn: ({ pageParam }) => NotificationController.fetchFilteredPage('mentions', pageParam ? String(pageParam) : undefined),
+    initialPageParam: '' as string,
+    getNextPageParam: NotificationController.getNextPageParam,
+    retry: 2,
+    staleTime: 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    enabled: isAuthenticated && activeTab === 'mentions',
+  });
+
+  const activeQuery = activeTab === 'quotes' ? quotesQuery : activeTab === 'mentions' ? mentionsQuery : allQuery;
+
+  const liveById = useMemo(
+    () => new Map(allNotifications.map((n) => [n.id, n])),
+    [allNotifications]
+  );
+
+  const viewer = useMemo(
+    () => (currentUser ? { id: currentUser.id, username: currentUser.username } : undefined),
+    [currentUser?.id, currentUser?.username]
+  );
+
+  const notifications = useMemo(() => {
+    if (activeTab === 'all') return allNotifications;
+    const flattened = flattenFilteredNotificationPages(activeQuery.data?.pages, liveById);
+    return flattened.filter((n) => matchesNotificationTab(n, activeTab, viewer));
+  }, [activeTab, allNotifications, activeQuery.data?.pages, liveById, viewer]);
 
   useEffect(() => {
     SocketClient.setViewingNotifications(Boolean(isAuthenticated && isViewActive));
@@ -47,11 +93,11 @@ export function useNotificationsList() {
   }, [isViewActive, isAuthenticated, queryClient]);
 
   useEffect(() => {
-    if (!recoveredErrorRef.current && isAuthenticated && query.isError) {
+    if (!recoveredErrorRef.current && isAuthenticated && allQuery.isError) {
       recoveredErrorRef.current = true;
       void NotificationController.refreshFirstPage(queryClient).catch(() => {});
     }
-  }, [isAuthenticated, query.isError, queryClient]);
+  }, [isAuthenticated, allQuery.isError, queryClient]);
 
   useEffect(() => {
     if (!isViewActive || !isAuthenticated) return;
@@ -65,28 +111,42 @@ export function useNotificationsList() {
       });
     }
     const cachedUnread = (queryClient.getQueryData(['notifications-unread-count']) as { count?: number } | undefined)?.count ?? 0;
-    const pagePending = query.data?.pages?.[0]?.data?.pendingCount ?? 0;
+    const pagePending = activeQuery.data?.pages?.[0]?.data?.pendingCount ?? 0;
     if ((newlyPending.length > 0 || pendingCount > 0 || pagePending > 0 || cachedUnread > 0) && !isMarkingReadRef.current) {
       isMarkingReadRef.current = true;
       NotificationController.markAllAsRead(queryClient)
         .catch(() => {})
         .finally(() => { isMarkingReadRef.current = false; });
     }
-  }, [isViewActive, isAuthenticated, notifications, pendingCount, query.data, queryClient]);
+  }, [isViewActive, isAuthenticated, notifications, pendingCount, activeQuery.data, queryClient]);
 
   const refresh = useCallback(async () => {
-    await NotificationController.refreshFirstPage(queryClient);
-  }, [queryClient]);
+    if (activeTab === 'all') {
+      await NotificationController.refreshFirstPage(queryClient);
+    } else {
+      await activeQuery.refetch();
+    }
+  }, [activeTab, activeQuery, queryClient]);
+
+  const hasNextPage = activeTab === 'all'
+    ? Boolean(allQuery.hasNextPage ?? pagination.hasMore)
+    : Boolean(activeQuery.hasNextPage);
 
   const loadMore = useCallback(() => {
-    if ((query.hasNextPage || pagination.hasMore) && !query.isFetchingNextPage) {
-      void query.fetchNextPage();
+    if (hasNextPage && !activeQuery.isFetchingNextPage) {
+      void activeQuery.fetchNextPage();
     }
-  }, [query, pagination.hasMore]);
+  }, [activeQuery, hasNextPage]);
 
   return {
-    notifications, isLoading: query.isLoading, isError: query.isError,
-    isFetchingNextPage: query.isFetchingNextPage, hasNextPage: Boolean(query.hasNextPage ?? pagination.hasMore),
-    sessionUnreadIds, loadMore, refresh,
+    notifications,
+    isLoading: activeQuery.isLoading,
+    isError: activeQuery.isError,
+    isFetchingNextPage: activeQuery.isFetchingNextPage,
+    isRefetching: activeQuery.isRefetching,
+    hasNextPage,
+    sessionUnreadIds,
+    loadMore,
+    refresh,
   };
 }

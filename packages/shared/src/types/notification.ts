@@ -2,6 +2,8 @@ import { AuthorSnapshot, Publication } from './publication.js';
 
 export type NotificationType = 'upvote' | 'comment' | 'follow' | 'quote' | 'share' | 'mention';
 export type NotificationStatus = 'pending' | 'seen';
+export type NotificationTab = 'all' | 'quotes' | 'mentions';
+export const NOTIFICATION_TABS: readonly NotificationTab[] = ['all', 'quotes', 'mentions'];
 
 export interface Notification {
   id: string; // UUID v7

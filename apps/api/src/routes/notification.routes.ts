@@ -3,7 +3,7 @@ import {
   PushSubscribeSchema,
   PushUnsubscribeSchema,
   PushPreferencesUpdateSchema,
-  PaginationQuerySchema,
+  NotificationListQuerySchema,
 } from '@oomfy/shared';
 import { NotificationController } from '../controllers/NotificationController.js';
 import { AuthGuard } from '../middlewares/AuthGuard.js';
@@ -13,7 +13,7 @@ import { createRateLimiter } from '../middlewares/RateLimiter.js';
 const router = Router();
 const pushLimiter = createRateLimiter({ windowMs: 60_000, max: 30, prefix: 'push-ops' });
 
-router.get('/', AuthGuard.requireAuth, ValidateRequest.query(PaginationQuerySchema), NotificationController.getNotifications);
+router.get('/', AuthGuard.requireAuth, ValidateRequest.query(NotificationListQuerySchema), NotificationController.getNotifications);
 router.get('/unread-count', AuthGuard.requireAuth, NotificationController.getUnreadCount);
 router.post('/read', AuthGuard.requireAuth, pushLimiter, NotificationController.markAllAsRead);
 router.get('/vapid-public-key', NotificationController.getVapidPublicKey);

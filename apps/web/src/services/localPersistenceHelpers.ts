@@ -140,7 +140,7 @@ export function hydratePersistedQuery(
 ): boolean {
   if (!forceReplace && queryClient.getQueryData(queryKey) !== undefined) return false;
   let data = rawData;
-  if (rawData && Array.isArray(rawData.pages) && Array.isArray(queryKey) && queryKey[0] === 'notifications-infinite-list') {
+  if (rawData && Array.isArray(rawData.pages) && Array.isArray(queryKey) && queryKey[0] === 'notifications-infinite-list' && queryKey.length === 1) {
     const pages = rawData.pages.filter((p: any) => Array.isArray(p?.data?.notifications));
     if (pages.length === 0) return false;
     pages.forEach((p: any, idx: number) => {

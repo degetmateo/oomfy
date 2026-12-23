@@ -729,6 +729,21 @@ body.mobile-chat-room-open {
   border-block-end: 3px solid rgb(var(--oomfy-brand-500));
 }
 
+.oomfy-notif-tab {
+  position: relative;
+}
+
+.oomfy-notif-tab[aria-selected="true"] {
+  color: rgb(var(--oomfy-brand-400));
+}
+
+.oomfy-notif-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid rgb(var(--oomfy-brand-400));
+}
+
 .oomfy-badge-label {
   text-box: trim-both cap alphabetic;
 }

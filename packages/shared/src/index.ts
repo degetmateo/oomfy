@@ -39,3 +39,5 @@ export * from './schemas/legal.schemas.js';
 export * from './schemas/emote.schemas.js';
 export * from './schemas/bookmark.schemas.js';
 export * from './schemas/radio.schemas.js';
+export * from './schemas/notification.schemas.js';
+export * from './utils/notificationFilters.js';

@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { Publication } from '@oomfy/shared';
+import { matchesNotificationTab, Notification, Publication } from '@oomfy/shared';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
 import { applyUnmentionToPublication } from '../utils/replyMentionHelpers.js';
 
@@ -111,6 +111,28 @@ export class PublicationCacheService {
         ancestors: Array.isArray(old.ancestors) ? old.ancestors.map(mapOpt) : old.ancestors,
         replies: Array.isArray(old.replies) ? old.replies.map(mapOpt) : old.replies,
         thread: Array.isArray(old.thread) ? old.thread.map(mapOpt) : old.thread,
+      };
+    });
+
+    queryClient.setQueryData(['notifications-infinite-list', 'mentions'], (old: any) => {
+      if (!old?.pages?.length) return old;
+      return {
+        ...old,
+        pages: old.pages.map((page: any) => ({
+          ...page,
+          data: page?.data && Array.isArray(page.data.notifications)
+            ? {
+                ...page.data,
+                notifications: page.data.notifications
+                  .map((n: Notification) =>
+                    n?.target_publication
+                      ? { ...n, target_publication: apply(n.target_publication) }
+                      : n
+                  )
+                  .filter((n: Notification) => matchesNotificationTab(n, 'mentions', { id: userId, username })),
+              }
+            : page?.data,
+        })),
       };
     });
   }

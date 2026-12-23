@@ -1,7 +1,8 @@
-import { AuthorSnapshot, Notification } from '@oomfy/shared';
+import { AuthorSnapshot, Notification, NotificationTab } from '@oomfy/shared';
 import { MongoNotificationRepository } from '../../infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { ShadowbanVisibilityService } from '../security/ShadowbanVisibilityService.js';
+import { fetchFilteredNotificationsPage } from './NotificationFilterHelper.js';
 
 const PUB_EMBED_TYPES = new Set(['comment', 'quote', 'mention', 'upvote', 'share']);
 const GROUPABLE_TYPES = new Set(['upvote', 'share']);
@@ -106,7 +107,9 @@ export class NotificationService {
   public static async getNotifications(
     userId: string,
     limit: number = 20,
-    olderId?: string | null
+    olderId?: string | null,
+    filter: NotificationTab = 'all',
+    viewerUsername?: string | null
   ): Promise<{
     notifications: Notification[];
     pendingCount: number;
@@ -114,6 +117,22 @@ export class NotificationService {
     nextCursor: string | null;
   }> {
     const pageSize = Math.min(Math.max(1, limit || 20), 50);
+
+    if (filter !== 'all') {
+      const shadowExcluded = new Set(await ShadowbanVisibilityService.getExcludedIdsForViewer(userId));
+      const filtered = await fetchFilteredNotificationsPage({
+        userId,
+        viewerUsername,
+        filter,
+        pageSize,
+        olderId,
+        shadowExcluded,
+        populateTargetPublications: (items, uid) => this.populateTargetPublications(items, uid),
+      });
+      const pendingCount = await MongoNotificationRepository.countPending(userId);
+      return { ...filtered, pendingCount };
+    }
+
     const rawAccumulated: Notification[] = [];
     let collapsed: Notification[] = [];
     let cursor: string | null = olderId || null;

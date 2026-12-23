@@ -2,6 +2,8 @@
 node_modules/
 .pnpm-store/
 
+.agents
+
 # Environment
 .env
 .env.local

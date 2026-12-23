@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { NotificationTab } from '@oomfy/shared';
 import { NotificationService } from '../services/notifications/NotificationService.js';
 import { WebPushService } from '../services/notifications/WebPushService.js';
 
@@ -7,7 +8,14 @@ export class NotificationController {
     try {
       const limit = Number(req.query.limit) || 20;
       const olderId = (req.query.older_id as string) || null;
-      const result = await NotificationService.getNotifications(req.user!.id, limit, olderId);
+      const filter = (req.query.filter as NotificationTab) || 'all';
+      const result = await NotificationService.getNotifications(
+        req.user!.id,
+        limit,
+        olderId,
+        filter,
+        req.user!.username
+      );
       res.status(200).json({ success: true, data: result });
     } catch (err) {
       next(err);

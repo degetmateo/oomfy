@@ -48,6 +48,7 @@ export class MongoMigrationRunner {
     await this.safeCreateIndex(notifications, { recipient_id: 1, created_at: -1 });
     await this.safeCreateIndex(notifications, { recipient_id: 1, status: 1 });
     await this.safeCreateIndex(notifications, { recipient_id: 1, type: 1, target_publication_id: 1 });
+    await this.safeCreateIndex(notifications, { recipient_id: 1, type: 1, created_at: -1 });
 
     const blocks = db.collection('blocks');
     await this.safeCreateIndex(blocks, { blocker_id: 1, blocked_id: 1 }, { unique: true });

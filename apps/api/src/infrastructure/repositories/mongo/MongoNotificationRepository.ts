@@ -82,6 +82,11 @@ function collectOrderedUniqueActors(docs: any[], excludeIds: Set<string> = new S
   return { actorIds, actors };
 }
 
+export interface NotificationListFilterOptions {
+  types?: Notification['type'][];
+  requireTargetPublication?: boolean;
+}
+
 export class MongoNotificationRepository {
   private static getCollection() {
     return MongoDatabase.getDb().collection<Notification>('notifications');
@@ -248,9 +253,20 @@ export class MongoNotificationRepository {
     }
   }
 
-  public static async listByRecipient(recipientId: string, limit: number = 20, olderId?: string | null): Promise<Notification[]> {
+  public static async listByRecipient(
+    recipientId: string,
+    limit: number = 20,
+    olderId?: string | null,
+    options?: NotificationListFilterOptions
+  ): Promise<Notification[]> {
     const col = this.getCollection();
     const query: any = { recipient_id: { $in: MongoIdHelper.idVariants(recipientId) } };
+    if (options?.types?.length) {
+      query.type = options.types.length === 1 ? options.types[0] : { $in: options.types };
+    }
+    if (options?.requireTargetPublication) {
+      query.target_publication_id = { $ne: null };
+    }
     if (olderId) {
       const olderDoc: any = await col.findOne(MongoIdHelper.idFilter(olderId) as any);
       if (!olderDoc || !olderDoc.created_at) return [];
