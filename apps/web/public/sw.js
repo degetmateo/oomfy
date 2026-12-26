@@ -121,6 +121,49 @@ function resolveNotificationIcon(rawIcon) {
   return '/assets/oomfy-logo-black-bg.png';
 }
 
+function matchesNotificationClearScope(notification, criteria) {
+  const scope = criteria?.scope;
+  if (scope === 'all') return true;
+  const data = notification?.data || {};
+  const tag = String(notification?.tag || '').toLowerCase();
+  const url = String(data.url || '').toLowerCase();
+
+  if (scope === 'notifications') {
+    return data.category !== 'messages' && !tag.startsWith('chat-') && !url.startsWith('/chats');
+  }
+  if (scope === 'chat') {
+    const target = String(criteria?.chatId || '').trim().toLowerCase();
+    if (!target) return false;
+    return (
+      String(data.chatId || '').toLowerCase() === target ||
+      tag === `chat-${target}` ||
+      url === '/chats' ||
+      url === `/chats?id=${target}`
+    );
+  }
+  if (scope === 'publication') {
+    const target = String(criteria?.publicationId || '').trim().toLowerCase();
+    if (!target) return false;
+    return (
+      String(data.publicationId || '').toLowerCase() === target ||
+      url === `/publication/${target}`
+    );
+  }
+  return false;
+}
+
+async function closeMatchingNotifications(criteria) {
+  try {
+    if (!self.registration || typeof self.registration.getNotifications !== 'function') return;
+    const list = await self.registration.getNotifications();
+    for (const n of list) {
+      if (matchesNotificationClearScope(n, criteria)) {
+        n.close();
+      }
+    }
+  } catch {}
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     let title = 'oomfy';
@@ -140,6 +183,13 @@ self.addEventListener('push', (event) => {
         if (data.image) options.image = resolveNotificationIcon(data.image);
         if (data.url) options.data.url = toSafeInternalPath(data.url);
         if (data.tag) options.tag = String(data.tag);
+        if (data.data && typeof data.data === 'object') {
+          if (typeof data.data.category === 'string') options.data.category = data.data.category;
+          if (typeof data.data.chatId === 'string') options.data.chatId = data.data.chatId;
+          if (typeof data.data.publicationId === 'string') options.data.publicationId = data.data.publicationId;
+          if (typeof data.data.notificationId === 'string') options.data.notificationId = data.data.notificationId;
+          if (typeof data.data.notificationType === 'string') options.data.notificationType = data.data.notificationType;
+        }
         if (typeof data.silent === 'boolean') {
           options.silent = data.silent;
           if (data.silent) options.renotify = false;
@@ -152,6 +202,10 @@ self.addEventListener('push', (event) => {
       }
     }
 
+    if (options.tag && !options.silent) {
+      options.renotify = true;
+    }
+
     try {
       await self.registration.showNotification(title, options);
     } catch (err) {
@@ -160,19 +214,37 @@ self.addEventListener('push', (event) => {
   })());
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CLEAR_NOTIFICATIONS') {
+    event.waitUntil(closeMatchingNotifications(event.data));
+  }
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const safePath = toSafeInternalPath(event.notification.data?.url, '/');
+  const notifData = event.notification.data || {};
+  const safePath = toSafeInternalPath(notifData.url, '/');
+  const clearCriteria = notifData.chatId
+    ? { scope: 'chat', chatId: notifData.chatId }
+    : notifData.publicationId
+      ? { scope: 'publication', publicationId: notifData.publicationId }
+      : safePath.startsWith('/notifications')
+        ? { scope: 'notifications' }
+        : null;
+
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url && 'focus' in client) {
-          if ('navigate' in client) client.navigate(safePath);
-          return client.focus();
+    Promise.all([
+      clearCriteria ? closeMatchingNotifications(clearCriteria) : Promise.resolve(),
+      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        for (const client of clientList) {
+          if (client.url && 'focus' in client) {
+            if ('navigate' in client) client.navigate(safePath);
+            return client.focus();
+          }
         }
-      }
-      if (clients.openWindow) return clients.openWindow(safePath);
-    })
+        if (clients.openWindow) return clients.openWindow(safePath);
+      }),
+    ])
   );
 });
 

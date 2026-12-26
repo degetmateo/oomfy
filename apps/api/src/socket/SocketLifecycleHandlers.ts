@@ -17,17 +17,28 @@ export function registerSocketLifecycleHandlers(
   isWithinSocketQuota: (s: Socket) => boolean,
   hasChatAccess: (s: Socket, chatId: string, userId: string) => Promise<boolean>
 ): void {
+  const nextPresenceSeq = () => {
+    socket.data = socket.data || {};
+    const next = (Number(socket.data.presenceSeq) || 0) + 1;
+    socket.data.presenceSeq = next;
+    return next;
+  };
+
   socket.on('client:presence', async (payload?: ClientPresencePayload) => {
     if (!isWithinSocketQuota(socket)) return;
+    const seq = nextPresenceSeq();
     const rawChatId = typeof payload?.activeChatId === 'string' ? payload.activeChatId.trim() : '';
     const activeChatId =
       rawChatId && CHAT_ID_RE.test(rawChatId) && (await hasChatAccess(socket, rawChatId, user.id))
         ? rawChatId
         : null;
+    if (socket.data?.presenceSeq !== seq) return;
+    const visible = payload?.visible !== false;
     SocketGateway.setSocketPresence(socket.id, user.id, {
       activeChatId,
       viewingNotifications: Boolean(payload?.viewingNotifications),
-      visible: payload?.visible !== false,
+      visible,
+      focused: !visible ? false : (payload?.focused !== undefined ? Boolean(payload.focused) : undefined),
     });
   });
 
@@ -37,6 +48,7 @@ export function registerSocketLifecycleHandlers(
     socket.data = socket.data || {};
     socket.data.awaySince = now;
     SocketGateway.recordUserLeave(user.id, now);
+    nextPresenceSeq();
     SocketGateway.markSocketAway(socket.id);
     const activeChatId = typeof payload?.activeChatId === 'string' ? payload.activeChatId.trim() : '';
     if (activeChatId && CHAT_ID_RE.test(activeChatId) && await hasChatAccess(socket, activeChatId, user.id)) {
@@ -75,10 +87,12 @@ export function registerSocketLifecycleHandlers(
       ? payload.activeChatId.trim()
       : null;
 
+    nextPresenceSeq();
     SocketGateway.setSocketPresence(socket.id, user.id, {
       activeChatId,
       viewingNotifications: Boolean(payload?.viewingNotifications),
       visible: true,
+      focused: payload?.focused === true,
     });
 
     const now = Date.now();

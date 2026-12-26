@@ -60,7 +60,7 @@ export class PushSubscriptionRepository {
     return {
       preferences: { ...DEFAULT_PUSH_PREFERENCES, ...(doc?.preferences || {}) },
       is_active: doc ? doc.is_active !== false : false,
-      status: (doc?.status as string) || (doc?.is_active === false ? 'inactive' : 'inactive'),
+      status: (doc?.status as string) || (doc ? (doc.is_active === false ? 'inactive' : 'active') : 'inactive'),
     };
   }
 

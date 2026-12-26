@@ -19,6 +19,7 @@ export function useNotificationsList(activeTab: NotificationTab = 'all') {
   const { notifications: allNotifications, pendingCount } = useNotificationModel();
   const pagination = useNotificationPagination();
   const [sessionUnreadIds, setSessionUnreadIds] = useState<Set<string>>(new Set());
+  const [isSyncingOnEnter, setIsSyncingOnEnter] = useState(false);
   const isMarkingReadRef = useRef(false);
   const wasActiveRef = useRef(false);
   const recoveredErrorRef = useRef(false);
@@ -85,22 +86,37 @@ export function useNotificationsList(activeTab: NotificationTab = 'all') {
     wasActiveRef.current = isViewActive;
     if (!isViewActive) {
       setSessionUnreadIds((prev) => (prev.size > 0 ? new Set() : prev));
+      setIsSyncingOnEnter(false);
       return;
     }
     if (!wasActive && isAuthenticated) {
-      void NotificationController.syncOnViewEnter(queryClient, { isAuthenticated, isViewActive });
+      recoveredErrorRef.current = false;
+      setIsSyncingOnEnter(true);
+      const cachedUnread = (queryClient.getQueryData(['notifications-unread-count']) as { count?: number } | undefined)?.count ?? 0;
+      const tasks: Promise<unknown>[] = [
+        NotificationController.syncOnViewEnter(queryClient, { isAuthenticated, isViewActive }),
+      ];
+      if (activeTab !== 'all' && (activeQuery.isStale || cachedUnread > 0)) {
+        tasks.push(activeQuery.refetch());
+      }
+      void Promise.allSettled(tasks).finally(() => setIsSyncingOnEnter(false));
     }
-  }, [isViewActive, isAuthenticated, queryClient]);
+  }, [isViewActive, isAuthenticated, queryClient, activeTab]);
 
   useEffect(() => {
-    if (!recoveredErrorRef.current && isAuthenticated && allQuery.isError) {
-      recoveredErrorRef.current = true;
-      void NotificationController.refreshFirstPage(queryClient).catch(() => {});
+    if (!allQuery.isError) {
+      recoveredErrorRef.current = false;
+      return;
     }
-  }, [isAuthenticated, allQuery.isError, queryClient]);
+    if (!recoveredErrorRef.current && isAuthenticated) {
+      recoveredErrorRef.current = true;
+      void allQuery.refetch();
+    }
+  }, [isAuthenticated, allQuery.isError, allQuery.refetch]);
 
   useEffect(() => {
     if (!isViewActive || !isAuthenticated) return;
+    if ((allQuery.isLoading || isSyncingOnEnter) && notifications.length === 0) return;
     const newlyPending = notifications.filter((n) => n.status === 'pending').map((n) => n.id);
     if (newlyPending.length > 0) {
       setSessionUnreadIds((prev) => {
@@ -118,15 +134,16 @@ export function useNotificationsList(activeTab: NotificationTab = 'all') {
         .catch(() => {})
         .finally(() => { isMarkingReadRef.current = false; });
     }
-  }, [isViewActive, isAuthenticated, notifications, pendingCount, activeQuery.data, queryClient]);
+  }, [isViewActive, isAuthenticated, isSyncingOnEnter, allQuery.isLoading, notifications, pendingCount, activeQuery.data, queryClient]);
 
   const refresh = useCallback(async () => {
     if (activeTab === 'all') {
-      await NotificationController.refreshFirstPage(queryClient);
+      if (allQuery.isError) await allQuery.refetch();
+      else await NotificationController.refreshFirstPage(queryClient);
     } else {
       await activeQuery.refetch();
     }
-  }, [activeTab, activeQuery, queryClient]);
+  }, [activeTab, activeQuery, allQuery, queryClient]);
 
   const hasNextPage = activeTab === 'all'
     ? Boolean(allQuery.hasNextPage ?? pagination.hasMore)

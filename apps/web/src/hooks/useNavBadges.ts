@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore.js';
 import { ChatController } from '../controllers/ChatController.js';
 import { NotificationController } from '../controllers/NotificationController.js';
+import { OsNotificationSyncService } from '../services/OsNotificationSyncService.js';
 import { useChatUnreadCountModel } from './useChatModel.js';
 import { useNotificationAuthoritativeCount } from './useNotificationModel.js';
 
@@ -29,8 +31,12 @@ export function useNavBadges() {
     refetchIntervalInBackground: false,
   });
 
-  return {
-    pendingNotifs: authoritativePending ?? notifData?.count ?? 0,
-    unreadMessages: modelUnreadMessages ?? chatData?.count ?? 0,
-  };
+  const pendingNotifs = authoritativePending ?? notifData?.count ?? 0;
+  const unreadMessages = modelUnreadMessages ?? chatData?.count ?? 0;
+
+  useEffect(() => {
+    OsNotificationSyncService.syncAppBadge(enabled ? pendingNotifs + unreadMessages : 0);
+  }, [enabled, pendingNotifs, unreadMessages]);
+
+  return { pendingNotifs, unreadMessages };
 }

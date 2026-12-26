@@ -7,6 +7,13 @@ export type { PushPreferences };
 export { DEFAULT_PUSH_PREFERENCES };
 
 export class PushNotificationService {
+  private static syncInFlight: Promise<boolean> | null = null;
+  private static renewInFlight: Promise<boolean> | null = null;
+
+  public static resetForTests(): void {
+    this.syncInFlight = null;
+    this.renewInFlight = null;
+  }
   public static isSupported(): boolean {
     return typeof window !== 'undefined' && 'serviceWorker' in navigator && Boolean(window.PushManager) && Boolean(window.Notification);
   }
@@ -49,39 +56,49 @@ export class PushNotificationService {
 
   public static async renewSubscription(): Promise<boolean> {
     if (!this.isSupported()) return false;
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const oldSub = await reg.pushManager.getSubscription();
-      const oldEndpoint = oldSub?.endpoint || null;
-      if (oldSub) await oldSub.unsubscribe().catch(() => {});
-      const keyRes = await ApiClient.get<{ success: boolean; publicKey: string }>('/notifications/vapid-public-key');
-      if (!keyRes?.publicKey) return false;
-      const appKey = VapidKeyHelper.toUint8Array(keyRes.publicKey);
-      const newSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey as unknown as BufferSource });
-      const json = newSub.toJSON();
-      if (json?.endpoint && json?.keys?.p256dh && json?.keys?.auth) {
-        await ApiClient.post('/notifications/subscribe', { endpoint: json.endpoint, keys: json.keys, previous_endpoint: oldEndpoint });
-        return true;
-      }
-    } catch {}
-    return false;
+    if (this.renewInFlight) return this.renewInFlight;
+    const req = (async () => {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const oldSub = await reg.pushManager.getSubscription();
+        const oldEndpoint = oldSub?.endpoint || null;
+        if (oldSub) await oldSub.unsubscribe().catch(() => {});
+        const keyRes = await ApiClient.get<{ success: boolean; publicKey: string }>('/notifications/vapid-public-key');
+        if (!keyRes?.publicKey) return false;
+        const appKey = VapidKeyHelper.toUint8Array(keyRes.publicKey);
+        const newSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey as unknown as BufferSource });
+        const json = newSub.toJSON();
+        if (json?.endpoint && json?.keys?.p256dh && json?.keys?.auth) {
+          await ApiClient.post('/notifications/subscribe', { endpoint: json.endpoint, keys: json.keys, previous_endpoint: oldEndpoint });
+          return true;
+        }
+      } catch {}
+      return false;
+    })();
+    this.renewInFlight = req;
+    try { return await req; } finally { this.renewInFlight = null; }
   }
 
   public static async syncSubscription(): Promise<boolean> {
     if (!this.isPermissionGranted()) return false;
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (!sub) return this.renewSubscription();
-      const json = sub.toJSON();
-      if (json?.endpoint && json?.keys?.p256dh && json?.keys?.auth) {
-        const pref = await PushPreferencesApi.getPreferences(json.endpoint).catch(() => null);
-        if (pref?.status === 'expired') return this.renewSubscription();
-        await ApiClient.post('/notifications/subscribe', { endpoint: json.endpoint, keys: json.keys });
-        return true;
-      }
-    } catch {}
-    return false;
+    if (this.syncInFlight) return this.syncInFlight;
+    const req = (async () => {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (!sub) return this.renewSubscription();
+        const json = sub.toJSON();
+        if (json?.endpoint && json?.keys?.p256dh && json?.keys?.auth) {
+          const pref = await PushPreferencesApi.getPreferences(json.endpoint).catch(() => null);
+          if (pref?.status === 'expired') return this.renewSubscription();
+          await ApiClient.post('/notifications/subscribe', { endpoint: json.endpoint, keys: json.keys });
+          return true;
+        }
+      } catch {}
+      return false;
+    })();
+    this.syncInFlight = req;
+    try { return await req; } finally { this.syncInFlight = null; }
   }
 
   public static async checkSubscriptionHealth(): Promise<{ healthy: boolean; needsReconnect: boolean }> {

@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { ClientSyncPayload, Notification, NotificationTab, PublicUser } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
+import { OsNotificationSyncService } from '../services/OsNotificationSyncService.js';
 import { notificationIdentityMap } from '../models/NotificationIdentityMap.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
@@ -144,6 +145,7 @@ export class NotificationController {
     const unread = typeof data.unread_notifications_count === 'number' ? data.unread_notifications_count : undefined;
     if (missed.length > 0) {
       notificationIdentityMap.ingestPage(missed, unread, false, Date.now(), { isAuthoritative: true, reconcileDeletions: false });
+      notificationIdentityMap.protectRealtimeIds(missed.map((m) => m.id));
       syncNotificationsQueryFirstPage(queryClient, notificationIdentityMap.getPendingCount());
       const user = useAuthStore.getState().user;
       prependNotificationsToFilteredQueries(
@@ -159,12 +161,17 @@ export class NotificationController {
     }
   }
 
-  public static async markAllAsRead(queryClient: QueryClient): Promise<void> {
+  public static applyRemoteReadSync(queryClient: QueryClient): void {
     this.unreadEpoch += 1;
     notificationIdentityMap.markAllSeen();
     queryClient.setQueryData(['notifications-unread-count'], { success: true, count: 0 });
     markNotificationsQuerySeen(queryClient);
     markFilteredNotificationQueriesSeen(queryClient);
+    void OsNotificationSyncService.clearNotifications('notifications');
+  }
+
+  public static async markAllAsRead(queryClient: QueryClient): Promise<void> {
+    this.applyRemoteReadSync(queryClient);
     if (this.inFlightMarkRead) return this.inFlightMarkRead;
     const req = ApiClient.post('/notifications/read').then(() => {});
     this.inFlightMarkRead = req;

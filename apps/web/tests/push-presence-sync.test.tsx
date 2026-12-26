@@ -17,6 +17,8 @@ describe('Frontend Socket Presence Sync for Push Suppression', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     SocketClient.disconnect();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     emitMock = vi.fn();
     listeners = {};
     const mockSocket = {
@@ -83,6 +85,7 @@ describe('Frontend Socket Presence Sync for Push Suppression', () => {
       activeChatId: null,
       viewingNotifications: true,
       visible: true,
+      focused: true,
     });
 
     emitMock.mockClear();
@@ -95,10 +98,11 @@ describe('Frontend Socket Presence Sync for Push Suppression', () => {
       activeChatId: null,
       viewingNotifications: false,
       visible: true,
+      focused: true,
     });
   });
 
-  it('re-emits client:presence on socket connect and visibility transitions via useRealtimeSync', () => {
+  it('re-emits client:presence on socket connect, focus/blur, and visibility transitions via useRealtimeSync', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const Harness: React.FC = () => {
       useRealtimeSync();
@@ -111,6 +115,14 @@ describe('Frontend Socket Presence Sync for Push Suppression', () => {
       </QueryClientProvider>
     );
 
+    // Emits initial presence immediately when socket is already connected on mount
+    expect(emitMock).toHaveBeenCalledWith('client:presence', {
+      activeChatId: null,
+      viewingNotifications: false,
+      visible: true,
+      focused: true,
+    });
+
     SocketClient.setActiveChat('chat-99');
     emitMock.mockClear();
 
@@ -122,6 +134,31 @@ describe('Frontend Socket Presence Sync for Push Suppression', () => {
       activeChatId: 'chat-99',
       viewingNotifications: false,
       visible: true,
+      focused: true,
+    });
+
+    emitMock.mockClear();
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+
+    expect(emitMock).toHaveBeenCalledWith('client:presence', {
+      activeChatId: 'chat-99',
+      viewingNotifications: false,
+      visible: true,
+      focused: false,
+    });
+
+    emitMock.mockClear();
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    expect(emitMock).toHaveBeenCalledWith('client:presence', {
+      activeChatId: 'chat-99',
+      viewingNotifications: false,
+      visible: true,
+      focused: true,
     });
 
     emitMock.mockClear();
@@ -134,6 +171,7 @@ describe('Frontend Socket Presence Sync for Push Suppression', () => {
       activeChatId: 'chat-99',
       viewingNotifications: false,
       visible: false,
+      focused: false,
     });
 
     emitMock.mockClear();
@@ -146,6 +184,7 @@ describe('Frontend Socket Presence Sync for Push Suppression', () => {
       activeChatId: 'chat-99',
       viewingNotifications: false,
       visible: true,
+      focused: true,
     });
   });
 });

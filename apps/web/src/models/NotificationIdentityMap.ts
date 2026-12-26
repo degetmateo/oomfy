@@ -99,7 +99,7 @@ export class NotificationIdentityMap {
     }
 
     if (!append && isAuthoritative && options.reconcileDeletions) {
-      const safeThreshold = fetchedAt - 5_000;
+      const safeThreshold = fetchedAt - 15_000;
       const reconcileAll = items.length === 0 && options.hasMore === false;
       for (const [id, n] of Array.from(this.byId.entries())) {
         const gk = getNotificationGroupKey(n);
@@ -153,6 +153,12 @@ export class NotificationIdentityMap {
     if (merged.status !== 'seen' && !wasPending) this.pendingCount = (this.pendingCount ?? 0) + 1;
     this.rebuildCache();
     this.subject.notifyMany(['__list__', '__count__']);
+  }
+
+  public protectRealtimeIds(ids: string[], now = Date.now()): void {
+    for (const id of ids) {
+      if (id) this.realtimeAtById.set(id, now);
+    }
   }
 
   public setPendingCount(count: number, fetchedAt = Date.now()): void {

@@ -11,16 +11,18 @@ export class SocketGateway {
   private static awayTimestamps = new Map<string, number>();
   private static socketPresence = new Map<
     string,
-    { userId: string; activeChatId: string | null; viewingNotifications: boolean; visible: boolean }
+    { userId: string; activeChatId: string | null; viewingNotifications: boolean; visible: boolean; focused: boolean }
   >();
 
   public static setSocketPresence(
     socketId: string,
     userId: string,
-    state: { activeChatId?: string | null; viewingNotifications?: boolean; visible?: boolean }
+    state: { activeChatId?: string | null; viewingNotifications?: boolean; visible?: boolean; focused?: boolean }
   ): void {
     if (!socketId || !userId) return;
     const prev = this.socketPresence.get(socketId);
+    const visible = state.visible !== undefined ? Boolean(state.visible) : (prev?.visible ?? true);
+    const focused = !visible ? false : (state.focused !== undefined ? Boolean(state.focused) : (prev?.focused ?? false));
     this.socketPresence.set(socketId, {
       userId,
       activeChatId:
@@ -29,14 +31,15 @@ export class SocketGateway {
         state.viewingNotifications !== undefined
           ? Boolean(state.viewingNotifications)
           : (prev?.viewingNotifications ?? false),
-      visible: state.visible !== undefined ? Boolean(state.visible) : (prev?.visible ?? true),
+      visible,
+      focused,
     });
   }
 
   public static markSocketAway(socketId: string): void {
     const prev = this.socketPresence.get(socketId);
     if (prev) {
-      this.socketPresence.set(socketId, { ...prev, visible: false });
+      this.socketPresence.set(socketId, { ...prev, visible: false, focused: false });
     }
   }
 
@@ -45,17 +48,20 @@ export class SocketGateway {
   }
 
   public static clearUserPresence(userId: string): void {
+    const target = userId?.toLowerCase();
+    if (!target) return;
     for (const [sid, entry] of this.socketPresence.entries()) {
-      if (entry.userId === userId) this.socketPresence.delete(sid);
+      if (entry.userId?.toLowerCase() === target) this.socketPresence.delete(sid);
     }
   }
 
   public static isUserViewingChat(userId: string, chatId: string): boolean {
+    const targetUser = userId?.toLowerCase();
     const target = chatId?.trim().toLowerCase();
-    if (!userId || !target) return false;
+    if (!targetUser || !target) return false;
     for (const entry of this.socketPresence.values()) {
       if (
-        entry.userId === userId &&
+        entry.userId?.toLowerCase() === targetUser &&
         entry.visible &&
         entry.activeChatId?.toLowerCase() === target
       ) {
@@ -66,9 +72,21 @@ export class SocketGateway {
   }
 
   public static isUserViewingNotifications(userId: string): boolean {
-    if (!userId) return false;
+    const targetUser = userId?.toLowerCase();
+    if (!targetUser) return false;
     for (const entry of this.socketPresence.values()) {
-      if (entry.userId === userId && entry.visible && entry.viewingNotifications) {
+      if (entry.userId?.toLowerCase() === targetUser && entry.visible && entry.viewingNotifications) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public static isUserActiveInApp(userId: string): boolean {
+    const targetUser = userId?.toLowerCase();
+    if (!targetUser) return false;
+    for (const entry of this.socketPresence.values()) {
+      if (entry.userId?.toLowerCase() === targetUser && entry.visible && entry.focused === true) {
         return true;
       }
     }

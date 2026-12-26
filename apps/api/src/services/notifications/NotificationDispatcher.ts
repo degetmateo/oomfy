@@ -73,6 +73,7 @@ export class NotificationDispatcher {
     SocketGateway.sendNotification(input.recipientId, socketPayload);
 
     const suppressPush =
+      SocketGateway.isUserActiveInApp(input.recipientId) ||
       SocketGateway.isUserViewingNotifications(input.recipientId) ||
       Boolean(input.sourceChatId && SocketGateway.isUserViewingChat(input.recipientId, input.sourceChatId));
 
@@ -86,6 +87,13 @@ export class NotificationDispatcher {
           icon: finalIcon,
           image: input.push.image || undefined,
           tag: isGroupable ? `notif-${input.type}-${input.targetPublicationId}` : `notif-${input.type}-${input.sender.id}`,
+          data: {
+            category: String(input.push.category),
+            notificationId: saved.id,
+            notificationType: input.type,
+            ...(input.targetPublicationId ? { publicationId: input.targetPublicationId } : {}),
+            ...(input.sourceChatId ? { chatId: input.sourceChatId } : {}),
+          },
         },
         input.push.category
       ).catch(() => {});

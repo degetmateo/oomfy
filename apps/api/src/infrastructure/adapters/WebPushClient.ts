@@ -9,6 +9,13 @@ export interface WebPushPayload {
   url?: string;
   tag?: string;
   silent?: boolean;
+  data?: {
+    category?: string;
+    chatId?: string;
+    publicationId?: string;
+    notificationId?: string;
+    notificationType?: string;
+  };
 }
 
 export class WebPushClient {
@@ -49,6 +56,7 @@ export class WebPushClient {
       url: payload.url || '/notifications',
       tag: payload.tag || undefined,
       silent: Boolean(payload.silent),
+      ...(payload.data ? { data: payload.data } : {}),
     });
   }
 

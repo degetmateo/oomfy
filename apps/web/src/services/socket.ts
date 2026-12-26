@@ -8,6 +8,7 @@ const MAX_TRACKED_CHATS = 20;
 
 export class SocketClient {
   private static socket: Socket | null = null;
+  private static lastAuthToken: string | null = null;
   private static joinedChatIds = new Set<string>();
   private static activeChatId: string | null = null;
   private static viewingNotifications = false;
@@ -15,18 +16,34 @@ export class SocketClient {
   private static lastAuthRetryAt = 0;
   private static globalSyncAttached = false;
 
+  public static isDocumentFocused(): boolean {
+    if (typeof document === 'undefined') return true;
+    return document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus());
+  }
+
   private static attachAuthErrorHandler(sock: Socket): void {
     if (typeof sock?.on !== 'function') return;
     sock.on('connect_error', (err: Error) => {
       const msg = String(err?.message || '').toLowerCase();
-      if (!msg.includes('token') && !msg.includes('expirado') && !msg.includes('inválido') && !msg.includes('sesión')) return;
+      if (
+        !msg.includes('token') &&
+        !msg.includes('expirado') &&
+        !msg.includes('inválido') &&
+        !msg.includes('sesión') &&
+        !msg.includes('autenticación') &&
+        !msg.includes('requerida') &&
+        !msg.includes('unauthorized') &&
+        !msg.includes('auth')
+      ) {
+        return;
+      }
       const now = Date.now();
       if (now - this.lastAuthRetryAt < 5_000) return;
       this.lastAuthRetryAt = now;
       void ApiClient.refreshAccessToken().then((fresh) => {
         if (!this.socket) return;
         if (fresh) {
-          this.socket.auth = { token: fresh };
+          this.lastAuthToken = fresh;
           if (!this.socket.connected) this.socket.connect();
         } else if (ApiClient.getLastRefreshStatus() === 'revoked' && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('auth:unauthorized'));
@@ -37,12 +54,18 @@ export class SocketClient {
 
   public static getSocket(token?: string): Socket {
     const resolvedToken = token || getAccessToken();
+    const prevToken = this.lastAuthToken;
+    if (resolvedToken) this.lastAuthToken = resolvedToken;
+
     if (!this.socket) {
-      this.socket = io(getSocketBaseUrl(), { auth: { token: resolvedToken }, withCredentials: true, transports: ['websocket', 'polling'] });
+      this.socket = io(getSocketBaseUrl(), {
+        auth: (cb: (data: { token: string | null }) => void) => cb({ token: getAccessToken() || this.lastAuthToken }),
+        withCredentials: true,
+        transports: ['websocket', 'polling'],
+      });
       this.attachAuthErrorHandler(this.socket);
-    } else if (resolvedToken && (this.socket.auth as { token?: string } | undefined)?.token !== resolvedToken) {
-      this.socket.auth = { token: resolvedToken };
-      if (!this.socket.connected) this.socket.connect();
+    } else if (resolvedToken && prevToken !== resolvedToken && !this.socket.connected) {
+      this.socket.connect();
     }
     return this.socket;
   }
@@ -72,11 +95,17 @@ export class SocketClient {
     this.emitPresence();
   }
 
-  public static emitPresence(force = false, visibleOverride?: boolean): void {
+  public static emitPresence(force = false, visibleOverride?: boolean, focusedOverride?: boolean): void {
     if (!this.socket?.connected) return;
     const visible = visibleOverride !== undefined ? Boolean(visibleOverride) : typeof document === 'undefined' || document.visibilityState === 'visible';
-    const payload: ClientPresencePayload = { activeChatId: this.activeChatId, viewingNotifications: this.viewingNotifications, visible };
-    const key = `${payload.activeChatId ?? ''}|${payload.viewingNotifications ? 1 : 0}|${payload.visible ? 1 : 0}`;
+    const focused = !visible ? false : (focusedOverride !== undefined ? Boolean(focusedOverride) : this.isDocumentFocused());
+    const payload: ClientPresencePayload = {
+      activeChatId: this.activeChatId,
+      viewingNotifications: this.viewingNotifications,
+      visible,
+      focused,
+    };
+    const key = `${payload.activeChatId ?? ''}|${payload.viewingNotifications ? 1 : 0}|${payload.visible ? 1 : 0}|${payload.focused ? 1 : 0}`;
     if (!force && this.lastEmittedPresenceKey === key) return;
     this.lastEmittedPresenceKey = key;
     this.socket.emit('client:presence', payload);
@@ -90,6 +119,7 @@ export class SocketClient {
   public static isGlobalSyncAttached(): boolean { return this.globalSyncAttached; }
 
   public static disconnect(): void {
+    this.lastAuthToken = null;
     this.joinedChatIds.clear();
     this.activeChatId = null;
     this.viewingNotifications = false;

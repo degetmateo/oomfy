@@ -150,4 +150,87 @@ describe('Push Notification Suppression via Socket Presence', () => {
     await sock.handlers['client:presence']({ activeChatId: 'secret-chat', visible: true });
     expect(SocketGateway.isUserViewingChat('u-rec', 'secret-chat')).toBe(false);
   });
+
+  it('suppresses both notification and chat pushes when user is focused in app, and resumes when blurred', async () => {
+    const sock = createMockSocket('s-focus', 'u-rec', 'bob', ['chat-1']);
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockResolvedValue(true);
+    vi.spyOn(CassandraChatRepository, 'getChatParticipants').mockResolvedValue(['u-sender', 'u-rec']);
+    vi.spyOn(MongoBlockRepository, 'isBlockedEitherWay').mockResolvedValue(false);
+    vi.spyOn(MongoMemberRepository, 'findById').mockResolvedValue({ id: 'u-sender', username: 'alice', name: 'Alice', role: 'member', icon_url: null } as any);
+    vi.spyOn(ContentEmbedResolver, 'resolveForContent').mockResolvedValue({ embeds: [], quotedPublication: null });
+    vi.spyOn(CassandraMessageRepository, 'insertMessage').mockResolvedValue({
+      id: 'm-focus', chat_id: 'chat-1', sender_id: 'u-sender', content: 'Hey', created_at: new Date().toISOString(),
+    } as any);
+    vi.spyOn(CassandraChatRepository, 'updateLastMessage').mockResolvedValue();
+    vi.spyOn(NotificationIconHelper, 'resolveSenderIcon').mockResolvedValue('/icon.png');
+    vi.spyOn(MongoNotificationRepository, 'create').mockResolvedValue({} as any);
+    vi.spyOn(SocketGateway, 'broadcastChatMessage').mockImplementation(() => {});
+    vi.spyOn(SocketGateway, 'sendToUser').mockImplementation(() => {});
+    vi.spyOn(SocketGateway, 'sendNotification').mockImplementation(() => {});
+    const pushSpy = vi.spyOn(WebPushService, 'sendPushToUser').mockResolvedValue(1);
+
+    await sock.handlers['client:presence']({ activeChatId: null, viewingNotifications: false, visible: true, focused: true });
+    expect(SocketGateway.isUserActiveInApp('u-rec')).toBe(true);
+
+    await NotificationDispatcher.dispatch({
+      recipientId: 'u-rec',
+      sender: { id: 'u-sender', username: 'alice', name: 'Alice', role: 'member' },
+      type: 'follow',
+      push: { title: 'Alice te siguió', body: '@alice comenzó a seguirte', url: '/alice', category: 'follows' },
+    });
+    await MessageService.sendMessage('chat-1', { id: 'u-sender', username: 'alice', name: 'Alice' }, 'Hey');
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    // Window blurred while still visible -> pushes resume with chat tag & deep link
+    await sock.handlers['client:presence']({ activeChatId: null, viewingNotifications: false, visible: true, focused: false });
+    expect(SocketGateway.isUserActiveInApp('u-rec')).toBe(false);
+
+    await NotificationDispatcher.dispatch({
+      recipientId: 'u-rec',
+      sender: { id: 'u-sender', username: 'alice', name: 'Alice', role: 'member' },
+      type: 'follow',
+      push: { title: 'Alice te siguió', body: '@alice comenzó a seguirte', url: '/alice', category: 'follows' },
+    });
+    await MessageService.sendMessage('chat-1', { id: 'u-sender', username: 'alice', name: 'Alice' }, 'Hey');
+    expect(pushSpy).toHaveBeenCalledTimes(2);
+    expect(pushSpy).toHaveBeenCalledWith(
+      'u-rec',
+      expect.objectContaining({
+        url: '/chats?id=chat-1',
+        tag: 'chat-chat-1',
+        data: { category: 'messages', chatId: 'chat-1' },
+      }),
+      'messages'
+    );
+  });
+
+  it('prevents stale async client:presence from overwriting a newer client:leave', async () => {
+    const sock = createMockSocket('s-race', 'u-rec', 'bob', []);
+    let resolveAccess!: (val: boolean) => void;
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockImplementation(
+      () => new Promise<boolean>((resolve) => { resolveAccess = resolve; })
+    );
+
+    const presencePromise = sock.handlers['client:presence']({ activeChatId: 'chat-slow', visible: true, focused: true });
+    await sock.handlers['client:leave']({ activeChatId: null, timestamp: Date.now() });
+    resolveAccess(true);
+    await presencePromise;
+
+    expect(SocketGateway.isUserViewingChat('u-rec', 'chat-slow')).toBe(false);
+    expect(SocketGateway.isUserActiveInApp('u-rec')).toBe(false);
+  });
+
+  it('emits notifications:read and chat:read sync events to user room on markAsRead', async () => {
+    const { NotificationService } = await import('../src/services/notifications/NotificationService.js');
+    vi.spyOn(MongoNotificationRepository, 'markAllAsSeen').mockResolvedValue();
+    vi.spyOn(CassandraChatRepository, 'isParticipant').mockResolvedValue(true);
+    vi.spyOn(CassandraMessageRepository, 'markChatMessagesAsRead').mockResolvedValue();
+    const sendToUserSpy = vi.spyOn(SocketGateway, 'sendToUser').mockImplementation(() => {});
+
+    await NotificationService.markAllAsRead('u-rec');
+    expect(sendToUserSpy).toHaveBeenCalledWith('u-rec', 'notifications:read', { readAt: expect.any(Number) });
+
+    await MessageService.markAsRead('chat-1', 'u-rec');
+    expect(sendToUserSpy).toHaveBeenCalledWith('u-rec', 'chat:read', { chatId: 'chat-1', readAt: expect.any(Number) });
+  });
 });

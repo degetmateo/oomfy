@@ -11,13 +11,24 @@ export interface ClientPresencePayload {
   activeChatId?: string | null;
   viewingNotifications?: boolean;
   visible?: boolean;
+  focused?: boolean;
 }
 
 export interface ClientReturnPayload {
   since?: number | null;
   activeChatId?: string | null;
   viewingNotifications?: boolean;
+  focused?: boolean;
   chatIds?: string[];
+}
+
+export interface NotificationsReadSyncPayload {
+  readAt: number;
+}
+
+export interface ChatReadSyncPayload {
+  chatId: string;
+  readAt: number;
 }
 
 export interface ClientSyncPayload {

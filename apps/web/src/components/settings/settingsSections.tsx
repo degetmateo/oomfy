@@ -73,7 +73,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   {
     id: 'app',
     label: 'App',
-    description: 'Instalación PWA y notificaciones push del dispositivo',
+    description: 'Instalación APP y notificaciones push del dispositivo',
     icon: Smartphone,
     render: () => <AppPwaSettingsTab />,
   },

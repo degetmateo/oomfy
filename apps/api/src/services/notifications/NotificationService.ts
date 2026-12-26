@@ -2,6 +2,7 @@ import { AuthorSnapshot, Notification, NotificationTab } from '@oomfy/shared';
 import { MongoNotificationRepository } from '../../infrastructure/repositories/mongo/MongoNotificationRepository.js';
 import { MongoPublicationRepository } from '../../infrastructure/repositories/mongo/MongoPublicationRepository.js';
 import { ShadowbanVisibilityService } from '../security/ShadowbanVisibilityService.js';
+import { SocketGateway } from '../../socket/SocketGateway.js';
 import { fetchFilteredNotificationsPage } from './NotificationFilterHelper.js';
 
 const PUB_EMBED_TYPES = new Set(['comment', 'quote', 'mention', 'upvote', 'share']);
@@ -178,6 +179,7 @@ export class NotificationService {
 
   public static async markAllAsRead(userId: string): Promise<{ message: string }> {
     await MongoNotificationRepository.markAllAsSeen(userId);
+    SocketGateway.sendToUser(userId, 'notifications:read', { readAt: Date.now() });
     return { message: 'Notificaciones marcadas como leídas.' };
   }
 }

@@ -19,6 +19,11 @@ import { ChatController } from '../controllers/ChatController.js';
 import { NotificationController } from '../controllers/NotificationController.js';
 import { PublicationController } from '../controllers/PublicationController.js';
 import { PollController } from '../controllers/PollController.js';
+import {
+  enqueueInAppChatToast,
+  enqueueInAppNotificationToast,
+  shouldShowInAppNotifToast,
+} from './realtimeNotificationHelpers.js';
 
 export function useRealtimeSync(): void {
   const queryClient = useQueryClient();
@@ -29,6 +34,9 @@ export function useRealtimeSync(): void {
   const lastReturnAtRef = useRef(0);
   const wasAwayRef = useRef(false);
   const leftAtRef = useRef(0);
+  const hadConnectedRef = useRef(false);
+  const disconnectedAtRef = useRef(0);
+  const lastVisibleAtRef = useRef(Date.now());
 
   useEffect(() => {
     if (isAuthenticated && token) SocketClient.getSocket(token);
@@ -38,6 +46,8 @@ export function useRealtimeSync(): void {
     if (!isAuthenticated || !userId) {
       wasAwayRef.current = false;
       leftAtRef.current = 0;
+      hadConnectedRef.current = false;
+      disconnectedAtRef.current = 0;
       useEntityRegistryStore.getState().clearRegistry();
       usePresenceStore.getState().clear();
       useRadioStore.getState().resetAll();
@@ -71,7 +81,7 @@ export function useRealtimeSync(): void {
       if (wasAwayRef.current) return;
       wasAwayRef.current = true;
       leftAtRef.current = Date.now();
-      SocketClient.emitPresence(true, false);
+      SocketClient.emitPresence(true, false, false);
       socket.emit('client:leave', {
         activeChatId: SocketClient.getActiveChatId?.() ?? null,
         timestamp: leftAtRef.current,
@@ -83,9 +93,10 @@ export function useRealtimeSync(): void {
       if (!force && now - lastReturnAtRef.current < 1000) return;
       lastReturnAtRef.current = now;
       const payload = {
-        since: leftAtRef.current || null,
+        since: leftAtRef.current || disconnectedAtRef.current || null,
         activeChatId: SocketClient.getActiveChatId?.() ?? null,
         viewingNotifications: SocketClient.isViewingNotifications?.() ?? false,
+        focused: SocketClient.isDocumentFocused(),
         chatIds: SocketClient.getTrackedChatIds?.() ?? [],
       };
       const emitNow = () => socket.emit('client:return', payload);
@@ -112,7 +123,14 @@ export function useRealtimeSync(): void {
       }
     };
 
-    const onNotification = (notif: any) => NotificationController.receiveRealtimeNotification(notif, queryClient);
+    const onNotification = (notif: any) => {
+      NotificationController.receiveRealtimeNotification(notif, queryClient);
+      if (shouldShowInAppNotifToast(SocketClient.isViewingNotifications())) {
+        enqueueInAppNotificationToast(notif);
+      }
+    };
+    const onNotificationsRead = () => NotificationController.applyRemoteReadSync(queryClient);
+    const onChatRead = (d: { chatId?: string }) => ChatController.applyRemoteReadSync(d?.chatId, queryClient);
     const onInteraction = (data: any) => PublicationController.applyRealtimeInteraction(data, queryClient);
     const onPollUpdated = (data: any) => PollController.applyRealtimePollUpdate(data, queryClient);
     const onChatMessage = (msg: any) => {
@@ -122,6 +140,7 @@ export function useRealtimeSync(): void {
       const isChatActive = Boolean(activeCid && activeCid === msg.chat_id.toLowerCase() && isVisible);
       const { alreadyKnown } = ChatController.receiveRealtimeMessage(msg, userId, isChatActive, queryClient);
       if (!isChatActive && msg.sender_id !== userId && !alreadyKnown) {
+        enqueueInAppChatToast(msg, userId, isChatActive);
         const sound = useSoundStore.getState();
         if (sound.enabled && sound.chatMessageSound) {
           SoundEngine.playChatMessage(sound.volume);
@@ -182,18 +201,21 @@ export function useRealtimeSync(): void {
       if (document.visibilityState === 'hidden') emitLeave();
       else if (document.visibilityState === 'visible') {
         const wasAway = wasAwayRef.current;
+        const staleGap = Date.now() - lastVisibleAtRef.current > 15_000;
         wasAwayRef.current = false;
-        SocketClient.emitPresence(true, true);
+        lastVisibleAtRef.current = Date.now();
+        SocketClient.emitPresence(true, true, true);
         syncBadgesAndLists();
         syncChatsIfStale();
-        if (wasAway) void sendReturn(false);
+        if (wasAway || (socket as any).connected === false || staleGap) void sendReturn(false);
       }
     };
     const onPageHide = () => emitLeave();
     const onPageShow = (e: PageTransitionEvent) => {
       if (e.persisted || wasAwayRef.current) {
         wasAwayRef.current = false;
-        SocketClient.emitPresence(true, true);
+        lastVisibleAtRef.current = Date.now();
+        SocketClient.emitPresence(true, true, true);
         syncBadgesAndLists();
         syncChatsIfStale();
         void sendReturn(false);
@@ -201,19 +223,43 @@ export function useRealtimeSync(): void {
     };
     const onOnline = () => {
       wasAwayRef.current = false;
-      SocketClient.emitPresence(true, true);
+      lastVisibleAtRef.current = Date.now();
+      SocketClient.emitPresence(true, true, SocketClient.isDocumentFocused());
       syncBadgesAndLists(true);
       syncChatsIfStale();
       void sendReturn(true);
     };
+    const onDisconnect = () => {
+      disconnectedAtRef.current = Date.now();
+    };
     const onConnect = () => {
+      const isReconnect = hadConnectedRef.current;
+      hadConnectedRef.current = true;
       SocketClient.emitPresence(true);
       syncBadgesAndLists(true);
       syncChatsIfStale();
+      if (isReconnect) void sendReturn(true);
+      disconnectedAtRef.current = 0;
     };
-    const onWindowFocus = () => syncBadgesAndLists();
+    const onWindowFocus = () => {
+      lastVisibleAtRef.current = Date.now();
+      SocketClient.emitPresence(true, true, true);
+      syncBadgesAndLists();
+      if ((socket as any).connected === false) void sendReturn(false);
+    };
+    const onWindowBlur = () => {
+      const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
+      SocketClient.emitPresence(true, visible, false);
+    };
+
+    if ((socket as any).connected === true) {
+      hadConnectedRef.current = true;
+      SocketClient.emitPresence(true);
+    }
 
     socket.on('notification', onNotification);
+    socket.on('notifications:read', onNotificationsRead);
+    socket.on('chat:read', onChatRead);
     socket.on('publication-interaction-updated', onInteraction);
     socket.on('publication-poll-updated', onPollUpdated);
     socket.on('new_chat_message', onChatMessage);
@@ -225,8 +271,10 @@ export function useRealtimeSync(): void {
     socket.on('user-stop-typing', onUserStopTyping);
     socket.on('delete-message', onDeleteMessage);
     socket.on('client:sync', onClientSync);
+    socket.on('disconnect', onDisconnect);
     socket.on('connect', onConnect);
     window.addEventListener('focus', onWindowFocus);
+    window.addEventListener('blur', onWindowBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
@@ -234,6 +282,8 @@ export function useRealtimeSync(): void {
     return () => {
       SocketClient.setGlobalSyncAttached(false);
       socket.off('notification', onNotification);
+      socket.off('notifications:read', onNotificationsRead);
+      socket.off('chat:read', onChatRead);
       socket.off('publication-interaction-updated', onInteraction);
       socket.off('publication-poll-updated', onPollUpdated);
       socket.off('new_chat_message', onChatMessage);
@@ -245,8 +295,10 @@ export function useRealtimeSync(): void {
       socket.off('user-stop-typing', onUserStopTyping);
       socket.off('delete-message', onDeleteMessage);
       socket.off('client:sync', onClientSync);
+      socket.off('disconnect', onDisconnect);
       socket.off('connect', onConnect);
       window.removeEventListener('focus', onWindowFocus);
+      window.removeEventListener('blur', onWindowBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('pageshow', onPageShow);

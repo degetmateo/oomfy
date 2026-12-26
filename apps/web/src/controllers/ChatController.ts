@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { ChatsListPageResponse, ClientSyncPayload, LIMITS } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
+import { OsNotificationSyncService } from '../services/OsNotificationSyncService.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { clearUnreadInChatsQuery, runBounded, selectChatsNeedingMessageSync } from './chatSyncHelpers.js';
 import { applyClientSyncPayload, applyRealtimeMessage } from './chatRealtimeHelpers.js';
@@ -82,13 +83,19 @@ export class ChatController {
     return res;
   }
 
-  public static async markChatAsRead(chatId: string, queryClient?: QueryClient | null): Promise<void> {
+  public static applyRemoteReadSync(chatId: string | undefined, queryClient?: QueryClient | null): void {
     if (!chatId) return;
-    const key = chatId.toLowerCase();
     this.unreadEpoch += 1;
     chatIdentityMap.markChatRead(chatId);
     clearUnreadInChatsQuery(queryClient, chatId);
     this.syncUnreadQuery(queryClient);
+    void OsNotificationSyncService.clearNotifications('chat', chatId);
+  }
+
+  public static async markChatAsRead(chatId: string, queryClient?: QueryClient | null): Promise<void> {
+    if (!chatId) return;
+    const key = chatId.toLowerCase();
+    this.applyRemoteReadSync(chatId, queryClient);
     const existing = this.inFlightMarkRead.get(key);
     if (existing) return existing;
     const req = ApiClient.post(`/chats/${chatId}/read`)

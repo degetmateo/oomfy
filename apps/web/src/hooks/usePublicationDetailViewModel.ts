@@ -8,6 +8,7 @@ import { useUIStore } from '../stores/uiStore.js';
 import { useDialogStore } from '../stores/dialogStore.js';
 import { PublicationCacheService } from '../services/PublicationCacheService.js';
 import { PublicationController } from '../controllers/PublicationController.js';
+import { OsNotificationSyncService } from '../services/OsNotificationSyncService.js';
 import { submitOptimisticReply, OptimisticMeta } from '../controllers/optimisticPublicationHelpers.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
 import { userIdentityMap } from '../models/UserIdentityMap.js';
@@ -50,6 +51,12 @@ export function usePublicationDetailViewModel(id: string) {
   });
 
   useRevalidateOnViewResume(() => refetch(), 60_000);
+
+  useEffect(() => {
+    if (isViewActive && isAuthenticated && id) {
+      void OsNotificationSyncService.clearNotifications('publication', id);
+    }
+  }, [isViewActive, isAuthenticated, id]);
 
   const rawPub: Publication | undefined = data?.publication;
   const cachedPub = publicationIdentityMap.get(id);

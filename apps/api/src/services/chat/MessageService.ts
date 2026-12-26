@@ -120,8 +120,19 @@ export class MessageService {
     const chatIcon = await NotificationIconHelper.resolveSenderIcon(senderObj);
     for (const p of participants) {
       SocketGateway.sendToUser(p, 'new_chat_message', message);
-      if (p !== sender.id && !SocketGateway.isUserViewingChat(p, chatId)) {
-        WebPushService.sendPushToUser(p, { title: `${sender.name} te envió un mensaje`, body: snippet, url: '/chats', icon: chatIcon }, 'messages').catch(() => {});
+      if (p !== sender.id && !SocketGateway.isUserActiveInApp(p) && !SocketGateway.isUserViewingChat(p, chatId)) {
+        WebPushService.sendPushToUser(
+          p,
+          {
+            title: `${sender.name} te envió un mensaje`,
+            body: snippet,
+            url: `/chats?id=${chatId}`,
+            icon: chatIcon,
+            tag: `chat-${chatId}`,
+            data: { category: 'messages', chatId },
+          },
+          'messages'
+        ).catch(() => {});
       }
     }
     await MentionNotificationHelper.notifyChatMentions(message, participants, senderObj);
@@ -184,7 +195,8 @@ export class MessageService {
 
   public static async markAsRead(chatId: string, userId: string): Promise<void> {
     await this.requireParticipant(chatId, userId);
-    return CassandraMessageRepository.markChatMessagesAsRead(chatId, userId);
+    await CassandraMessageRepository.markChatMessagesAsRead(chatId, userId);
+    SocketGateway.sendToUser(userId, 'chat:read', { chatId, readAt: Date.now() });
   }
 
   public static async deleteMessage(id: string, requesterId: string, requesterRole?: string): Promise<boolean> {
