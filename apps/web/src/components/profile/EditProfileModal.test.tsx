@@ -1,3 +1,4 @@
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { EditProfileModal } from './EditProfileModal.js';
@@ -88,5 +89,83 @@ describe('EditProfileModal Component', () => {
     publicationIdentityMap.ingest([{ ...post, id: 'p-junko-2', author: { ...post.author, icon_url: '/members/junko/icon', name: 'Stale Name' } }], Date.now() - 5000);
     expect(publicationIdentityMap.get('p-junko-2')?.author.icon_url).toBe('https://i.ibb.co/i.gif');
     expect(publicationIdentityMap.get('p-junko-2')?.author.name).toBe('Junko Live');
+  });
+
+  it('uses native <dialog> with closedby="any", ignores text-selection drag out, and closes on true outside click', () => {
+    const handleClose = vi.fn();
+    render(<EditProfileModal user={dummyUser} isOpen={true} onClose={handleClose} onUpdated={vi.fn()} />);
+
+    const dialog = document.querySelector('dialog.oomfy-edit-profile-dialog') as HTMLDialogElement;
+    expect(dialog).toBeInTheDocument();
+    expect(dialog.getAttribute('closedby')).toBe('any');
+    expect(dialog.getAttribute('role')).toBeNull();
+    expect(dialog.getAttribute('aria-modal')).toBeNull();
+
+    dialog.getBoundingClientRect = () => ({
+      left: 100, right: 600, top: 100, bottom: 700, width: 500, height: 600, x: 100, y: 100, toJSON: () => ({}),
+    });
+
+    // Pointer down inside dialog (selecting text), drag and release outside + synthetic click must NOT close
+    const dispatchPointer = (el: Element, type: string, clientX: number, clientY: number) => {
+      fireEvent(el, new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }));
+    };
+    const nameInput = screen.getByDisplayValue('Junko Enoshima');
+    dispatchPointer(nameInput, 'pointerdown', 200, 200);
+    dispatchPointer(dialog, 'pointerup', 20, 20);
+    fireEvent.click(dialog, { clientX: 20, clientY: 20 });
+    expect(handleClose).not.toHaveBeenCalled();
+
+    // True outside click (pointerdown + pointerup outside dialog rect) closes modal
+    dispatchPointer(dialog, 'pointerdown', 20, 20);
+    dispatchPointer(dialog, 'pointerup', 20, 20);
+    expect(handleClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open under React.StrictMode when async close event arrives after remount and closes on genuine native close', async () => {
+    const origShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    const origClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      writable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true,
+      writable: true,
+      value(this: HTMLDialogElement) {
+        this.removeAttribute('open');
+        const id = setTimeout(() => this.dispatchEvent(new Event('close')), 0);
+        timers.push(id);
+      },
+    });
+
+    try {
+      const handleClose = vi.fn();
+      render(
+        <React.StrictMode>
+          <EditProfileModal user={dummyUser} isOpen={true} onClose={handleClose} onUpdated={vi.fn()} />
+        </React.StrictMode>
+      );
+
+      const dialog = document.querySelector('dialog.oomfy-edit-profile-dialog') as HTMLDialogElement;
+      expect(dialog.open).toBe(true);
+
+      await new Promise((r) => setTimeout(r, 20));
+      expect(dialog.open).toBe(true);
+      expect(handleClose).not.toHaveBeenCalled();
+
+      // Genuine browser-initiated close (dialog.open is now false)
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+      expect(handleClose).toHaveBeenCalledTimes(1);
+    } finally {
+      timers.forEach((id) => clearTimeout(id));
+      if (origShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', origShowModal);
+      else delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal;
+      if (origClose) Object.defineProperty(HTMLDialogElement.prototype, 'close', origClose);
+      else delete (HTMLDialogElement.prototype as { close?: unknown }).close;
+    }
   });
 });

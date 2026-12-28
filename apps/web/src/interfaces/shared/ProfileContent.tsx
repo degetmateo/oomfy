@@ -77,7 +77,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
       <div
         onClick={() => user?.banner_url && !bannerMedia.isError && setZoomedImage(user.banner_url)}
         aria-busy={resolvedBannerUrl && bannerMedia.isLoading ? 'true' : undefined}
-        className={`oomfy-media-frame h-32 sm:h-40 bg-dark-border relative overflow-hidden ${
+        className={`oomfy-media-frame w-full aspect-[3/1] bg-dark-border relative overflow-hidden ${
           resolvedBannerUrl && !bannerMedia.isError ? 'cursor-pointer hover:opacity-95' : ''
         }`}
         title={resolvedBannerUrl && !bannerMedia.isError ? 'Ampliar portada' : undefined}

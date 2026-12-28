@@ -1,0 +1,14 @@
+export const PROFILE_MEDIA_SPECS = {
+  AVATAR: {
+    ASPECT_RATIO: 1,
+    ASPECT_LABEL: '1:1',
+    OUTPUT_WIDTH: 800,
+    OUTPUT_HEIGHT: 800,
+  },
+  BANNER: {
+    ASPECT_RATIO: 3,
+    ASPECT_LABEL: '3:1',
+    OUTPUT_WIDTH: 1500,
+    OUTPUT_HEIGHT: 500,
+  },
+} as const;

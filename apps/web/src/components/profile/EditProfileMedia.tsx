@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
+import { PROFILE_MEDIA_SPECS } from '@oomfy/shared';
 import { resolveMediaUrl } from '../../utils/mediaUrl.js';
 import { scheduleFileInputReset } from '../../utils/localImageFileHelper.js';
-import { ImageCropperModal } from '../common/ImageCropperModal.js';
+import { FixedFrameImageCropperModal } from '../common/FixedFrameImageCropperModal.js';
 
 interface Props {
   username: string;
@@ -49,7 +50,7 @@ export const EditProfileMedia: React.FC<Props> = ({
 
   return (
     <>
-      <div className="relative h-32 bg-dark-border flex items-center justify-center overflow-hidden">
+      <div className="relative w-full aspect-[3/1] bg-dark-border flex items-center justify-center overflow-hidden">
         {resolvedBanner && !bannerImgFailed ? (
           <img src={resolvedBanner} alt="Banner" onError={() => setBannerImgFailed(true)} style={{ imageRendering: 'auto' }} className="block w-full h-full object-cover" />
         ) : resolvedBanner ? (
@@ -84,7 +85,20 @@ export const EditProfileMedia: React.FC<Props> = ({
         </div>
       </div>
 
-      <ImageCropperModal key={cropTarget || 'closed'} file={cropFile} isOpen={cropFile !== null} aspectRatio={cropTarget === 'banner' ? 3 : 1} title={cropTarget === 'banner' ? 'Recortar banner' : 'Recortar avatar'} allowAspectChange={cropTarget === 'banner'} onCrop={handleCropped} onClose={() => { setCropFile(null); setCropTarget(null); }} />
+      {cropTarget && (
+        <FixedFrameImageCropperModal
+          key={cropTarget}
+          file={cropFile}
+          isOpen={cropFile !== null}
+          aspectRatio={cropTarget === 'banner' ? PROFILE_MEDIA_SPECS.BANNER.ASPECT_RATIO : PROFILE_MEDIA_SPECS.AVATAR.ASPECT_RATIO}
+          aspectLabel={cropTarget === 'banner' ? PROFILE_MEDIA_SPECS.BANNER.ASPECT_LABEL : PROFILE_MEDIA_SPECS.AVATAR.ASPECT_LABEL}
+          maxOutputWidth={cropTarget === 'banner' ? PROFILE_MEDIA_SPECS.BANNER.OUTPUT_WIDTH : PROFILE_MEDIA_SPECS.AVATAR.OUTPUT_WIDTH}
+          maxOutputHeight={cropTarget === 'banner' ? PROFILE_MEDIA_SPECS.BANNER.OUTPUT_HEIGHT : PROFILE_MEDIA_SPECS.AVATAR.OUTPUT_HEIGHT}
+          title={cropTarget === 'banner' ? 'Recortar banner' : 'Recortar avatar'}
+          onCrop={handleCropped}
+          onClose={() => { setCropFile(null); setCropTarget(null); }}
+        />
+      )}
     </>
   );
 };
