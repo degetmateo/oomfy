@@ -1,0 +1,215 @@
+x-api-env: &api-env
+  NODE_ENV: development
+  ENV: development
+  PRODUCTION: "FALSE"
+  PORT: "4000"
+  FRONTEND_URL: http://localhost:5173
+  ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+  JWT_SECRET: oomfy_local_docker_access_secret_min_32_chars
+  JWT_REFRESH_SECRET: oomfy_local_docker_refresh_secret_min_32_chars
+  POSTGRES_URL: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB_NAME: oomfy
+  POSTGRES_USERNAME: postgres
+  POSTGRES_PASSWORD: postgres
+  PG_DATABASE_URI: postgresql://postgres:postgres@postgres:5432/oomfy
+  PG_DATABASE_CA: ""
+  PG_SSL: "false"
+  MONGODB_DATABASE_KEY: mongodb://mongo:27017
+  MONGODB_DATABASE_NAME: oomfy
+  REDIS_ENDPOINT: http://redis-http:80
+  REDIS_PORT: "6379"
+  REDIS_TOKEN: oomfy_local_redis_token
+  REDIS_READONLY_TOKEN: oomfy_local_redis_token
+  CASSANDRA_ENDPOINT: http://cassandra-data-api:8181
+  CASSANDRA_TOKEN: Cassandra:Y2Fzc2FuZHJh:Y2Fzc2FuZHJh
+  CASSANDRA_KEYSPACE: default_keyspace
+  CASSANDRA_ENVIRONMENT: dse
+  TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+  TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+  TURNSTILE_ENABLED: "true"
+  TRUST_CLOUDFLARE_IP: "false"
+  WEBAUTHN_RP_NAME: oomfy
+  WEBAUTHN_RP_ID: localhost
+  WEBAUTHN_ORIGIN: http://localhost:5173
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: oomfy
+    ports:
+      - "5432:5432"
+    volumes:
+      - oomfy_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d oomfy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - oomfy_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --eval \"db.adminCommand('ping')\" --quiet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - oomfy_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-http:
+    image: hiett/serverless-redis-http:latest
+    restart: unless-stopped
+    ports:
+      - "8079:80"
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: oomfy_local_redis_token
+      SRH_CONNECTION_STRING: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  cassandra:
+    build:
+      context: ./docker/cassandra
+      dockerfile: Dockerfile
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "9042:9042"
+    environment:
+      DS_LICENSE: accept
+      CLUSTER_NAME: oomfy-local
+      MAX_HEAP_SIZE: 1024M
+      JVM_EXTRA_OPTS: -XX:-AlwaysPreTouch
+    volumes:
+      - oomfy_cassandra_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -u cassandra -p cassandra -e 'describe keyspaces'"]
+      start_period: 90s
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  cassandra-data-api:
+    image: stargateio/data-api:v1
+    restart: unless-stopped
+    ports:
+      - "8181:8181"
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    environment:
+      STARGATE_JSONAPI_OPERATIONS_DATABASE_CONFIG_CASSANDRA_END_POINTS: cassandra
+      STARGATE_JSONAPI_OPERATIONS_DATABASE_CONFIG_LOCAL_DATACENTER: dc1
+      QUARKUS_LOG_LEVEL: INFO
+      JAVA_OPTS_APPEND: -Xms256m -Xmx512m -Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8181/stargate/health || exit 1"]
+      start_period: 20s
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    env_file:
+      - path: .env.docker
+        required: false
+    environment: *api-env
+    volumes:
+      - ./packages/shared/src:/app/packages/shared/src:ro
+      - ./apps/api/src:/app/apps/api/src:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      cassandra-data-api:
+        condition: service_healthy
+    command: ["sh", "-c", "pnpm --filter @oomfy/shared build && pnpm db:migrate"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env.docker
+        required: false
+    environment: *api-env
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./packages/shared/src:/app/packages/shared/src
+      - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/tests:/app/apps/api/tests
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis-http:
+        condition: service_started
+    command: ["sh", "-c", "pnpm --filter @oomfy/shared build && pnpm --parallel --filter @oomfy/shared --filter @oomfy/api dev"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:4000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env.docker
+        required: false
+    environment:
+      NODE_ENV: development
+      VITE_PROXY_TARGET: http://api:4000
+      VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./packages/shared/src:/app/packages/shared/src
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/public:/app/apps/web/public
+      - ./apps/web/index.html:/app/apps/web/index.html
+      - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts
+      - ./apps/web/tailwind.config.js:/app/apps/web/tailwind.config.js
+      - ./apps/web/postcss.config.js:/app/apps/web/postcss.config.js
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["pnpm", "--filter", "@oomfy/web", "exec", "vite", "--host", "0.0.0.0", "--port", "5173"]
+
+volumes:
+  oomfy_pg_data:
+  oomfy_mongo_data:
+  oomfy_redis_data:
+  oomfy_cassandra_data:

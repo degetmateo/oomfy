@@ -1,4 +1,4 @@
-import { DataAPIClient, Db } from '@datastax/astra-db-ts';
+import { DataAPIClient, DataAPIEnvironment, Db } from '@datastax/astra-db-ts';
 import { Environment } from '../../../config/Environment.js';
 
 export class CassandraDatabase {
@@ -15,7 +15,8 @@ export class CassandraDatabase {
     }
     const parsed = new URL(Environment.CASSANDRA_ENDPOINT);
     const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-    if (parsed.protocol !== 'https:' && !isLocal) {
+    const allowHttpNonAstra = !Environment.isProduction() && Environment.CASSANDRA_ENVIRONMENT !== 'astra';
+    if (parsed.protocol !== 'https:' && !isLocal && !allowHttpNonAstra) {
       throw new Error('CASSANDRA_ENDPOINT debe usar protocolo HTTPS.');
     }
     return parsed;
@@ -24,7 +25,9 @@ export class CassandraDatabase {
   private static initClient(): Db {
     const endpointUrl = this.assertConfig();
     if (!this.client || !this.db) {
+      const environment: DataAPIEnvironment = Environment.CASSANDRA_ENVIRONMENT;
       this.client = new DataAPIClient({
+        environment,
         timeoutDefaults: {
           requestTimeoutMs: 15_000,
           generalMethodTimeoutMs: 30_000,
@@ -43,6 +46,16 @@ export class CassandraDatabase {
     const hadDb = Boolean(this.db);
     const db = this.initClient();
     if (!hadDb) {
+      const env = Environment.CASSANDRA_ENVIRONMENT;
+      if (env !== 'astra') {
+        const admin = db.admin({ environment: env });
+        const keyspaces = await admin.listKeyspaces();
+        if (!keyspaces.includes(Environment.CASSANDRA_KEYSPACE)) {
+          await admin.createKeyspace(Environment.CASSANDRA_KEYSPACE, {
+            replication: { class: 'SimpleStrategy', replicationFactor: 1 },
+          });
+        }
+      }
       await db.listTables({ nameOnly: true });
       const host = new URL(Environment.CASSANDRA_ENDPOINT).host;
       console.log(`🟩 Conectado a Cassandra (Astra DB): [${Environment.CASSANDRA_KEYSPACE}] @ ${host}`);

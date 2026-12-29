@@ -50,6 +50,8 @@ export class Environment {
   public static readonly PG_DATABASE: string = process.env.POSTGRES_DB_NAME || process.env.PG_DATABASE || 'oomfy';
   public static readonly PG_USER: string = process.env.POSTGRES_USERNAME || process.env.PG_USER || 'postgres';
   public static readonly PG_PASSWORD: string = process.env.POSTGRES_PASSWORD || process.env.PG_PASSWORD || '';
+  public static readonly PG_SSL: boolean | undefined =
+    process.env.PG_SSL === undefined ? undefined : process.env.PG_SSL.trim().toLowerCase() !== 'false';
 
   public static readonly MONGODB_URI: string =
     process.env.MONGODB_DATABASE_KEY || process.env.MONGODB_URI || 'mongodb://localhost:27017';
@@ -107,6 +109,10 @@ export class Environment {
   public static readonly CASSANDRA_TOKEN: string = (process.env.CASSANDRA_TOKEN || '').trim();
   public static readonly CASSANDRA_ENDPOINT: string = (process.env.CASSANDRA_ENDPOINT || '').trim().replace(/\/+$/, '');
   public static readonly CASSANDRA_KEYSPACE: string = (process.env.CASSANDRA_KEYSPACE || 'default_keyspace').trim();
+  public static readonly CASSANDRA_ENVIRONMENT: 'astra' | 'dse' | 'hcd' | 'cassandra' | 'other' = (() => {
+    const raw = (process.env.CASSANDRA_ENVIRONMENT || 'astra').trim().toLowerCase();
+    return raw === 'dse' || raw === 'hcd' || raw === 'cassandra' || raw === 'other' ? raw : 'astra';
+  })();
 
   public static isProduction(): boolean {
     return (process.env.NODE_ENV || process.env.ENV || this.NODE_ENV) === 'production' || process.env.PRODUCTION === 'TRUE';

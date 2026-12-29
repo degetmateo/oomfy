@@ -36,6 +36,7 @@ function securityHeadersPlugin() {
 export default defineConfig(({ mode }) => {
   const rootEnv = loadEnv(mode, path.resolve(process.cwd(), '../..'), '');
   const turnstileSiteKey = (rootEnv.VITE_TURNSTILE_SITE_KEY || rootEnv.TURNSTILE_SITE_KEY || '').trim();
+  const apiProxyTarget = (process.env.VITE_PROXY_TARGET || rootEnv.VITE_PROXY_TARGET || 'http://localhost:4000').trim();
 
   return {
   base: '/',
@@ -50,15 +51,16 @@ export default defineConfig(({ mode }) => {
   server: {
     port: 5173,
     headers: DEV_SECURITY_HEADERS,
+    ...(process.env.CHOKIDAR_USEPOLLING === 'true' ? { watch: { usePolling: true } } : {}),
     proxy: {
-      '^/(auth|members|publications|interactions|bookmarks|follows|notifications|chats|sessions|aux|settings|reports|staff|admin|health|api)': {
-        target: 'http://localhost:4000',
+      '^/(auth|members|publications|timeline|topics|invites|legal|interactions|bookmarks|follows|notifications|chats|sessions|aux|settings|reports|staff|admin|radios|health|api)': {
+        target: apiProxyTarget,
         changeOrigin: true,
         bypass: (req) => {
           if (req.headers.accept?.includes('text/html')) return '/index.html';
         },
       },
-      '/socket.io': { target: 'http://localhost:4000', ws: true },
+      '/socket.io': { target: apiProxyTarget, ws: true },
     },
   },
   preview: {

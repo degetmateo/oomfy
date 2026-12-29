@@ -37,6 +37,7 @@ legacy
 .env
 .env.*
 !.env.example
+!.env.docker.example
 *.key
 *.pem
 tasks/
