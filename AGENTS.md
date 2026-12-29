@@ -19,7 +19,7 @@ Red social/microblogging en tiempo real (estética retro/pixelada, marca `oomfy`
 packages/shared/src/{constants,schemas,types}
 apps/api/src/{config,controllers,db,domain,errors,infrastructure,middlewares,routes,services,socket,Server.ts,index.ts}
 apps/web/src/{components,config,contexts,controllers,data,hooks,interfaces/{core,desktop,mobile,shared},models,services,stores,types,utils,views}
-docs/decisions/  render.yaml  .env.example  scripts/dev-mobile.mjs
+docs/decisions/  docker/  docker-compose.yml  render.yaml  .env.example  .env.docker.example  scripts/dev-mobile.mjs
 ```
 
 ## 2. Reglas e Invariantes Obligatorios (RNF)
@@ -48,8 +48,8 @@ docs/decisions/  render.yaml  .env.example  scripts/dev-mobile.mjs
 ## 4. Datos Políglotas (Fuente de Verdad)
 - **PostgreSQL (`001–012`, `down/009–012`):** Identidad y auth — `members` (`email` único no replicado, `password NOT NULL`), `session` (`+auth_time`), `user_passkeys` (`BYTEA` apto para `ML-DSA`, FK a `members` `ON DELETE CASCADE`), `verification_token`, `password_reset`, `email_change_token`, `invite_codes`, `user_trust_profiles`, `trust_events`, `migrations`. Usar `SERIALIZABLE` en Signup, cambio de username/email, invitaciones y edición admin.
 - **MongoDB:** Grafo social y contenido — `members` (perfil público), `publications`, `follows`, `upvotes`, `notifications`, `blocks`, `emotes`, `push_subscriptions`, `bookmark_folders`, `bookmarks`, `poll_votes`, `topics`, `user_topic_affinity`, `user_author_affinity`, `reports`, `system_settings`, `legal_documents`, `media_migration_jobs`, `idempotency_keys` (TTL 24h), `radio_summaries`, `thread_unmentions`, `mongo_migrations`. Legadas inactivas: `chats`, `messages`, `invite_codes`.
-- **Cassandra / Astra DB:** Mensajería directa 1-a-1 — `chats`, `private_chat_pairs`, `user_chats`, `messages_by_chat`, `message_lookup`, `unread_messages_by_user`, `messages_by_sender`, `messages_by_quoted_publication`.
-- **Upstash Redis (con fallbacks en memoria/noop):** Caché timeline "Para ti" (`fy_feed:*`, `seen:*` ZSET, `trending:*`), estado de salas Radio (`radio:*`), rate limiting (`RedisRateLimitStore`) y challenges WebAuthn de un solo uso (`ChallengeStore`, `webauthn:challenge:*`, TTL 300s).
+- **Cassandra / Astra DB:** Mensajería directa 1-a-1 — `chats`, `private_chat_pairs`, `user_chats`, `messages_by_chat`, `message_lookup`, `unread_messages_by_user`, `messages_by_sender`, `messages_by_quoted_publication`. *(Local Docker: DSE 6.9 vía `docker/cassandra/Dockerfile` + Stargate Data API v1 con `CASSANDRA_ENVIRONMENT=dse`.)*
+- **Upstash Redis (con fallbacks en memoria/noop):** Caché timeline "Para ti" (`fy_feed:*`, `seen:*` ZSET, `trending:*`), estado de salas Radio (`radio:*`), rate limiting (`RedisRateLimitStore`) y challenges WebAuthn de un solo uso (`ChallengeStore`, `webauthn:challenge:*`, TTL 300s). *(Local Docker: `redis:7-alpine` + `serverless-redis-http`.)*
 
 ## 5. Arquitectura de Subsistemas Clave
 - **Auth, sesiones y Passkeys:** Login tradicional + Passkeys opt-in en paralelo (`WebAuthnConfig`, `AuthSessionIssuer`, `AuthReauthService` con `authTime < 10m` / `403 REQUIRE_REAUTH`). Access JWT 15m en memoria + refresh persistente en cookie `__Secure-refresh_token` (`Lax` same-site / `CHIPS` cross-site) + respaldo IndexedDB `oomfy_auth_meta` + `BroadcastChannel`. Solo `AUTH_ERROR_CODES` cierran sesión; errores transitorios reintentan. `ApiClient` refresca `401` en rutas autenticadas (incluyendo `/auth/passkeys*` protegidas y `/auth/reauth`).
@@ -59,10 +59,10 @@ docs/decisions/  render.yaml  .env.example  scripts/dev-mobile.mjs
 - **Límites globales:** Centralizados en `packages/shared/src/constants/limits.ts` (ej. posts/DMs 1024 chars salvo `admin`, hilos 2–25, 4 imgs/post, 6 emotes/usuario).
 
 ## 6. Comandos, Variables de Entorno y Drifts Conocidos
-- **Scripts:** `pnpm dev`, `dev:mobile`, `dev:api`, `dev:web`, `build`, `build:api`, `start:api`, `build:web`, `start:web`, `preview:web`, `test`, `test:coverage`, `lint`, `db:migrate`, `db:migrate:chats`.
-- **Variables de entorno** *(ver `.env.example`)*: App/CORS (`NODE_ENV`, `PORT`, `FRONTEND_URL`, `ALLOWED_ORIGINS`); JWT (`JWT_SECRET`, `JWT_REFRESH_SECRET`); DBs (`PG_DATABASE_*`/`POSTGRES_*`, `MONGODB_DATABASE_*`, `CASSANDRA_*`, `REDIS_*`); Servicios (`RESEND_KEY`, `KLIPY_KEY`, `VAPID_*`, `CLOUDINARY_*`, `IMGBB_KEY`, `MEDIA_MIGRATION_*`); Seguridad (`TURNSTILE_*`, `VITE_TURNSTILE_SITE_KEY`, `TRUST_CLOUDFLARE_IP`, `RL_*`, `WEBAUTHN_{RP_NAME,RP_ID,ORIGIN}`).
+- **Desarrollo local (Docker — flujo estándar):** El entorno principal es Docker Compose (`docker-compose.yml` + `docker/`, ~6 GB RAM recomendados en Docker Desktop/WSL2 para DSE 6.9 + Stargate Data API). Nunca se monta el `.env` del host (usar `.env.docker` opcional copiado desde `.env.docker.example` para keys de terceros); solo se montan carpetas de código/config para evitar conflictos de `node_modules` nativos Windows/Linux (`bcrypt`, `sharp`, `ffmpeg-static`, `esbuild`). Reconstruir imágenes (`pnpm docker:up` incluye `--build`) al cambiar dependencias o `package.json`. Sin `Dockerfile` en raíz y con `render.yaml` intacto para mantener el auto-deploy nativo en Render.
+- **Scripts:** `pnpm dev`, `dev:mobile`, `dev:api`, `dev:web`, `build`, `build:api`, `start:api`, `build:web`, `start:web`, `preview:web`, `test`, `test:coverage`, `lint`, `db:migrate`, `db:migrate:chats`, `db:seed:admin` (`apps/api/src/db/seed-admin.ts`), `docker:{up,up:d,down,dbs,logs,migrate,seed:admin,reset}`.
+- **Variables de entorno** *(ver `.env.example` y `.env.docker.example`)*: App/CORS (`NODE_ENV`, `PORT`, `FRONTEND_URL`, `ALLOWED_ORIGINS`, `VITE_PROXY_TARGET`); JWT (`JWT_SECRET`, `JWT_REFRESH_SECRET`); DBs (`PG_DATABASE_*`/`POSTGRES_*`/`PG_SSL`, `MONGODB_DATABASE_*`, `CASSANDRA_*`/`CASSANDRA_ENVIRONMENT`, `REDIS_*`); Seed local (`SEED_ADMIN_*`); Servicios (`RESEND_KEY`, `KLIPY_KEY`, `VAPID_*`, `CLOUDINARY_*`, `IMGBB_KEY`, `MEDIA_MIGRATION_*`); Seguridad (`TURNSTILE_*`, `VITE_TURNSTILE_SITE_KEY`, `TRUST_CLOUDFLARE_IP`, `RL_*`, `WEBAUTHN_{RP_NAME,RP_ID,ORIGIN}`).
 - **Despliegue:** Render (`render.yaml`) — Static Site para `@oomfy/web` (`apps/web/dist`, rewrite `/* -> /index.html`, `no-cache` en `/index.html` y `/sw.js`, `immutable` en `/assets/*`) y Web Service para `@oomfy/api`.
 - **Drifts conocidos:**
-  1. `apps/web/vite.config.ts` proxy dev omite `timeline|topics|invites|legal|radios`.
-  2. `/publication/:id/interactions` carece de `<ProtectedRoute>` en `InterfaceRoutes.tsx`.
-  3. Tests con fallos preexistentes ajenos a Passkeys: `apps/api/tests/timeline-for-you.test.ts`, `apps/web/tests/mobile-drawer-and-nav.test.tsx` y `apps/web/tests/invites-and-badges-ui.test.tsx` (`SignupFormCard` envía 3er arg `undefined` por Turnstile).
+  1. `/publication/:id/interactions` carece de `<ProtectedRoute>` en `InterfaceRoutes.tsx`.
+  2. Tests con fallos preexistentes ajenos a Passkeys: `apps/api/tests/timeline-for-you.test.ts`, `apps/web/tests/mobile-drawer-and-nav.test.tsx` y `apps/web/tests/invites-and-badges-ui.test.tsx` (`SignupFormCard` envía 3er arg `undefined` por Turnstile).
