@@ -14,7 +14,8 @@ export function submitSingleDraftPublication(
   draft: ThreadDraftItem,
   user: PublicUser | null,
   quotedPublication?: Publication | null,
-  poll?: CreatePollInput | null
+  poll?: CreatePollInput | null,
+  idempotencyKey?: string
 ): void {
   const trimmed = draft.content.trim();
   const formData = buildPublicationFormData({
@@ -24,6 +25,7 @@ export function submitSingleDraftPublication(
   submitOptimisticPublication(queryClient, formData, user, {
     content: trimmed, files: [...draft.files], gifs: [...draft.gifs],
     fileWarnings: [...draft.fileWarnings], gifWarnings: [...draft.gifWarnings], poll,
+    idempotencyKey,
   }, quotedPublication);
 }
 

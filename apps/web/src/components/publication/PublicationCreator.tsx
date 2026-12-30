@@ -58,7 +58,7 @@ export const PublicationCreator: React.FC<Props> = ({ onCreated, autoFocus = fal
     if (!drafts.isThreadMode) {
       if (!hasSingleContent) return;
       submittingRef.current = true;
-      submitSingleDraftPublication(queryClient, first, user, quotedPublication, poll.toPayload());
+      submitSingleDraftPublication(queryClient, first, user, quotedPublication, poll.toPayload(), drafts.idempotencyKey);
       resetAll();
       submittingRef.current = false;
       return;

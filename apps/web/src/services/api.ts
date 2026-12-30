@@ -4,6 +4,7 @@ import { useStepUpStore } from '../stores/stepUpStore.js';
 import { getAccessToken, setAccessToken } from './sessionTokenMemory.js';
 import { performResilientRefresh, RefreshStatus } from './refreshFetchHelper.js';
 import { detectClientDisplayMode, withCrossTabRefreshLock } from './sessionSync.js';
+import { fetchWithIdempotentRetry } from './idempotentFetchHelper.js';
 
 const PUBLIC_AUTH_PREFIXES = [
   '/auth/signin',
@@ -68,7 +69,7 @@ export class ApiClient {
       ...(options.headers as Record<string, string>),
     };
 
-    const res = await fetch(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include', headers });
+    const res = await fetchWithIdempotentRetry(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include' }, headers);
 
     if (res.status === 401 && !isPublicAuthEndpoint(endpoint)) {
       const peek = await res.clone().json().catch(() => ({}));
@@ -77,7 +78,7 @@ export class ApiClient {
         const newToken = current && current !== token ? current : await this.refreshAccessToken();
         if (newToken) {
           headers.Authorization = `Bearer ${newToken}`;
-          const retryRes = await fetch(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include', headers });
+          const retryRes = await fetchWithIdempotentRetry(`${this.BASE_URL}${endpoint}`, { ...options, credentials: 'include' }, headers);
           if (this.isHtmlResponse(retryRes)) {
             throw this.createHttpError('El servidor devolvió una respuesta inválida.', retryRes.status || 502);
           }

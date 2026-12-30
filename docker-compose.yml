@@ -161,7 +161,11 @@ services:
     env_file:
       - path: .env.docker
         required: false
-    environment: *api-env
+    environment:
+      <<: *api-env
+      CHOKIDAR_USEPOLLING: "true"
+      TSC_WATCHFILE: FixedPollingInterval
+      TSC_WATCHDIRECTORY: FixedPollingInterval
     ports:
       - "4000:4000"
     volumes:
@@ -198,6 +202,7 @@ services:
     volumes:
       - ./packages/shared/src:/app/packages/shared/src
       - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/tests:/app/apps/web/tests
       - ./apps/web/public:/app/apps/web/public
       - ./apps/web/index.html:/app/apps/web/index.html
       - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts

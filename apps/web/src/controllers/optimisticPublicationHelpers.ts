@@ -3,6 +3,7 @@ import { CreatePollInput, MediaWarning, Publication, PublicUser } from '@oomfy/s
 import { ApiClient } from '../services/api.js';
 import { PublicationCacheService } from '../services/PublicationCacheService.js';
 import { useToastStore } from '../stores/toastStore.js';
+import { generateIdempotencyKey, withIdempotencyKey } from '../utils/idempotencyKey.js';
 import { buildOptimisticPublication } from './optimisticPublicationFactory.js';
 import {
   insertOptimisticPublication,
@@ -18,6 +19,7 @@ export interface OptimisticMeta {
   gifWarnings?: (MediaWarning | null)[];
   poll?: CreatePollInput | null;
   excludedReplyMentions?: string[];
+  idempotencyKey?: string;
 }
 
 export function submitOptimisticPublication(
@@ -28,8 +30,9 @@ export function submitOptimisticPublication(
   quotedPublication?: Publication | null
 ): void {
   const showToast = useToastStore.getState().showToast;
+  const reqOpts = withIdempotencyKey(meta.idempotencyKey || generateIdempotencyKey('pub'));
   if (!user) {
-    ApiClient.post('/publications', formData).then(
+    ApiClient.post('/publications', formData, reqOpts).then(
       () => showToast('¡Publicación enviada!', 'success'),
       () => showToast('Ha ocurrido un error al enviar la publicación', 'error')
     );
@@ -49,7 +52,7 @@ export function submitOptimisticPublication(
   });
   insertOptimisticPublication(queryClient, optimistic);
 
-  ApiClient.post<{ success?: boolean; data?: Publication }>('/publications', formData).then(
+  ApiClient.post<{ success?: boolean; data?: Publication }>('/publications', formData, reqOpts).then(
     (res) => {
       if (res?.data) commitOptimisticPublication(queryClient, optimistic.id, res.data);
       else PublicationCacheService.invalidatePublicationLists(queryClient);
@@ -70,8 +73,9 @@ export function submitOptimisticReply(
   meta: OptimisticMeta
 ): void {
   const showToast = useToastStore.getState().showToast;
+  const reqOpts = withIdempotencyKey(meta.idempotencyKey || generateIdempotencyKey('reply'));
   if (!user) {
-    ApiClient.post('/publications', formData).then(
+    ApiClient.post('/publications', formData, reqOpts).then(
       () => {
         queryClient.invalidateQueries({ queryKey: ['publication', parentPublication.id] });
         showToast('¡Respuesta enviada!', 'success');
@@ -94,7 +98,7 @@ export function submitOptimisticReply(
   });
   insertOptimisticPublication(queryClient, optimistic);
 
-  ApiClient.post<{ success?: boolean; data?: Publication }>('/publications', formData).then(
+  ApiClient.post<{ success?: boolean; data?: Publication }>('/publications', formData, reqOpts).then(
     (res) => {
       if (res?.data) commitOptimisticPublication(queryClient, optimistic.id, res.data);
       showToast('¡Respuesta enviada!', 'success');

@@ -14,6 +14,7 @@ import { AuthGuard } from '../middlewares/AuthGuard.js';
 import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { imageFileFilter, validateUploadedImages } from '../middlewares/FileUploadGuard.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
+import { IdempotencyGuard } from '../middlewares/IdempotencyGuard.js';
 import { TurnstileGuard } from '../middlewares/TurnstileGuard.js';
 import { RateLimitConfig } from '../config/RateLimitConfig.js';
 
@@ -36,7 +37,7 @@ const stepUpGuard = TurnstileGuard.requireStepUpIfFlagged();
 
 router.get('/', AuthGuard.optionalAuth, readLimiter, ValidateRequest.query(QueryPublicationSchema), PublicationController.getFeed);
 router.get('/highlights/weekly', AuthGuard.requireAuth, highlightLimiter, PublicationController.getWeeklyTop);
-router.post('/threads', AuthGuard.requireAuth, postWriteLimiter, stepUpGuard, threadUpload.fields(threadFields), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(CreateThreadFormSchema, CreateThreadAdminFormSchema), PublicationThreadController.create);
+router.post('/threads', AuthGuard.requireAuth, postWriteLimiter, stepUpGuard, threadUpload.fields(threadFields), validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(CreateThreadFormSchema, CreateThreadAdminFormSchema), IdempotencyGuard.protect({ scope: 'publications:create-thread' }), PublicationThreadController.create);
 router.get('/:id/interactions/quotes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getQuotes);
 router.get('/:id/interactions/shares', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getShares);
 router.get('/:id/interactions/likes', AuthGuard.requireAuth, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.query(PaginationQuerySchema), PublicationInteractionsController.getLikes);
@@ -47,8 +48,8 @@ router.get('/:id', AuthGuard.optionalAuth, readLimiter, ValidateRequest.params(E
 router.post('/:id/pin', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationPinController.pin);
 router.delete('/:id/pin', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationPinController.unpin);
 router.post('/:id/unmention', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationController.unmention);
-router.post('/:id/poll/vote', AuthGuard.requireAuth, writeLimiter, stepUpGuard, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.body(VotePollSchema), PollController.vote);
-router.post('/', AuthGuard.requireAuth, upload.array('images', 4), postOrCommentLimiter, stepUpGuard, validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(CreatePublicationFormSchema, CreatePublicationAdminFormSchema), PublicationController.create);
+router.post('/:id/poll/vote', AuthGuard.requireAuth, writeLimiter, stepUpGuard, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.body(VotePollSchema), IdempotencyGuard.protect({ scope: 'publications:poll-vote' }), PollController.vote);
+router.post('/', AuthGuard.requireAuth, upload.array('images', 4), postOrCommentLimiter, stepUpGuard, validateUploadedImages, ValidateRequest.bodyForUserOrAdmin(CreatePublicationFormSchema, CreatePublicationAdminFormSchema), IdempotencyGuard.protect({ scope: 'publications:create' }), PublicationController.create);
 router.delete('/:id', AuthGuard.requireAuth, writeLimiter, ValidateRequest.params(EntityIdParamSchema), PublicationController.delete);
 
 export default router;

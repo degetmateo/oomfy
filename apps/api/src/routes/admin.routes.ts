@@ -24,6 +24,7 @@ import { LegalDocumentController } from '../controllers/LegalDocumentController.
 import { AuthGuard } from '../middlewares/AuthGuard.js';
 import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
+import { IdempotencyGuard } from '../middlewares/IdempotencyGuard.js';
 
 export const adminRouter = Router();
 const adminLimiter = createRateLimiter({ windowMs: 60_000, max: 60, prefix: 'admin-ops' });
@@ -41,7 +42,7 @@ adminRouter.put('/users/:id/badges', ValidateRequest.params(EntityIdParamSchema)
 adminRouter.post('/users/:id/revoke-sessions', ValidateRequest.params(EntityIdParamSchema), AdminUserController.revokeUserSessions);
 
 adminRouter.get('/invites', ValidateRequest.query(AdminInviteQuerySchema), AdminInviteController.list);
-adminRouter.post('/invites', ValidateRequest.body(AdminCreateInviteSchema), AdminInviteController.create);
+adminRouter.post('/invites', ValidateRequest.body(AdminCreateInviteSchema), IdempotencyGuard.protect({ scope: 'admin:invites-create' }), AdminInviteController.create);
 adminRouter.delete('/invites/:id', ValidateRequest.params(EntityIdParamSchema), AdminInviteController.revoke);
 adminRouter.post('/invites/cooldown/reset', ValidateRequest.body(AdminResetCooldownSchema), AdminInviteController.resetCooldown);
 
@@ -62,4 +63,4 @@ adminRouter.put(
   LegalDocumentController.updateAdmin
 );
 
-adminRouter.post('/notifications/push/broadcast', ValidateRequest.body(AdminPushBroadcastSchema), AdminPushController.sendPush);
+adminRouter.post('/notifications/push/broadcast', ValidateRequest.body(AdminPushBroadcastSchema), IdempotencyGuard.protect({ scope: 'admin:push-broadcast' }), AdminPushController.sendPush);

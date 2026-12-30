@@ -48,7 +48,7 @@ describe('Thread Creation API (POST /publications/threads)', () => {
     const idVars = [authorId, adminId, otherId].flatMap((id) => MongoIdHelper.idVariants(id));
     await db.collection('notifications').deleteMany({ $or: [{ recipient_id: { $in: idVars } }, { sender_id: { $in: idVars } }] });
     await db.collection('blocks').deleteMany({ $or: [{ blocker_id: { $in: idVars } }, { blocked_id: { $in: idVars } }] });
-    await db.collection('idempotency_keys').deleteMany({ user_id: { $in: [authorId, adminId, otherId] } });
+    await db.collection('idempotency_keys').deleteMany({ user_id: { $in: idVars } });
     await db.collection('publications').deleteMany({ 'author.id': { $in: idVars } });
     await db.collection('members').deleteMany({ id: { $in: idVars } });
     await MongoDatabase.close();

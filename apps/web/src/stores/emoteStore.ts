@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { CustomEmote } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
+import { generateIdempotencyKey, withIdempotencyKey } from '../utils/idempotencyKey.js';
 
 interface EmoteState {
   emotes: CustomEmote[];
@@ -28,6 +29,8 @@ const buildMaps = (emotes: CustomEmote[]) => {
 };
 
 let inflightFetch: Promise<void> | null = null;
+const pendingImportKeys = new Map<string, string>();
+const TERMINAL_IMPORT_STATUSES = new Set([400, 404, 409]);
 
 export const useEmoteStore = create<EmoteState>((set, get) => ({
   emotes: [],
@@ -53,9 +56,24 @@ export const useEmoteStore = create<EmoteState>((set, get) => ({
     }),
 
   importEmote: async (emoteId) => {
-    const res = await ApiClient.post<{ success: boolean; data: CustomEmote }>(`/settings/emotes/${emoteId}/import`, {});
-    get().addEmote(res.data);
-    return res.data;
+    const key = pendingImportKeys.get(emoteId) || generateIdempotencyKey('emote-import');
+    pendingImportKeys.set(emoteId, key);
+    try {
+      const res = await ApiClient.post<{ success: boolean; data: CustomEmote }>(
+        `/settings/emotes/${emoteId}/import`,
+        {},
+        withIdempotencyKey(key)
+      );
+      pendingImportKeys.delete(emoteId);
+      get().addEmote(res.data);
+      return res.data;
+    } catch (err) {
+      const status = (err as { status?: number } | null)?.status;
+      if (status && TERMINAL_IMPORT_STATUSES.has(status)) {
+        pendingImportKeys.delete(emoteId);
+      }
+      throw err;
+    }
   },
 
   fetchEmotes: async (force = false) => {

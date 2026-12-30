@@ -12,6 +12,7 @@ import { BookmarkController } from '../controllers/BookmarkController.js';
 import { AuthGuard } from '../middlewares/AuthGuard.js';
 import { ValidateRequest } from '../middlewares/ValidateRequest.js';
 import { createRateLimiter } from '../middlewares/RateLimiter.js';
+import { IdempotencyGuard } from '../middlewares/IdempotencyGuard.js';
 
 const router = Router();
 const bookmarkWriteLimiter = createRateLimiter({ windowMs: 60_000, max: 90, prefix: 'bookmarks-write' });
@@ -19,7 +20,7 @@ const bookmarkWriteLimiter = createRateLimiter({ windowMs: 60_000, max: 90, pref
 router.use(AuthGuard.requireAuth);
 
 router.get('/folders', BookmarkController.listFolders);
-router.post('/folders', bookmarkWriteLimiter, ValidateRequest.body(CreateBookmarkFolderSchema), BookmarkController.createFolder);
+router.post('/folders', bookmarkWriteLimiter, ValidateRequest.body(CreateBookmarkFolderSchema), IdempotencyGuard.protect({ scope: 'bookmarks:folder-create' }), BookmarkController.createFolder);
 router.patch('/folders/:id', bookmarkWriteLimiter, ValidateRequest.params(EntityIdParamSchema), ValidateRequest.body(UpdateBookmarkFolderSchema), BookmarkController.renameFolder);
 router.delete('/folders/:id', bookmarkWriteLimiter, ValidateRequest.params(EntityIdParamSchema), BookmarkController.deleteFolder);
 

@@ -13,6 +13,7 @@ import {
 } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
 import { SocketClient } from '../services/socket.js';
+import { generateIdempotencyKey, withIdempotencyKey } from '../utils/idempotencyKey.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useRadioStore } from '../stores/radioStore.js';
 import { useToastStore } from '../stores/toastStore.js';
@@ -228,10 +229,12 @@ export function useRadioActions() {
   }, [isAuthenticated, resetRoom]);
 
   const createRoom = useCallback(
-    async (input: { title: string; description?: string; initialTrackUrl?: string }) => {
+    async (input: { title: string; description?: string; initialTrackUrl?: string; idempotencyKey?: string }) => {
+      const { idempotencyKey, ...payload } = input;
       const res = await ApiClient.post<{ success: boolean; data: RadioRoomState; serverTime?: number }>(
         '/radios',
-        input
+        payload,
+        withIdempotencyKey(idempotencyKey || generateIdempotencyKey('radio-create'))
       );
       if (res?.data) {
         setCurrentRoom(res.data, res.serverTime);
@@ -275,7 +278,8 @@ export function useRadioActions() {
           method === 'POST'
             ? await ApiClient.post<{ success: boolean; data: RadioRoomState; addedCount?: number; serverTime?: number }>(
                 restEndpoint,
-                body || {}
+                body || {},
+                withIdempotencyKey(generateIdempotencyKey('radio-act'))
               )
             : await ApiClient.delete<{
                 success: boolean;

@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { PollUpdateEvent, PublicationPoll } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
+import { withIdempotencyKey } from '../utils/idempotencyKey.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useToastStore } from '../stores/toastStore.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
@@ -33,7 +34,8 @@ export class PollController {
     try {
       const res = await ApiClient.post<{ success: boolean; data: PublicationPoll }>(
         `/publications/${postId}/poll/vote`,
-        { option_id: optionId }
+        { option_id: optionId },
+        withIdempotencyKey(`poll-vote:${postId}:${optionId}`.slice(0, 128))
       );
       if (res?.data) {
         PublicationCacheService.applyPatch(queryClient, postId, (p) => ({ ...p, poll: res.data }));

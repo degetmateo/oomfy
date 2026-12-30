@@ -4,6 +4,8 @@ import { Plus } from 'lucide-react';
 import { InviteCodeRecord } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
+import { withIdempotencyKey } from '../../utils/idempotencyKey.js';
 import { AdminInviteRow } from './AdminInviteRow.js';
 
 export const AdminInvitesTab: React.FC = () => {
@@ -13,6 +15,7 @@ export const AdminInvitesTab: React.FC = () => {
   const [creatorFilter, setCreatorFilter] = useState('');
   const [customCode, setCustomCode] = useState('');
   const [count, setCount] = useState(1);
+  const idem = useIdempotencyKey('admin-invite', `${customCode.trim()}|${count}`);
 
   const q = new URLSearchParams({ status: statusFilter, limit: '50' });
   if (creatorFilter.trim()) q.set('creator_username', creatorFilter.trim());
@@ -25,11 +28,17 @@ export const AdminInvitesTab: React.FC = () => {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin-invites'] });
 
   const createMutation = useMutation({
-    mutationFn: () => ApiClient.post<{ success: boolean; data: InviteCodeRecord[] }>('/admin/invites', {
-      code: customCode.trim() || null,
-      count: customCode.trim() ? 1 : count,
-    }),
+    mutationFn: () =>
+      ApiClient.post<{ success: boolean; data: InviteCodeRecord[] }>(
+        '/admin/invites',
+        {
+          code: customCode.trim() || null,
+          count: customCode.trim() ? 1 : count,
+        },
+        withIdempotencyKey(idem.getKey())
+      ),
     onSuccess: (res) => {
+      idem.rotate();
       setCustomCode('');
       invalidate();
       const firstCode = res?.data?.[0]?.code;

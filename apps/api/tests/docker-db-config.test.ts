@@ -28,6 +28,10 @@ vi.mock('@datastax/astra-db-ts', () => ({
     db = () => ({ listTables: mockListTables, admin: mockAdmin });
     close = mockClientClose;
   },
+  FetchNative: class MockFetchNative {
+    fetch = vi.fn();
+    close = vi.fn().mockResolvedValue(undefined);
+  },
 }));
 
 function resetEnv(overrides: Record<string, string | undefined> = {}): void {

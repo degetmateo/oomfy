@@ -4,12 +4,23 @@ import { emptyToNull, normalizeProfileLink } from './url.schemas.js';
 
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 
+export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
+  'admin', 'moderation', 'explore', 'notifications', 'chats', 'radio', 'radios',
+  'bookmarks', 'invites', 'settings', 'publication', 'publications', 'external',
+  'privacy', 'terms', 'signin', 'signup', 'verify', 'api', 'auth', 'members',
+  'timeline', 'topics', 'interactions', 'follows', 'sessions', 'aux', 'reports',
+  'staff', 'health',
+]);
+
 export const UsernameSchema = z
   .string({ error: 'El nombre de usuario es requerido.' })
   .trim()
   .min(LIMITS.USERNAME_MIN, { error: `Mínimo ${LIMITS.USERNAME_MIN} caracteres.` })
   .max(LIMITS.USERNAME_MAX, { error: `Máximo ${LIMITS.USERNAME_MAX} caracteres.` })
-  .regex(USERNAME_REGEX, { error: 'Solo se permiten letras del alfabeto inglés, números y guiones bajos.' });
+  .regex(USERNAME_REGEX, { error: 'Solo se permiten letras del alfabeto inglés, números y guiones bajos.' })
+  .refine((val) => !RESERVED_USERNAMES.has(val.toLowerCase()), {
+    error: 'Ese nombre de usuario está reservado por el sistema.',
+  });
 
 export const UpdateProfileSchema = z.object({
   name: z

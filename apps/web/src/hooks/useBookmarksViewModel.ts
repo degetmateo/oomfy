@@ -1,6 +1,8 @@
+import { useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookmarkEntry, BookmarkFolder } from '@oomfy/shared';
 import { BookmarkApiService } from '../services/BookmarkApiService.js';
+import { generateIdempotencyKey } from '../utils/idempotencyKey.js';
 import { PublicationCacheService } from '../services/PublicationCacheService.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
 import { useAuthStore } from '../stores/authStore.js';
@@ -16,6 +18,7 @@ export function useBookmarksViewModel() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useViewSearchParams();
   const selectedFolder = searchParams.get('folder') || 'all';
+  const pendingFolderKeysRef = useRef(new Map<string, string>());
 
   const handleSelectFolder = (folderId: string) => {
     setSearchParams(folderId === 'all' ? {} : { folder: folderId }, { replace: true });
@@ -53,8 +56,12 @@ export function useBookmarksViewModel() {
   };
 
   const handleCreateFolder = async (name: string) => {
+    const normalized = name.trim().toLowerCase();
+    const key = pendingFolderKeysRef.current.get(normalized) || generateIdempotencyKey('bm-folder');
+    pendingFolderKeysRef.current.set(normalized, key);
     try {
-      const created = await BookmarkApiService.createFolder(name);
+      const created = await BookmarkApiService.createFolder(name, key);
+      pendingFolderKeysRef.current.delete(normalized);
       invalidateAll();
       if (created?.id) handleSelectFolder(created.id);
       showToast('Carpeta creada', 'success');

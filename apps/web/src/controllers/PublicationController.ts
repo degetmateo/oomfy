@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { UnmentionThreadResponse } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
+import { generateIdempotencyKey, withIdempotencyKey } from '../utils/idempotencyKey.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useToastStore } from '../stores/toastStore.js';
 import { publicationIdentityMap } from '../models/PublicationIdentityMap.js';
@@ -53,7 +54,11 @@ export class PublicationController {
         { postId, action: wasShared ? 'remove' : 'add' },
         () => wasShared
           ? ApiClient.delete<{ shared: boolean; shares_count: number }>(`/interactions/${postId}/share`)
-          : ApiClient.post<{ shared: boolean; shares_count: number }>(`/interactions/${postId}/share`)
+          : ApiClient.post<{ shared: boolean; shares_count: number }>(
+              `/interactions/${postId}/share`,
+              undefined,
+              withIdempotencyKey(generateIdempotencyKey('share'))
+            )
       );
       if (typeof res?.shared === 'boolean') {
         PublicationCacheService.applyPatch(queryClient, postId, (p) => ({

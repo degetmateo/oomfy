@@ -3,6 +3,8 @@ import { Ticket, Copy, Check } from 'lucide-react';
 import { MemberInviteSummary } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
+import { withIdempotencyKey } from '../../utils/idempotencyKey.js';
 
 interface Props {
   standalone?: boolean;
@@ -15,6 +17,7 @@ export const MemberInvitesSection: React.FC<Props> = ({ standalone = false, refr
   const [isLoading, setIsLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const idem = useIdempotencyKey('invite-me');
 
   const loadInvites = useCallback(async () => {
     try {
@@ -33,7 +36,8 @@ export const MemberInvitesSection: React.FC<Props> = ({ standalone = false, refr
   const handleGenerate = async () => {
     setGenerating(true);
     try {
-      await ApiClient.post('/invites/me', {});
+      await ApiClient.post('/invites/me', {}, withIdempotencyKey(idem.getKey()));
+      idem.rotate();
       await loadInvites();
       dialog.alert('Código de invitación generado.', 'Invitaciones');
     } catch (err: any) {

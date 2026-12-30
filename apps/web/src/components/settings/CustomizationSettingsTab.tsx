@@ -7,6 +7,8 @@ import { useEmoteStore } from '../../stores/emoteStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { EmoteListSection } from './EmoteListSection.js';
 import { ThemeSettingsSection } from './ThemeSettingsSection.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
+import { withIdempotencyKey } from '../../utils/idempotencyKey.js';
 import { materializeLocalFile, readBlobAsDataUrl, scheduleFileInputReset } from '../../utils/localImageFileHelper.js';
 
 export const CustomizationSettingsTab: React.FC = () => {
@@ -20,6 +22,7 @@ export const CustomizationSettingsTab: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
   const myCount = emotes.filter((e) => e.creator_id === user?.id).length;
   const limitReached = myCount >= LIMITS.EMOTE_MAX_PER_USER;
+  const idem = useIdempotencyKey('emote', `${name.trim()}|${file?.name || ''}|${file?.size || 0}|${file?.lastModified || 0}`);
 
   useEffect(() => { void fetchEmotes(true); }, [fetchEmotes]);
   useEffect(() => () => { if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -67,7 +70,12 @@ export const CustomizationSettingsTab: React.FC = () => {
     try {
       const formData = new FormData();
       formData.append('name', parsed.data); formData.append('image', file);
-      const res = await ApiClient.post<{ success: boolean; data: CustomEmote }>('/settings/emotes', formData);
+      const res = await ApiClient.post<{ success: boolean; data: CustomEmote }>(
+        '/settings/emotes',
+        formData,
+        withIdempotencyKey(idem.getKey())
+      );
+      idem.rotate();
       addEmote(res.data); setName(''); setFile(null);
       if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);

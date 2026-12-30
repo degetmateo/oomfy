@@ -1,5 +1,6 @@
 import { BookmarkEntry, BookmarkFolder } from '@oomfy/shared';
 import { ApiClient } from './api.js';
+import { generateIdempotencyKey, withIdempotencyKey } from '../utils/idempotencyKey.js';
 
 export class BookmarkApiService {
   public static async listBookmarks(
@@ -20,8 +21,12 @@ export class BookmarkApiService {
     return res?.data || [];
   }
 
-  public static async createFolder(name: string): Promise<BookmarkFolder> {
-    const res = await ApiClient.post<{ success: boolean; data: BookmarkFolder }>('/bookmarks/folders', { name });
+  public static async createFolder(name: string, idempotencyKey?: string): Promise<BookmarkFolder> {
+    const res = await ApiClient.post<{ success: boolean; data: BookmarkFolder }>(
+      '/bookmarks/folders',
+      { name },
+      withIdempotencyKey(idempotencyKey || generateIdempotencyKey('bm-folder'))
+    );
     return res.data;
   }
 

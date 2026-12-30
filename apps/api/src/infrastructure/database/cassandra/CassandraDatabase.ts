@@ -1,5 +1,6 @@
 import { DataAPIClient, DataAPIEnvironment, Db } from '@datastax/astra-db-ts';
 import { Environment } from '../../../config/Environment.js';
+import { CassandraRetryFetcher } from './CassandraRetryFetcher.js';
 
 export class CassandraDatabase {
   private static client: DataAPIClient | null = null;
@@ -28,6 +29,10 @@ export class CassandraDatabase {
       const environment: DataAPIEnvironment = Environment.CASSANDRA_ENVIRONMENT;
       this.client = new DataAPIClient({
         environment,
+        httpOptions: {
+          client: 'custom',
+          fetcher: new CassandraRetryFetcher(),
+        },
         timeoutDefaults: {
           requestTimeoutMs: 15_000,
           generalMethodTimeoutMs: 30_000,

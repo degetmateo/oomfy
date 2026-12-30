@@ -8,6 +8,7 @@ import { PublicationComposerToolbar } from './PublicationComposerToolbar.js';
 import { PublicationReplyBanner } from './PublicationReplyBanner.js';
 import { ReplyMentionsSelector } from './ReplyMentionsSelector.js';
 import { useComposerMedia } from '../../hooks/useComposerMedia.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
 import { computeNextReplyMentions } from '../../utils/replyMentionHelpers.js';
 import type { OptimisticMeta } from '../../controllers/optimisticPublicationHelpers.js';
 
@@ -61,6 +62,10 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
   const activeExcluded = excludedUsernames.filter((u) =>
     removableUsernames.some((r) => r.toLowerCase() === u.toLowerCase())
   );
+  const idem = useIdempotencyKey(
+    'reply',
+    `${targetId}|${content}|${media.files.length}|${media.gifs.join(',')}|${activeExcluded.join(',')}`
+  );
 
   const toggleExclude = (username: string) => {
     const lower = username.toLowerCase();
@@ -106,7 +111,9 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
       fileWarnings: [...media.fileWarnings],
       gifWarnings: [...media.gifWarnings],
       ...(activeExcluded.length > 0 ? { excludedReplyMentions: activeExcluded } : {}),
+      idempotencyKey: idem.getKey(),
     });
+    idem.rotate();
     setContent('');
     setExcludedUsernames([]);
     media.clearMedia();

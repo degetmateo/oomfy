@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { ChatsListPageResponse, ClientSyncPayload, LIMITS } from '@oomfy/shared';
 import { ApiClient } from '../services/api.js';
 import { OsNotificationSyncService } from '../services/OsNotificationSyncService.js';
+import { generateIdempotencyKey, withIdempotencyKey } from '../utils/idempotencyKey.js';
 import { chatIdentityMap } from '../models/ChatIdentityMap.js';
 import { clearUnreadInChatsQuery, runBounded, selectChatsNeedingMessageSync } from './chatSyncHelpers.js';
 import { applyClientSyncPayload, applyRealtimeMessage } from './chatRealtimeHelpers.js';
@@ -164,7 +165,8 @@ export class ChatController {
   }
 
   public static async sendMessage(chatId: string, body: any, tempId: string, queryClient?: QueryClient | null): Promise<any> {
-    const res = await ApiClient.post<any>('/chats/messages', body);
+    const key = `chat-msg:${tempId}`.slice(0, 128);
+    const res = await ApiClient.post<any>('/chats/messages', body, withIdempotencyKey(key));
     if (res?.data) chatIdentityMap.upsertMessage(chatId, res.data, tempId);
     queryClient?.invalidateQueries({ queryKey: ['chats'] });
     return res?.data ?? null;
@@ -177,7 +179,11 @@ export class ChatController {
   }
 
   public static async sendNudge(chatId: string): Promise<number> {
-    const res = await ApiClient.post<{ success: boolean; data?: { cooldownSeconds?: number } }>(`/chats/${chatId}/nudge`);
+    const res = await ApiClient.post<{ success: boolean; data?: { cooldownSeconds?: number } }>(
+      `/chats/${chatId}/nudge`,
+      undefined,
+      withIdempotencyKey(generateIdempotencyKey('nudge'))
+    );
     return res.data?.cooldownSeconds ?? 15;
   }
 

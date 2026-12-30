@@ -5,6 +5,8 @@ import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { ReportTargetType } from '@oomfy/shared';
 import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
+import { withIdempotencyKey } from '../../utils/idempotencyKey.js';
 
 interface Props {
   isOpen: boolean;
@@ -37,6 +39,7 @@ export const ReportModal: React.FC<Props> = ({
   const [details, setDetails] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   useDarkOverlayChrome(isOpen, { mode: 'scrim', opacity: 0.8 });
+  const idem = useIdempotencyKey('report', `${isOpen}|${targetType}|${targetId}|${reason}|${details}`);
 
   if (!isOpen) return null;
 
@@ -44,14 +47,19 @@ export const ReportModal: React.FC<Props> = ({
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await ApiClient.post('/reports', {
-        target_type: targetType,
-        target_id: targetId,
-        target_username: targetUsername,
-        target_content: targetContent ? targetContent.slice(0, 300) : undefined,
-        reason,
-        details: details.trim() || undefined,
-      });
+      await ApiClient.post(
+        '/reports',
+        {
+          target_type: targetType,
+          target_id: targetId,
+          target_username: targetUsername,
+          target_content: targetContent ? targetContent.slice(0, 300) : undefined,
+          reason,
+          details: details.trim() || undefined,
+        },
+        withIdempotencyKey(idem.getKey())
+      );
+      idem.rotate();
       dialog.alert(
         'Tu reporte ha sido recibido y será revisado por el equipo de moderación.',
         'Reporte enviado'

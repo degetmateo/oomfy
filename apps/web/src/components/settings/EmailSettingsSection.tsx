@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { RequestEmailChangeSchema } from '@oomfy/shared';
 import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
+import { withIdempotencyKey } from '../../utils/idempotencyKey.js';
 
 export const EmailSettingsSection: React.FC = () => {
   const dialog = useDialogStore();
   const [newEmail, setNewEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const idem = useIdempotencyKey('email-req', newEmail.trim().toLowerCase());
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,10 +25,15 @@ export const EmailSettingsSection: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const res = await ApiClient.post<{ success: boolean; message: string }>('/settings/email/request', {
-        new_email: validation.data.new_email,
-        current_password: validation.data.current_password,
-      });
+      const res = await ApiClient.post<{ success: boolean; message: string }>(
+        '/settings/email/request',
+        {
+          new_email: validation.data.new_email,
+          current_password: validation.data.current_password,
+        },
+        withIdempotencyKey(idem.getKey())
+      );
+      idem.rotate();
       setNewEmail('');
       setCurrentPassword('');
       await dialog.alert(res.message, 'Verificación de correo enviada');

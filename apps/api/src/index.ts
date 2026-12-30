@@ -22,9 +22,24 @@ async function bootstrap() {
     await server.start();
     MediaMigrationWorker.start();
 
+    let shuttingDown = false;
     const shutdown = () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
       MediaMigrationWorker.stop();
-      CassandraDatabase.close().catch(() => {});
+      const forceExit = setTimeout(() => process.exit(0), 2000);
+      forceExit.unref();
+      server.httpServer.closeAllConnections?.();
+      server.httpServer.close(() => {
+        void Promise.allSettled([
+          CassandraDatabase.close(),
+          MongoDatabase.close(),
+          PostgresPool.close(),
+        ]).finally(() => {
+          clearTimeout(forceExit);
+          process.exit(0);
+        });
+      });
     };
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);

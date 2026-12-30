@@ -21,6 +21,7 @@
     "db:migrate": "pnpm --filter @oomfy/api db:migrate",
     "db:migrate:chats": "pnpm --filter @oomfy/api db:migrate:chats",
     "db:seed:admin": "pnpm --filter @oomfy/api db:seed:admin",
+    "db:seed:demo": "pnpm --filter @oomfy/api db:seed:demo",
     "docker:up": "docker compose up --build",
     "docker:up:d": "docker compose up -d --build",
     "docker:down": "docker compose down",
@@ -28,6 +29,7 @@
     "docker:logs": "docker compose logs -f api web",
     "docker:migrate": "docker compose run --rm migrate",
     "docker:seed:admin": "docker compose run --rm --no-deps api pnpm --filter @oomfy/api exec tsx src/db/seed-admin.ts",
+    "docker:seed:demo": "docker compose run --rm --no-deps api pnpm --filter @oomfy/api exec tsx src/db/seed-demo.ts",
     "docker:reset": "docker compose down -v"
   },
   "devDependencies": {

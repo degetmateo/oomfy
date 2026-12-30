@@ -19,6 +19,15 @@ const NOTIF_EVENT_WEIGHTS: Record<string, number> = { comment: 2.0, quote: 2.0, 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 
+function toIdString(val: unknown): string {
+  if (val && typeof val === 'object' && 'toUUID' in val && typeof (val as { toUUID: () => { toString: () => string } }).toUUID === 'function') {
+    try {
+      return (val as { toUUID: () => { toString: () => string } }).toUUID().toString();
+    } catch { /* fall back to String */ }
+  }
+  return val ? String(val) : '';
+}
+
 export class MongoSuggestionSignalsRepository {
   public static getSocialGraphSignals(viewerId: string, viewerFollowing: string[], excludedSet: Set<string>): Promise<SocialGraphSignals> {
     return MongoSuggestionGraphHelper.getSocialGraphSignals(viewerId, viewerFollowing, excludedSet);
@@ -75,21 +84,28 @@ export class MongoSuggestionSignalsRepository {
     const [pubStats, viewerTopics] = await Promise.all([
       db.collection<any>('publications').aggregate([
         { $match: { type: { $in: ['default', 'quote'] }, created_at: { $gte: new Date(nowMs - FOURTEEN_DAYS_MS), $lte: new Date(nowMs) }, $or: [{ 'author.id': { $in: candVars } }, { 'author._id': { $in: candVars } }] } },
-        { $project: { aid: { $ifNull: ['$author.id', { $toString: '$author._id' }] }, likes: { $max: [0, { $ifNull: ['$upvotes_count', 0] }, { $ifNull: ['$upvote_count', 0] }] }, comments: { $max: [0, { $ifNull: ['$comments_count', 0] }, { $ifNull: ['$comment_count', 0] }] }, shares: { $max: [0, { $ifNull: ['$shares_count', 0] }, { $ifNull: ['$share_count', 0] }] }, quotes: { $max: [0, { $ifNull: ['$quotes_count', 0] }, { $ifNull: ['$quote_count', 0] }] } } },
+        { $project: { aid: { $ifNull: ['$author.id', '$author._id'] }, likes: { $max: [0, { $ifNull: ['$upvotes_count', 0] }, { $ifNull: ['$upvote_count', 0] }] }, comments: { $max: [0, { $ifNull: ['$comments_count', 0] }, { $ifNull: ['$comment_count', 0] }] }, shares: { $max: [0, { $ifNull: ['$shares_count', 0] }, { $ifNull: ['$share_count', 0] }] }, quotes: { $max: [0, { $ifNull: ['$quotes_count', 0] }, { $ifNull: ['$quote_count', 0] }] } } },
         { $group: { _id: '$aid', posts: { $sum: 1 }, engagement: { $sum: { $add: [{ $multiply: ['$likes', INTERACTION_SCORE_WEIGHTS.LIKE] }, { $multiply: ['$comments', INTERACTION_SCORE_WEIGHTS.COMMENT] }, { $multiply: ['$shares', INTERACTION_SCORE_WEIGHTS.SHARE] }, { $multiply: ['$quotes', INTERACTION_SCORE_WEIGHTS.QUOTE] }] } } } },
       ]).toArray(),
       db.collection<any>('user_topic_affinity').find({ user_id: { $in: MongoIdHelper.idVariants(viewerId) }, score: { $gt: 0 } }, { projection: { topic_id: 1 } }).sort({ score: -1 }).limit(8).toArray(),
     ]);
     for (const r of pubStats) {
-      if (r._id) { recentPosts.set(String(r._id), Number(r.posts || 0)); recentEngagement.set(String(r._id), Number(r.engagement || 0)); }
+      const aid = toIdString(r._id);
+      if (aid) {
+        recentPosts.set(aid, (recentPosts.get(aid) ?? 0) + Number(r.posts || 0));
+        recentEngagement.set(aid, (recentEngagement.get(aid) ?? 0) + Number(r.engagement || 0));
+      }
     }
-    const topicVars = viewerTopics.map((t) => t.topic_id).filter(Boolean).flatMap((tid) => MongoIdHelper.idVariants(String(tid)));
+    const topicVars = viewerTopics.map((t) => t.topic_id).filter(Boolean).flatMap((tid) => MongoIdHelper.idVariants(toIdString(tid)));
     if (topicVars.length > 0) {
       const overlaps = await db.collection<any>('user_topic_affinity').aggregate([
         { $match: { user_id: { $in: candVars }, topic_id: { $in: topicVars }, score: { $gt: 0 } } },
-        { $group: { _id: { $toString: '$user_id' }, shared: { $sum: 1 } } },
+        { $group: { _id: '$user_id', shared: { $sum: 1 } } },
       ]).toArray();
-      for (const o of overlaps) if (o._id) sharedTopics.set(String(o._id), Number(o.shared || 0));
+      for (const o of overlaps) {
+        const uid = toIdString(o._id);
+        if (uid) sharedTopics.set(uid, (sharedTopics.get(uid) ?? 0) + Number(o.shared || 0));
+      }
     }
     return { recentPosts, recentEngagement, sharedTopics };
   }

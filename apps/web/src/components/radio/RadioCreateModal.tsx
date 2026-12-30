@@ -1,11 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Radio, X } from 'lucide-react';
 import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (input: { title: string; description?: string; initialTrackUrl?: string }) => Promise<unknown>;
+  onCreate: (input: {
+    title: string;
+    description?: string;
+    initialTrackUrl?: string;
+    idempotencyKey?: string;
+  }) => Promise<unknown>;
 }
 
 export const RadioCreateModal: React.FC<Props> = ({ isOpen, onClose, onCreate }) => {
@@ -17,6 +23,7 @@ export const RadioCreateModal: React.FC<Props> = ({ isOpen, onClose, onCreate })
   const [initialTrackUrl, setInitialTrackUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const idem = useIdempotencyKey('radio-create', `${isOpen}|${title}|${description}|${initialTrackUrl}`);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -63,7 +70,9 @@ export const RadioCreateModal: React.FC<Props> = ({ isOpen, onClose, onCreate })
         title: title.trim(),
         description: description.trim() || undefined,
         initialTrackUrl: initialTrackUrl.trim() || undefined,
+        idempotencyKey: idem.getKey(),
       });
+      idem.rotate();
       setTitle('');
       setDescription('');
       setInitialTrackUrl('');

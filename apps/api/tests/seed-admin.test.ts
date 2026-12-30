@@ -61,18 +61,23 @@ describe('seedAdmin', () => {
     expect(mongoPayload).not.toHaveProperty('password');
   });
 
-  it('updates and promotes an existing user idempotently', async () => {
+  it('updates and promotes an existing user idempotently, renaming username to target', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'existing-uuid', username: 'admin', email: 'admin@oomfy.local' }] })
       .mockResolvedValueOnce({ rowCount: 1 });
 
-    const res = await seedAdmin({ username: 'admin', email: 'admin@oomfy.local', password: 'NewPassword!1' });
+    const res = await seedAdmin({ username: 'oomfy_admin', email: 'admin@oomfy.local', password: 'NewPassword!1' });
 
-    expect(res).toEqual({ id: 'existing-uuid', username: 'admin', email: 'admin@oomfy.local', role: 'admin', action: 'updated' });
+    expect(res).toEqual({ id: 'existing-uuid', username: 'oomfy_admin', email: 'admin@oomfy.local', role: 'admin', action: 'updated' });
     expect(PostgresUserRepository.create).not.toHaveBeenCalled();
     expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('UPDATE members SET username = $1'),
+      ['oomfy_admin', 'hashed_secret', 'existing-uuid']
+    );
     expect(MongoMemberRepository.createOrUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'existing-uuid', role: 'admin', status: 'active', terms_accepted: true })
+      expect.objectContaining({ id: 'existing-uuid', username: 'oomfy_admin', role: 'admin', status: 'active', terms_accepted: true })
     );
   });
 
@@ -82,7 +87,8 @@ describe('seedAdmin', () => {
     expect(MongoDatabase.connect).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid username or short password', async () => {
+  it('rejects reserved, invalid username or short password', async () => {
+    await expect(seedAdmin({ username: 'admin', password: 'StrongPassword!1' })).rejects.toThrow(/reservado/i);
     await expect(seedAdmin({ username: 'ab', password: 'StrongPassword!1' })).rejects.toThrow(/username/i);
     await expect(seedAdmin({ username: 'valid_admin', password: '123' })).rejects.toThrow(/password/i);
     expect(MongoDatabase.connect).not.toHaveBeenCalled();

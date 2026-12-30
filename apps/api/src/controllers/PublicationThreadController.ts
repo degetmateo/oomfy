@@ -16,9 +16,7 @@ export class PublicationThreadController {
   public static async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const filesByIndex = PublicationThreadController.groupFilesByIndex(req.files as any);
-      const rawKey = req.header('idempotency-key')?.trim();
-      const idempotencyKey = rawKey ? rawKey.slice(0, 128) : undefined;
-      const result = await CreateThreadService.execute(req.body, req.user as any, filesByIndex, idempotencyKey);
+      const result = await CreateThreadService.execute(req.body, req.user as any, filesByIndex);
       res.status(201).json({ success: true, data: result });
     } catch (err) {
       next(err);

@@ -31,7 +31,7 @@ function getArgValue(args: string[], prefix: string): string | undefined {
 }
 
 function resolveOptions(overrides: Partial<SeedAdminOptions> = {}, args: string[] = []): SeedAdminOptions {
-  const username = (overrides.username ?? getArgValue(args, '--username=') ?? process.env.SEED_ADMIN_USERNAME ?? 'admin').trim().toLowerCase();
+  const username = (overrides.username ?? getArgValue(args, '--username=') ?? process.env.SEED_ADMIN_USERNAME ?? 'oomfy_admin').trim().toLowerCase();
   const email = (overrides.email ?? getArgValue(args, '--email=') ?? process.env.SEED_ADMIN_EMAIL ?? 'admin@oomfy.local').trim().toLowerCase();
   const password = overrides.password ?? getArgValue(args, '--password=') ?? process.env.SEED_ADMIN_PASSWORD ?? 'Admin1234!';
   const name = (overrides.name ?? getArgValue(args, '--name=') ?? process.env.SEED_ADMIN_NAME ?? 'Admin').trim();
@@ -68,11 +68,11 @@ export async function seedAdmin(overrides: Partial<SeedAdminOptions> = {}, args:
     if (existing.rows.length > 0) {
       const row = existing.rows[0];
       await client.query(
-        `UPDATE members SET role = 'admin', status = 'active', password = $1, terms_accepted = true,
-         terms_accepted_at = COALESCE(terms_accepted_at, NOW()), updated_at = NOW() WHERE id = $2`,
-        [passwordHash, row.id]
+        `UPDATE members SET username = $1, role = 'admin', status = 'active', password = $2, terms_accepted = true,
+         terms_accepted_at = COALESCE(terms_accepted_at, NOW()), updated_at = NOW() WHERE id = $3`,
+        [opts.username, passwordHash, row.id]
       );
-      return { id: row.id, username: row.username, email: row.email, role: 'admin', action: 'updated' };
+      return { id: row.id, username: opts.username, email: row.email, role: 'admin', action: 'updated' };
     }
     const id = uuidv7();
     await PostgresUserRepository.create(

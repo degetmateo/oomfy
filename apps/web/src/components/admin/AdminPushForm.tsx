@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Send, Users, User } from 'lucide-react';
 import { ApiClient } from '../../services/api.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
+import { withIdempotencyKey } from '../../utils/idempotencyKey.js';
 
 export const AdminPushForm: React.FC = () => {
   const dialog = useDialogStore();
@@ -11,6 +13,7 @@ export const AdminPushForm: React.FC = () => {
   const [targetType, setTargetType] = useState<'all' | 'user'>('all');
   const [targetUsername, setTargetUsername] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const idem = useIdempotencyKey('admin-push', `${targetType}|${targetUsername}|${title}|${body}|${url}`);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,12 +38,17 @@ export const AdminPushForm: React.FC = () => {
 
     setIsSending(true);
     try {
-      const res = await ApiClient.post<any>('/admin/notifications/push/broadcast', {
-        title: title.trim(),
-        body: body.trim(),
-        url: url.trim() || '/notifications',
-        target_username: targetType === 'user' ? cleanUsername : undefined,
-      });
+      const res = await ApiClient.post<any>(
+        '/admin/notifications/push/broadcast',
+        {
+          title: title.trim(),
+          body: body.trim(),
+          url: url.trim() || '/notifications',
+          target_username: targetType === 'user' ? cleanUsername : undefined,
+        },
+        withIdempotencyKey(idem.getKey())
+      );
+      idem.rotate();
       dialog.alert(res.message || 'Notificación enviada con éxito.', 'Envío completado');
       setTitle('');
       setBody('');

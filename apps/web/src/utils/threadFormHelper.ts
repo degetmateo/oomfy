@@ -1,4 +1,5 @@
 import { CreatePollInput, MediaWarning, Publication } from '@oomfy/shared';
+import { generateIdempotencyKey } from './idempotencyKey.js';
 
 export interface ThreadDraftItem {
   id: string;
@@ -24,10 +25,7 @@ export function createEmptyDraft(): ThreadDraftItem {
 }
 
 export function generateThreadIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `thread-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return generateIdempotencyKey('thread');
 }
 
 export function draftHasContent(item: ThreadDraftItem, hasQuote = false, hasPoll = false): boolean {

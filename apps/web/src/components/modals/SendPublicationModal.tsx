@@ -9,6 +9,8 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useDialogStore } from '../../stores/dialogStore.js';
 import { PixelAvatar } from '../common/PixelAvatar.js';
 import { useDarkOverlayChrome } from '../../hooks/useDarkOverlayChrome.js';
+import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
+import { withIdempotencyKey } from '../../utils/idempotencyKey.js';
 
 interface Props {
   isOpen: boolean;
@@ -49,6 +51,10 @@ export const SendPublicationModal: React.FC<Props> = ({
   const [messageText, setMessageText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const idem = useIdempotencyKey(
+    'share-pub',
+    `${isOpen}|${postId}|${selected.map((u) => u.username).sort().join(',')}|${messageText}`
+  );
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -175,11 +181,16 @@ export const SendPublicationModal: React.FC<Props> = ({
     setIsSending(true);
     setErrorMsg(null);
     try {
-      await ApiClient.post('/chats/share-publication', {
-        publication_id: postId,
-        recipient_usernames: selected.map((u) => u.username),
-        content: messageText.trim(),
-      });
+      await ApiClient.post(
+        '/chats/share-publication',
+        {
+          publication_id: postId,
+          recipient_usernames: selected.map((u) => u.username),
+          content: messageText.trim(),
+        },
+        withIdempotencyKey(idem.getKey())
+      );
+      idem.rotate();
       queryClient?.invalidateQueries({ queryKey: ['chats'] });
       dialog.alert(
         selected.length === 1
