@@ -43,7 +43,7 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
   --oomfy-bg: 20 20 20;
   --oomfy-card: 27 27 27;
   --oomfy-border: 42 42 42;
@@ -86,6 +86,24 @@
   accent-color: rgb(var(--oomfy-brand-500));
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
+}
+
+:root[data-theme="dark"],
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --oomfy-bg: 245 245 243;
+    --oomfy-card: 255 255 255;
+    --oomfy-border: 212 212 208;
+    --oomfy-input: 235 235 234;
+    --oomfy-text: 31 31 31;
+    --oomfy-ink: 13 13 13;
+    --oomfy-muted: 89 89 89;
+  }
 }
 
 :root[data-theme="light"],

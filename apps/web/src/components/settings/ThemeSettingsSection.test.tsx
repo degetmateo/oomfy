@@ -6,7 +6,42 @@ import { useAuthStore } from '../../stores/authStore.js';
 import { useEmoteStore } from '../../stores/emoteStore.js';
 import { useThemeStore } from '../../stores/themeStore.js';
 import { ApiClient } from '../../services/api.js';
-import { DEFAULT_ACCENT_HEX, DEFAULT_CUSTOM_BG_HEX, THEME_STORAGE_KEY } from '../../utils/themeEngine.js';
+import { DEFAULT_ACCENT_HEX, DEFAULT_CUSTOM_BG_HEX, DEFAULT_THEME_MODE, THEME_STORAGE_KEY } from '../../utils/themeEngine.js';
+
+function mockColorSchemeMedia(initialLight: boolean) {
+  let isLight = initialLight;
+  const listeners = new Set<(e: { matches: boolean; media: string }) => void>();
+  const colorSchemeMq = {
+    get matches() { return isLight; },
+    media: '(prefers-color-scheme: light)',
+    onchange: null,
+    addEventListener: (_: string, cb: (e: { matches: boolean; media: string }) => void) => listeners.add(cb),
+    removeEventListener: (_: string, cb: (e: { matches: boolean; media: string }) => void) => listeners.delete(cb),
+    addListener: (cb: (e: { matches: boolean; media: string }) => void) => listeners.add(cb),
+    removeListener: (cb: (e: { matches: boolean; media: string }) => void) => listeners.delete(cb),
+    dispatchEvent: () => true,
+  };
+  window.matchMedia = vi.fn().mockImplementation((query: string) => {
+    if (query.includes('prefers-color-scheme')) return colorSchemeMq;
+    return {
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: () => true,
+    };
+  }) as unknown as typeof window.matchMedia;
+  return {
+    setLight(next: boolean) {
+      isLight = next;
+      const evt = { matches: isLight, media: '(prefers-color-scheme: light)' };
+      listeners.forEach((cb) => cb(evt));
+    },
+  };
+}
 
 describe('ThemeSettingsSection in Configuración -> Personalización', () => {
   beforeEach(() => {
@@ -22,12 +57,13 @@ describe('ThemeSettingsSection in Configuración -> Personalización', () => {
     document.documentElement.removeAttribute('style');
 
     useThemeStore.setState({
-      mode: 'dark',
+      mode: DEFAULT_THEME_MODE,
       accent: DEFAULT_ACCENT_HEX,
       customBg: DEFAULT_CUSTOM_BG_HEX,
       hasCustomBg: false,
       initialized: false,
     });
+    mockColorSchemeMedia(false);
     useThemeStore.getState().initTheme();
 
     useAuthStore.setState({
@@ -51,17 +87,38 @@ describe('ThemeSettingsSection in Configuración -> Personalización', () => {
       </MemoryRouter>
     );
 
-  it('switches between Tema oscuro and Tema claro and persists per device', () => {
+  it('lists Sistema first as default, syncs live with OS changes, and does not override pinned themes', () => {
+    const media = mockColorSchemeMedia(true);
+    useThemeStore.getState().initTheme();
     renderPersonalizationTab();
 
+    const radios = screen.getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((r) => r.value)).toEqual(['system', 'dark', 'light', 'custom']);
+    expect(radios[0]).toBeChecked();
+    expect(document.documentElement.dataset.themeMode).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.getByText(/Tema de tu dispositivo/i)).toBeInTheDocument();
+
+    act(() => { media.setLight(false); });
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.dataset.themeMode).toBe('system');
+    expect(screen.getByText(/Tema de tu dispositivo/i)).toBeInTheDocument();
+
+    // Switching to pinned Oscuro / Claro must persist and ignore subsequent OS flips
     const darkRadio = screen.getByRole('radio', { name: /Tema oscuro/i });
     const lightRadio = screen.getByRole('radio', { name: /Tema claro/i });
-    expect(darkRadio).toBeChecked();
 
     fireEvent.click(lightRadio);
     expect(lightRadio).toBeChecked();
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light');
+    expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!)).toEqual({
+      mode: 'light',
+      accent: DEFAULT_ACCENT_HEX,
+    });
+
+    act(() => { media.setLight(false); });
+    expect(document.documentElement.dataset.theme).toBe('light');
     expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!)).toEqual({
       mode: 'light',
       accent: DEFAULT_ACCENT_HEX,
@@ -74,6 +131,9 @@ describe('ThemeSettingsSection in Configuración -> Personalización', () => {
       mode: 'dark',
       accent: DEFAULT_ACCENT_HEX,
     });
+
+    act(() => { media.setLight(true); });
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('updates custom highlight color from color picker, hex input, and resets with Verde por defecto', () => {
@@ -96,7 +156,7 @@ describe('ThemeSettingsSection in Configuración -> Personalización', () => {
     expect(hexInput.value).toBe('#0099ff');
     expect(document.documentElement.style.getPropertyValue('--oomfy-brand-500-hex')).toBe('#0099ff');
     expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY)!)).toEqual({
-      mode: 'dark',
+      mode: 'system',
       accent: '#0099ff',
     });
 

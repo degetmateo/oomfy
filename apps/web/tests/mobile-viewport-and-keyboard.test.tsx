@@ -308,7 +308,7 @@ describe('Mobile Viewport & Keyboard Layout Adaptation', () => {
   it('includes opaque #oomfy-pwa-top-bar shield and theme-safe status bar meta tags for iOS PWA', () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
     expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style" content="default" />');
-    expect(html).toContain('<meta name="color-scheme" content="dark light" />');
+    expect(html).toContain('<meta name="color-scheme" content="light dark" />');
     expect(html).toContain('<div id="oomfy-pwa-top-bar" aria-hidden="true"></div>');
 
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf-8');

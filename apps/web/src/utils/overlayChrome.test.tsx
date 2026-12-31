@@ -150,4 +150,32 @@ describe('overlayChrome & iOS PWA light-mode dark overlay sync', () => {
     unmountOpenDialog();
     expect(getMeta('theme-color')).toBe('#f5f5f3');
   });
+
+  it('restores meta color-scheme to light dark when closing dark overlay in system mode resolved to light', () => {
+    const origMatchMedia = window.matchMedia;
+    try {
+      window.matchMedia = ((q: string) => ({
+        matches: q.includes('light'),
+        media: q,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+
+      applyThemeToDocument({ mode: 'system', accent: '#00dc65' });
+      expect(getMeta('color-scheme')).toBe('light dark');
+      expect(document.documentElement.style.colorScheme).toBe('light');
+      expect(getMeta('theme-color')).toBe('#f5f5f3');
+
+      const release = acquireDarkOverlayChrome({ mode: 'opaque', opacity: 1, color: '#000000' });
+      expect(getMeta('color-scheme')).toBe('dark');
+      expect(getMeta('theme-color')).toBe('#000000');
+
+      release();
+      expect(getMeta('color-scheme')).toBe('light dark');
+      expect(document.documentElement.style.colorScheme).toBe('light');
+      expect(getMeta('theme-color')).toBe('#f5f5f3');
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
 });

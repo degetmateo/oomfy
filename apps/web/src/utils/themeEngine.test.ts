@@ -40,7 +40,8 @@ describe('themeEngine', () => {
     expect(normalizeHexColor('')).toBeNull();
   });
 
-  it('parses stored theme safely and falls back on malformed JSON or invalid values', () => {
+  it('defaults to system mode and parses stored theme safely on malformed JSON or invalid values', () => {
+    expect(DEFAULT_THEME_MODE).toBe('system');
     expect(parseStoredTheme(null)).toEqual({
       mode: DEFAULT_THEME_MODE,
       accent: DEFAULT_ACCENT_HEX,
@@ -53,10 +54,47 @@ describe('themeEngine', () => {
       mode: DEFAULT_THEME_MODE,
       accent: DEFAULT_ACCENT_HEX,
     });
+    expect(parseStoredTheme(JSON.stringify({ mode: 'system', accent: '#09F' }))).toEqual({
+      mode: 'system',
+      accent: '#0099ff',
+    });
     expect(parseStoredTheme(JSON.stringify({ mode: 'light', accent: '#09F' }))).toEqual({
       mode: 'light',
       accent: '#0099ff',
     });
+  });
+
+  it('resolves system mode from prefers-color-scheme and sets meta color-scheme to light dark', () => {
+    const origMatchMedia = window.matchMedia;
+    try {
+      window.matchMedia = ((q: string) => ({
+        matches: q.includes('light'),
+        media: q,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      applyThemeToDocument({ mode: 'system', accent: '#00dc65' });
+      expect(document.documentElement.dataset.themeMode).toBe('system');
+      expect(document.documentElement.dataset.theme).toBe('light');
+      expect(document.documentElement.style.colorScheme).toBe('light');
+      expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light dark');
+      expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#f5f5f3');
+
+      window.matchMedia = ((q: string) => ({
+        matches: !q.includes('light'),
+        media: q,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      applyThemeToDocument({ mode: 'system', accent: '#00dc65' });
+      expect(document.documentElement.dataset.themeMode).toBe('system');
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      expect(document.documentElement.style.colorScheme).toBe('dark');
+      expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light dark');
+      expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#141414');
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 
   it('preserves exact default dark green palette tokens', () => {

@@ -24,7 +24,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const callbacksRef = useRef({ onVerify, onExpire, onError });
   callbacksRef.current = { onVerify, onExpire, onError };
 
-  const themeMode = useThemeStore((s) => s.mode);
+  const resolvedScheme = useThemeStore((s) => s.resolvedScheme);
   const resolvedSiteKey = (siteKey || getTurnstileSiteKey()).trim();
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
@@ -49,7 +49,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       try {
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: resolvedSiteKey,
-          theme: themeMode === 'light' ? 'light' : 'dark',
+          theme: resolvedScheme,
           callback: (token: string) => callbacksRef.current.onVerify(token),
           'expired-callback': () => {
             callbacksRef.current.onVerify('');
@@ -75,7 +75,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         widgetIdRef.current = null;
       }
     };
-  }, [resolvedSiteKey, themeMode]);
+  }, [resolvedSiteKey, resolvedScheme]);
 
   useEffect(() => {
     if (resetKey > 0 && widgetIdRef.current && window.turnstile) {

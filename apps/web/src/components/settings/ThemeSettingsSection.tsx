@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Check, Moon, Paintbrush, Palette, RotateCcw, Sun } from 'lucide-react';
+import { AlertCircle, Check, Monitor, Moon, Paintbrush, Palette, RotateCcw, Sun } from 'lucide-react';
 import { useThemeStore } from '../../stores/themeStore.js';
 import {
   DEFAULT_ACCENT_HEX,
@@ -46,6 +46,7 @@ export const ThemeSettingsSection: React.FC = () => {
   const mode = useThemeStore((s) => s.mode);
   const accent = useThemeStore((s) => s.accent);
   const customBg = useThemeStore((s) => s.customBg);
+  const systemScheme = useThemeStore((s) => s.systemScheme);
   const setMode = useThemeStore((s) => s.setMode);
   const setAccent = useThemeStore((s) => s.setAccent);
   const resetAccent = useThemeStore((s) => s.resetAccent);
@@ -67,7 +68,10 @@ export const ThemeSettingsSection: React.FC = () => {
     setBgHexError(null);
   }, [customBg]);
 
-  const palette = useMemo(() => buildBrandPalette(accent, mode, customBg), [accent, mode, customBg]);
+  const palette = useMemo(
+    () => buildBrandPalette(accent, mode, customBg, systemScheme),
+    [accent, mode, customBg, systemScheme]
+  );
   const customSurface = useMemo(() => buildCustomSurfacePalette(customBg), [customBg]);
   const isDefaultAccent = accent.toLowerCase() === DEFAULT_ACCENT_HEX;
   const isDefaultCustomBg = customBg.toLowerCase() === DEFAULT_CUSTOM_BG_HEX;
@@ -145,10 +149,21 @@ export const ThemeSettingsSection: React.FC = () => {
     label: string;
     description: string;
     bgHex: string;
+    bgStyle?: string;
     cardHex: string;
     borderHex: string;
     Icon: typeof Moon;
   }> = [
+      {
+        value: 'system',
+        label: 'Sistema',
+        description: `Tema de tu dispositivo`,
+        bgHex: systemScheme === 'light' ? '#f5f5f3' : '#141414',
+        bgStyle: 'linear-gradient(135deg, #141414 50%, #f5f5f3 50%)',
+        cardHex: systemScheme === 'light' ? '#ffffff' : '#1b1b1b',
+        borderHex: systemScheme === 'light' ? '#d4d4d0' : '#2a2a2a',
+        Icon: Monitor,
+      },
       ...PRESET_THEME_OPTIONS.map((opt) => ({
         ...opt,
         Icon: opt.value === 'dark' ? Moon : Sun,
@@ -156,7 +171,7 @@ export const ThemeSettingsSection: React.FC = () => {
       {
         value: 'custom',
         label: 'Custom',
-        description: 'Tema custom',
+        description: 'Tema personalizado',
         bgHex: customSurface.bgHex,
         cardHex: channelsToHex(customSurface.card),
         borderHex: channelsToHex(customSurface.border),
@@ -180,9 +195,9 @@ export const ThemeSettingsSection: React.FC = () => {
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-xs font-bold uppercase tracking-wider text-white mb-1.5">
-          Fondo de la interfaz
+          Tema de la interfaz
         </legend>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {allThemeOptions.map((opt) => {
             const active = mode === opt.value;
             const { Icon } = opt;
@@ -205,7 +220,10 @@ export const ThemeSettingsSection: React.FC = () => {
                 <span
                   aria-hidden="true"
                   className="oomfy-color-swatch w-10 h-10 flex-shrink-0 border flex flex-col justify-between p-1"
-                  style={{ backgroundColor: opt.bgHex, borderColor: opt.borderHex }}
+                  style={{
+                    ...(opt.bgStyle ? { backgroundImage: opt.bgStyle } : { backgroundColor: opt.bgHex }),
+                    borderColor: opt.borderHex,
+                  }}
                 >
                   <span
                     className="block w-full h-3 border"

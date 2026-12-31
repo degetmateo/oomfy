@@ -1,6 +1,6 @@
 import { safeLocalGet, safeLocalSet } from './safeStorage.js';
 
-export type ThemeMode = 'dark' | 'light' | 'custom';
+export type ThemeMode = 'system' | 'dark' | 'light' | 'custom';
 export type EffectiveColorScheme = 'dark' | 'light';
 
 export type BrandShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
@@ -39,9 +39,32 @@ export interface CustomSurfacePalette {
 export type RgbTuple = [number, number, number];
 
 export const THEME_STORAGE_KEY = 'oomfy_device_theme_v1';
-export const DEFAULT_THEME_MODE: ThemeMode = 'dark';
+export const DEFAULT_THEME_MODE: ThemeMode = 'system';
 export const DEFAULT_ACCENT_HEX = '#00dc65';
 export const DEFAULT_CUSTOM_BG_HEX = '#181c24';
+
+export function normalizeThemeMode(raw: unknown): ThemeMode {
+  if (raw === 'system' || raw === 'dark' || raw === 'light' || raw === 'custom') return raw;
+  return DEFAULT_THEME_MODE;
+}
+
+export function getSystemColorScheme(): EffectiveColorScheme {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  return 'dark';
+}
+
+export function resolveEffectiveScheme(
+  mode: ThemeMode,
+  customBgHex?: string,
+  systemScheme?: EffectiveColorScheme
+): EffectiveColorScheme {
+  if (mode === 'light') return 'light';
+  if (mode === 'dark') return 'dark';
+  if (mode === 'custom') return buildCustomSurfacePalette(customBgHex ?? DEFAULT_CUSTOM_BG_HEX).effectiveScheme;
+  return systemScheme ?? getSystemColorScheme();
+}
 
 export const THEME_META_COLORS: Record<
   EffectiveColorScheme,
@@ -113,8 +136,7 @@ export function parseStoredTheme(raw: string | null): DeviceThemeConfig {
   try {
     const parsed = JSON.parse(raw) as Partial<Record<string, unknown>> | null;
     if (!parsed || typeof parsed !== 'object') return fallback;
-    const mode: ThemeMode =
-      parsed.mode === 'light' ? 'light' : parsed.mode === 'custom' ? 'custom' : 'dark';
+    const mode: ThemeMode = normalizeThemeMode(parsed.mode);
     const accent =
       typeof parsed.accent === 'string'
         ? (normalizeHexColor(parsed.accent) ?? DEFAULT_ACCENT_HEX)
@@ -356,11 +378,14 @@ export function buildCustomSurfacePalette(rawBgHex: string): CustomSurfacePalett
 export function buildBrandPalette(
   accentHex: string,
   mode: ThemeMode,
-  customBgHex?: string
+  customBgHex?: string,
+  systemScheme?: EffectiveColorScheme
 ): BrandPalette {
   const normalized = normalizeHexColor(accentHex) ?? DEFAULT_ACCENT_HEX;
+  const customSurface = mode === 'custom' ? buildCustomSurfacePalette(customBgHex ?? DEFAULT_CUSTOM_BG_HEX) : null;
+  const effectiveScheme: EffectiveColorScheme = resolveEffectiveScheme(mode, customBgHex, systemScheme);
 
-  if (mode === 'dark' && normalized === DEFAULT_ACCENT_HEX) {
+  if (mode !== 'custom' && effectiveScheme === 'dark' && normalized === DEFAULT_ACCENT_HEX) {
     return {
       shades: { ...DEFAULT_DARK_GREEN_SHADES },
       hex500: DEFAULT_ACCENT_HEX,
@@ -373,8 +398,6 @@ export function buildBrandPalette(
   const white: RgbTuple = [255, 255, 255];
   const black: RgbTuple = [0, 0, 0];
 
-  const customSurface = mode === 'custom' ? buildCustomSurfacePalette(customBgHex ?? DEFAULT_CUSTOM_BG_HEX) : null;
-  const effectiveScheme: EffectiveColorScheme = customSurface ? customSurface.effectiveScheme : (mode === 'light' ? 'light' : 'dark');
   const primarySurfaceRgb: RgbTuple = customSurface
     ? customSurface.bgRgb
     : (effectiveScheme === 'light' ? [245, 245, 243] : [27, 27, 27]);
@@ -438,8 +461,7 @@ export function loadDeviceTheme(): DeviceThemeConfig {
 }
 
 export function saveDeviceTheme(config: DeviceThemeConfig): void {
-  const safeMode: ThemeMode =
-    config.mode === 'light' ? 'light' : config.mode === 'custom' ? 'custom' : 'dark';
+  const safeMode: ThemeMode = normalizeThemeMode(config.mode);
   const safeAccent = normalizeHexColor(config.accent) ?? DEFAULT_ACCENT_HEX;
   const safeCustomBg = config.customBg ? normalizeHexColor(config.customBg) : null;
   const payload: DeviceThemeConfig =
@@ -468,9 +490,9 @@ function setMetaContent(name: string, content: string): void {
 export function applyThemeToDocument(config: DeviceThemeConfig): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const mode: ThemeMode =
-    config.mode === 'light' ? 'light' : config.mode === 'custom' ? 'custom' : 'dark';
-  const palette = buildBrandPalette(config.accent, mode, config.customBg);
+  const mode: ThemeMode = normalizeThemeMode(config.mode);
+  const systemScheme = mode === 'system' ? getSystemColorScheme() : undefined;
+  const palette = buildBrandPalette(config.accent, mode, config.customBg, systemScheme);
 
   if (mode === 'custom') {
     const surface = buildCustomSurfacePalette(config.customBg ?? DEFAULT_CUSTOM_BG_HEX);
@@ -499,14 +521,15 @@ export function applyThemeToDocument(config: DeviceThemeConfig): void {
     for (const cssVar of SURFACE_STYLE_VARS) {
       root.style.removeProperty(cssVar);
     }
-    root.dataset.theme = mode;
+    const effectiveScheme: EffectiveColorScheme = mode === 'system' ? (systemScheme ?? getSystemColorScheme()) : mode;
+    root.dataset.theme = effectiveScheme;
     root.dataset.themeMode = mode;
-    root.style.colorScheme = mode;
-    root.classList.toggle('dark', mode === 'dark');
-    root.classList.toggle('light', mode === 'light');
+    root.style.colorScheme = effectiveScheme;
+    root.classList.toggle('dark', effectiveScheme === 'dark');
+    root.classList.toggle('light', effectiveScheme === 'light');
 
-    const meta = THEME_META_COLORS[mode];
-    setMetaContent('color-scheme', mode);
+    const meta = THEME_META_COLORS[effectiveScheme];
+    setMetaContent('color-scheme', mode === 'system' ? 'light dark' : effectiveScheme);
     setMetaContent('theme-color', meta.themeColor);
     setMetaContent('apple-mobile-web-app-status-bar-style', meta.statusBarStyle);
   }

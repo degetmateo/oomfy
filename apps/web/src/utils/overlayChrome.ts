@@ -33,17 +33,19 @@ function setMetaContent(name: string, content: string): void {
 
 function readCurrentThemeMeta(): {
   scheme: EffectiveColorScheme;
+  metaColorScheme: 'light dark' | EffectiveColorScheme;
   themeColor: string;
   statusBarStyle: 'black' | 'default';
 } {
   const root = document.documentElement;
   const scheme: EffectiveColorScheme = root.dataset.theme === 'light' ? 'light' : 'dark';
+  const metaColorScheme = root.dataset.themeMode === 'system' ? 'light dark' : scheme;
   const preset = THEME_META_COLORS[scheme];
   if (root.dataset.themeMode === 'custom') {
     const customHex = normalizeHexColor(root.style.getPropertyValue('--oomfy-boot-bg'));
-    if (customHex) return { scheme, themeColor: customHex, statusBarStyle: preset.statusBarStyle };
+    if (customHex) return { scheme, metaColorScheme, themeColor: customHex, statusBarStyle: preset.statusBarStyle };
   }
-  return { scheme, themeColor: preset.themeColor, statusBarStyle: preset.statusBarStyle };
+  return { scheme, metaColorScheme, themeColor: preset.themeColor, statusBarStyle: preset.statusBarStyle };
 }
 
 function computeOverlayChromeColor(baseHex: string, entry: OverlayEntry): string {
@@ -74,7 +76,7 @@ function syncOverlayChrome(): void {
     root.style.removeProperty('--oomfy-overlay-chrome-bg');
     const restored = readCurrentThemeMeta();
     root.style.colorScheme = restored.scheme;
-    setMetaContent('color-scheme', restored.scheme);
+    setMetaContent('color-scheme', restored.metaColorScheme);
     setMetaContent('theme-color', restored.themeColor);
     setMetaContent('apple-mobile-web-app-status-bar-style', restored.statusBarStyle);
     return;
