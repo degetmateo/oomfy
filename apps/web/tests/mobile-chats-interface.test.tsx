@@ -500,7 +500,7 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
     window.innerHeight = 844;
     let vvResize: (() => void) | null = null;
     const mockVv: any = {
-      height: 844,
+      height: 750,
       offsetTop: 0,
       addEventListener: vi.fn((ev, cb) => { if (ev === 'resize') vvResize = cb; }),
       removeEventListener: vi.fn(),
@@ -540,6 +540,13 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
       const room = container.querySelector('[data-mobile-chat-room="true"]') as HTMLElement;
       const textarea = screen.getByPlaceholderText('Escribe un mensaje...');
 
+      // On initial mount (before focusing input), even if visualViewport.height under-reports safe areas (750 vs 844),
+      // MobileChatRoom stays pinned edge-to-edge (top: 0px; bottom: 0px; height: auto) with keyboard closed
+      expect(room.getAttribute('data-keyboard-open')).toBe('false');
+      expect(room.style.top).toBe('0px');
+      expect(room.style.bottom).toBe('0px');
+      expect(room.style.height).toBe('auto');
+
       // Focus -> shrinks to keyboard visualViewport
       act(() => {
         textarea.focus();
@@ -548,10 +555,11 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
         mockVv.offsetTop = 18;
         vvResize?.();
       });
+      expect(room.getAttribute('data-keyboard-open')).toBe('true');
       expect(room.style.height).toBe('504px');
       expect(room.style.top).toBe('18px');
 
-      // Blur -> standalone stays pinned to explicit visualViewport pixels instead of falling back to 100dvh/auto
+      // Blur -> standalone restores edge-to-edge inset-0 box (top: 0px; bottom: 0px; height: auto)
       act(() => {
         textarea.blur();
         textarea.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
@@ -560,7 +568,9 @@ describe('Mobile vs Desktop Dual MVC Chat Interfaces & Virtual Keyboard', () => 
         vvResize?.();
         vi.advanceTimersByTime(300);
       });
-      expect(room.style.height).toBe('844px');
+      expect(room.getAttribute('data-keyboard-open')).toBe('false');
+      expect(room.style.height).toBe('auto');
+      expect(room.style.bottom).toBe('0px');
       expect(room.style.top).toBe('0px');
 
       // Touchmove on header chrome calls preventDefault(), inside chat scroller does not

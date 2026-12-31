@@ -73,6 +73,7 @@ function syncOverlayChrome(): void {
     delete root.dataset.darkOverlayDismissing;
     root.style.removeProperty('--oomfy-overlay-chrome-bg');
     const restored = readCurrentThemeMeta();
+    root.style.colorScheme = restored.scheme;
     setMetaContent('color-scheme', restored.scheme);
     setMetaContent('theme-color', restored.themeColor);
     setMetaContent('apple-mobile-web-app-status-bar-style', restored.statusBarStyle);

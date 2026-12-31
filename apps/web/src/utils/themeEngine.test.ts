@@ -93,13 +93,20 @@ describe('themeEngine', () => {
     expect(root.style.getPropertyValue('--oomfy-brand-500')).toBe('255 51 102');
     expect(root.style.getPropertyValue('--oomfy-brand-500-hex')).toBe('#ff3366');
     expect(root.style.getPropertyValue('--oomfy-boot-accent')).toBe('#ff3366');
+    expect(root.style.colorScheme).toBe('light');
     expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light');
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
       THEME_META_COLORS.light.themeColor
     );
     expect(
       document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content')
-    ).toBe(THEME_META_COLORS.light.statusBarStyle);
+    ).toBe('default');
+
+    applyThemeToDocument({ mode: 'dark', accent: '#00dc65' });
+    expect(root.style.colorScheme).toBe('dark');
+    expect(
+      document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content')
+    ).toBe('default');
   });
 
   it('derives WCAG AA (>= 4.5:1) surface, text, muted, and brand-400 colors across extreme custom backgrounds', () => {

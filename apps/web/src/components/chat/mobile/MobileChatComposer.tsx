@@ -80,7 +80,7 @@ export const MobileChatComposer: React.FC<Props> = ({
   };
 
   return (
-    <div {...media.dragProps} className={`mobile-chat-composer border-t border-dark-border bg-dark-bg flex flex-col flex-shrink-0 font-mono relative ${isKeyboardOpen ? 'pb-0' : 'pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]'}`}>
+    <div {...media.dragProps} className={`mobile-chat-composer border-t border-dark-border bg-dark-bg flex flex-col flex-shrink-0 font-mono relative ${isKeyboardOpen ? 'pb-0' : 'pb-[env(safe-area-inset-bottom,0px)]'}`}>
       <ComposerDropOverlay isDragging={media.isDraggingMedia} remainingSlots={media.remainingSlots} maxTotal={media.maxTotal} compact />
       <ChatReplyBanner replyingTo={replyingTo} onCancel={onCancelReply} />
       <ComposerDropFeedback message={media.dropFeedback} compact />

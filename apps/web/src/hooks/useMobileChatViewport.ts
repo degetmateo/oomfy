@@ -58,10 +58,13 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
 
       const visualDelta = Math.max(0, layoutHeight - vvHeight);
       const contentDelta = Math.max(0, baselineHeightRef.current - vvHeight);
-      const nextKeyboardOpen =
-        visualDelta > 60 || (contentDelta > 100 && (editableActive || contentDelta > 120));
+      const nextKeyboardOpen = editableActive
+        ? visualDelta > 60 || contentDelta > 100
+        : hadKeyboardOpen && (visualDelta > 140 || contentDelta > 140);
       const useInlineBox =
-        Boolean(vv) && vvHeight > 0 && (standalone || nextKeyboardOpen || visualDelta > 2 || vvOffsetTop > 1);
+        Boolean(vv) &&
+        vvHeight > 0 &&
+        (nextKeyboardOpen || (editableActive && (visualDelta > 2 || vvOffsetTop > 1)));
       const nextStyle: React.CSSProperties = useInlineBox
         ? { top: `${vvOffsetTop}px`, height: `${vvHeight}px`, bottom: 'auto' }
         : DEFAULT_STYLE;
@@ -135,7 +138,11 @@ export function useMobileChatViewport({ enabled, onViewportChange }: Options): {
       scheduleRafSync();
     };
 
-    baselineHeightRef.current = Math.max(baselineHeightRef.current, window.innerHeight || 0);
+    baselineHeightRef.current = Math.max(
+      baselineHeightRef.current,
+      window.innerHeight || 0,
+      window.visualViewport ? Math.round(window.visualViewport.height) : 0
+    );
     sync();
 
     const vv = window.visualViewport;

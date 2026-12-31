@@ -75,6 +75,7 @@ export const MobileChatsView: React.FC = () => {
           ) : (
             <section
               data-mobile-chat-room="true"
+              style={{ top: '0px', bottom: '0px', height: 'auto' }}
               className="mobile-chat-room fixed inset-0 z-50 flex flex-col bg-dark-bg overflow-hidden font-mono"
             >
               <header className="flex-shrink-0 bg-dark-bg border-b border-dark-border px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] flex items-center gap-2">

@@ -116,7 +116,27 @@
 
 html,
 body {
+  background-color: rgb(var(--oomfy-bg));
   overscroll-behavior-y: none;
+}
+
+#oomfy-pwa-top-bar {
+  display: none;
+}
+
+@media (max-width: 768px), (display-mode: standalone), (display-mode: fullscreen) {
+  #oomfy-pwa-top-bar {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: env(safe-area-inset-top, 0px);
+    background-color: rgb(var(--oomfy-bg));
+    pointer-events: none;
+    z-index: 55;
+  }
 }
 
 body {
@@ -1045,6 +1065,14 @@ body.mobile-chat-room-open {
 
 :root[data-dark-overlay] body {
   background-color: var(--oomfy-overlay-chrome-bg, #000000) !important;
+}
+
+:root[data-dark-overlay] #oomfy-pwa-top-bar {
+  background-color: var(--oomfy-overlay-chrome-bg, #000000);
+}
+
+:root[data-dark-overlay="opaque"][data-dark-overlay-dismissing="true"] #oomfy-pwa-top-bar {
+  opacity: 0;
 }
 
 :root[data-dark-overlay="opaque"]:not([data-dark-overlay-dismissing="true"]) body::before {

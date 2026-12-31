@@ -47,7 +47,7 @@ export const THEME_META_COLORS: Record<
   EffectiveColorScheme,
   { themeColor: string; statusBarStyle: 'black' | 'default' }
 > = {
-  dark: { themeColor: '#141414', statusBarStyle: 'black' },
+  dark: { themeColor: '#141414', statusBarStyle: 'default' },
   light: { themeColor: '#f5f5f3', statusBarStyle: 'default' },
 };
 
@@ -346,7 +346,7 @@ export function buildCustomSurfacePalette(rawBgHex: string): CustomSurfacePalett
         : '2px 2px 0px 0px rgba(0, 0, 0, 0.16)',
     scrollbarTrack: bgHex,
     scrollbarThumb: rgbToHex(thumbRgb),
-    statusBarStyle: effectiveScheme === 'light' ? 'default' : 'black',
+    statusBarStyle: 'default',
   };
 }
 
@@ -476,6 +476,7 @@ export function applyThemeToDocument(config: DeviceThemeConfig): void {
     const surface = buildCustomSurfacePalette(config.customBg ?? DEFAULT_CUSTOM_BG_HEX);
     root.dataset.theme = surface.effectiveScheme;
     root.dataset.themeMode = 'custom';
+    root.style.colorScheme = surface.effectiveScheme;
     root.classList.toggle('dark', surface.effectiveScheme === 'dark');
     root.classList.toggle('light', surface.effectiveScheme === 'light');
 
@@ -500,6 +501,7 @@ export function applyThemeToDocument(config: DeviceThemeConfig): void {
     }
     root.dataset.theme = mode;
     root.dataset.themeMode = mode;
+    root.style.colorScheme = mode;
     root.classList.toggle('dark', mode === 'dark');
     root.classList.toggle('light', mode === 'light');
 

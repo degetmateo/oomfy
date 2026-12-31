@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <title>oomfy</title>
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" type="image/png" href="/assets/oomfy-logo-no-bg.png" />
@@ -15,7 +15,7 @@
     <meta name="theme-color" content="#141414" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="oomfy" />
     <script>
       try {
@@ -38,6 +38,7 @@
         var root = document.documentElement;
         root.dataset.theme = scheme;
         root.dataset.themeMode = rawMode;
+        root.style.colorScheme = scheme;
         root.classList.toggle('dark', scheme === 'dark');
         root.classList.toggle('light', scheme === 'light');
         root.style.setProperty('--oomfy-boot-accent', accent);
@@ -47,11 +48,16 @@
         var mTheme = document.querySelector('meta[name="theme-color"]');
         if (mTheme) mTheme.setAttribute('content', themeColor);
         var mStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-        if (mStatus) mStatus.setAttribute('content', scheme === 'light' ? 'default' : 'black');
+        if (mStatus) mStatus.setAttribute('content', 'default');
       } catch (e) {}
     </script>
     <style>
       html, body { margin: 0; padding: 0; background-color:#141414; background-color: var(--oomfy-boot-bg, #141414); color: #eaeaea; }
+      #oomfy-pwa-top-bar { display: none; }
+      @media (max-width: 768px), (display-mode: standalone), (display-mode: fullscreen) {
+        #oomfy-pwa-top-bar { display: block; position: fixed; top: 0; left: 0; right: 0; width: 100%; height: env(safe-area-inset-top, 0px); background-color: var(--oomfy-boot-bg, #141414); pointer-events: none; z-index: 55; }
+        html[data-theme="light"] #oomfy-pwa-top-bar { background-color: var(--oomfy-boot-bg, #f5f5f3); }
+      }
       #oomfy-boot-loader { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: var(--oomfy-boot-bg, #141414); font-family: monospace, sans-serif; }
       .oomfy-boot-brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: #ffffff; letter-spacing: 0.05em; }
       .oomfy-boot-spin { width: 28px; height: 28px; border: 2px solid #2a2a2a; border-top-color: var(--oomfy-boot-accent, #00dc65); border-radius: 9999px; animation: oomfy-spin .8s linear infinite; }
@@ -63,6 +69,7 @@
     </style>
   </head>
   <body class="bg-dark-bg text-dark-text antialiased">
+    <div id="oomfy-pwa-top-bar" aria-hidden="true"></div>
     <div id="root">
       <div id="oomfy-boot-loader" role="status" aria-label="Cargando oomfy">
         <div class="oomfy-boot-brand">
