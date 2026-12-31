@@ -21,16 +21,16 @@ interface Props {
   invalid?: boolean;
   quotedPublication?: Publication | null; onRemoveQuoted?: () => void; poll?: any; media: any;
   isSubmitting: boolean; hasSingleContent: boolean; onSelect: () => void; onChangeContent: (val: string) => void;
-  onRemoveItem: () => void; onRemoveFile: (fileIdx: number) => void; onRemoveGif: (gifIdx: number) => void;
+  onRemoveItem: () => void; onRemoveFile: (fileIdx: number) => void; onEditFile: (fileIdx: number) => void; onRemoveGif: (gifIdx: number) => void;
   onChangeFileWarning: (fileIdx: number, w: MediaWarning | null) => void; onChangeGifWarning: (gifIdx: number, w: MediaWarning | null) => void;
-  onGifModalChange: (open: boolean) => void; extraActions?: React.ReactNode; extraRightActions?: React.ReactNode;
+  onGifModalChange: (open: boolean) => void; isEditingCrop?: boolean; extraActions?: React.ReactNode; extraRightActions?: React.ReactNode;
 }
 
 export const ThreadDraftItemRow: React.FC<Props> = ({
   item, index, total, isActive, isThreadMode, user, maxLen, autoFocus, invalid,
   quotedPublication, onRemoveQuoted, poll, media, isSubmitting, hasSingleContent,
-  onSelect, onChangeContent, onRemoveItem, onRemoveFile, onRemoveGif,
-  onChangeFileWarning, onChangeGifWarning, onGifModalChange, extraActions, extraRightActions,
+  onSelect, onChangeContent, onRemoveItem, onRemoveFile, onEditFile, onRemoveGif,
+  onChangeFileWarning, onChangeGifWarning, onGifModalChange, isEditingCrop = false, extraActions, extraRightActions,
 }) => {
   const inputId = useId();
   const isFirst = index === 0;
@@ -55,7 +55,8 @@ export const ThreadDraftItemRow: React.FC<Props> = ({
         ref={(el) => media.registerTextarea(item.id, el)}
         autoFocus={autoFocus && isFirst} value={item.content} maxLength={maxLen}
         aria-invalid={invalid ? 'true' : undefined}
-        onFocus={onSelect} onChange={(e) => onChangeContent(e.target.value)} onPaste={isActive ? media.handlePaste : undefined}
+        onFocus={onSelect} onChange={(e) => onChangeContent(e.target.value)}
+        onPaste={(e) => { if (!isActive) onSelect(); media.handlePasteFor(item.id, e); }}
         placeholder={placeholder} rows={isThreadMode ? 2 : 3} style={{ fieldSizing: 'content' } as React.CSSProperties}
         className={`w-full bg-transparent resize-none focus:outline-none text-white text-sm placeholder-dark-muted font-sans ${isThreadMode ? 'min-h-[3.25rem]' : 'min-h-[4.5rem]'} max-h-80 overflow-y-hidden`}
       />
@@ -63,7 +64,7 @@ export const ThreadDraftItemRow: React.FC<Props> = ({
       {isActive && <ComposerDropFeedback message={media.dropFeedback} />}
       <ComposerAttachmentPreviews
         files={item.files} gifs={item.gifs} fileWarnings={item.fileWarnings} gifWarnings={item.gifWarnings}
-        onRemoveFile={onRemoveFile} onRemoveGif={onRemoveGif}
+        onRemoveFile={onRemoveFile} onRemoveGif={onRemoveGif} onEditFile={onEditFile}
         onChangeFileWarning={onChangeFileWarning} onChangeGifWarning={onChangeGifWarning}
       />
       {isFirst && poll?.isEnabled && (
@@ -79,7 +80,7 @@ export const ThreadDraftItemRow: React.FC<Props> = ({
         <PublicationComposerToolbar
           content={item.content} onChangeContent={onChangeContent} media={media} isSubmitting={isSubmitting}
           hasContent={hasSingleContent} submitLabel="Publicar" submittingLabel="Publicando..."
-          cropTitle="Recortar imagen" hideSubmit={isThreadMode} onGifModalChange={onGifModalChange}
+          cropTitle="Recortar imagen" hideSubmit={isThreadMode} isEditingCrop={isEditingCrop} onGifModalChange={onGifModalChange}
           extraActions={isFirst ? extraActions : undefined} extraRightActions={!isThreadMode ? extraRightActions : undefined}
         />
       )}

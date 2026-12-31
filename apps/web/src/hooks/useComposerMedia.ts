@@ -1,7 +1,18 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, RefObject } from 'react';
 import { MediaWarning } from '@oomfy/shared';
 import { useImageCropQueue } from './useImageCropQueue.js';
-import { extractMediaFromDataTransfer, hasDraggableMediaPayload, syncTextareaHeight } from '../utils/composerMediaHelper.js';
+import {
+  extractImageFromHtml,
+  extractMediaFromDataTransfer,
+  hasDraggableMediaPayload,
+  isMediaUrl,
+  syncTextareaHeight,
+} from '../utils/composerMediaHelper.js';
+import {
+  isDataTransferCompletelyEmpty,
+  readMediaFromAsyncClipboard,
+  sniffUnknownClipboardFiles,
+} from '../utils/clipboardMediaHelper.js';
 
 interface Options {
   allowCrop?: boolean;
@@ -31,11 +42,14 @@ export function useComposerMedia(options: Options = {}) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const dragDepthRef = useRef(0);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastHandledPasteAtRef = useRef(0);
 
   const files = useMemo(() => fileEntries.map((e) => e.file), [fileEntries]);
   const fileWarnings = useMemo(() => fileEntries.map((e) => e.warning), [fileEntries]);
   const gifs = useMemo(() => gifEntries.map((e) => e.url), [gifEntries]);
   const gifWarnings = useMemo(() => gifEntries.map((e) => e.warning), [gifEntries]);
+  const countsRef = useRef({ files: 0, gifs: 0 });
+  countsRef.current = { files: files.length, gifs: gifs.length };
 
   const setFiles = useCallback<React.Dispatch<React.SetStateAction<File[]>>>((updater) => {
     setFileEntries((prev) => {
@@ -100,26 +114,26 @@ export function useComposerMedia(options: Options = {}) {
     setTextareaEl(el);
   }, []);
 
-  const attachFiles = (incoming: File[], skipCrop = false) => {
-    const remaining = Math.max(0, maxTotal - (files.length + gifs.length));
+  const attachFiles = useCallback((incoming: File[], skipCrop = false) => {
+    const remaining = Math.max(0, maxTotal - (countsRef.current.files + countsRef.current.gifs));
     if (remaining <= 0 || incoming.length === 0) return;
     const picked = incoming.slice(0, remaining);
+    if (!allowCrop || skipCrop) {
+      setFileEntries((p) => [...p, ...picked.map((file) => ({ file, warning: null }))].slice(0, maxTotal));
+      return;
+    }
     const gifFiles = picked.filter((f) => f.type === 'image/gif' || /\.gif$/i.test(f.name));
     const nonGifs = picked.filter((f) => f.type !== 'image/gif' && !/\.gif$/i.test(f.name));
     if (gifFiles.length > 0) {
       setFileEntries((p) => [...p, ...gifFiles.map((file) => ({ file, warning: null }))].slice(0, maxTotal));
     }
     if (nonGifs.length > 0) {
-      if (allowCrop && !skipCrop) {
-        cropQueue.startCropping(nonGifs, { title: cropTitle, aspectRatio: 'free', allowAspectChange: true });
-      } else {
-        setFileEntries((p) => [...p, ...nonGifs.map((file) => ({ file, warning: null }))].slice(0, maxTotal));
-      }
+      cropQueue.startCropping(nonGifs, { title: cropTitle, aspectRatio: 'free', allowAspectChange: true });
     }
-  };
+  }, [allowCrop, cropQueue, cropTitle, maxTotal]);
 
-  const attachGifUrl = (url: string) => {
-    if (!url || files.length + gifs.length >= maxTotal) return;
+  const attachGifUrl = useCallback((url: string) => {
+    if (!url || countsRef.current.files + countsRef.current.gifs >= maxTotal) return;
     setGifEntries((prev) =>
       maxGifs === 1
         ? [{ url, warning: null }]
@@ -127,67 +141,129 @@ export function useComposerMedia(options: Options = {}) {
           ? prev
           : [...prev, { url, warning: null }]
     );
-  };
+  }, [maxGifs, maxTotal]);
+
+  const pasteFromClipboard = useCallback(async (opts?: { silentWhenEmpty?: boolean }): Promise<boolean> => {
+    const res = await readMediaFromAsyncClipboard(extractImageFromHtml, isMediaUrl);
+    const liveRemaining = Math.max(0, maxTotal - (countsRef.current.files + countsRef.current.gifs));
+    if (res.files.length > 0) {
+      if (liveRemaining <= 0) {
+        showDropFeedback(`Has alcanzado el límite de ${maxTotal} archivos adjuntos.`);
+        return false;
+      }
+      attachFiles(res.files, true);
+      showDropFeedback(res.files.length > liveRemaining
+        ? `Solo se adjuntaron ${liveRemaining} de ${res.files.length} por el límite de ${maxTotal}.`
+        : null);
+      return true;
+    }
+    if (res.url) {
+      if (liveRemaining <= 0) {
+        showDropFeedback(`Has alcanzado el límite de ${maxTotal} archivos adjuntos.`);
+        return false;
+      }
+      if (maxGifs > 1 && countsRef.current.gifs >= maxGifs) {
+        showDropFeedback(`Has alcanzado el límite de ${maxGifs} GIFs.`);
+        return false;
+      }
+      attachGifUrl(res.url);
+      showDropFeedback(null);
+      return true;
+    }
+    if (!opts?.silentWhenEmpty) {
+      showDropFeedback(res.permissionDenied
+        ? 'Permite el acceso al portapapeles para pegar imágenes.'
+        : 'No hay ninguna imagen o GIF en el portapapeles.');
+    }
+    return false;
+  }, [attachFiles, attachGifUrl, maxGifs, maxTotal, showDropFeedback]);
 
   const handleDataTransfer = (
     dt: DataTransfer | null | undefined,
     preventDefault: () => void,
     opts?: { stopPropagation?: () => void; reportFeedback?: boolean }
-  ) => {
-    const { files: dtFiles, url, rejectedCount } = extractMediaFromDataTransfer(dt);
-    if (dtFiles.length > 0) {
+  ): boolean => {
+    const { files: dtFiles, unknownFiles, url, rejectedCount } = extractMediaFromDataTransfer(dt);
+    const liveRemaining = Math.max(0, maxTotal - (countsRef.current.files + countsRef.current.gifs));
+    if (dtFiles.length > 0 || unknownFiles.length > 0) {
       preventDefault();
       opts?.stopPropagation?.();
-      if (remainingSlots <= 0) {
+      if (liveRemaining <= 0) {
         if (opts?.reportFeedback) showDropFeedback(`Has alcanzado el límite de ${maxTotal} archivos adjuntos.`);
-        return;
+        return true;
       }
-      attachFiles(dtFiles, true);
-      if (opts?.reportFeedback) {
-        if (rejectedCount > 0 && dtFiles.length > remainingSlots) {
+      if (dtFiles.length > 0) attachFiles(dtFiles, true);
+      if (unknownFiles.length > 0) {
+        void sniffUnknownClipboardFiles(unknownFiles).then(({ valid, rejectedCount: sniffRejected }) => {
+          const cap = Math.max(0, maxTotal - (countsRef.current.files + countsRef.current.gifs));
+          if (valid.length > 0 && cap > 0) attachFiles(valid, true);
+          if (opts?.reportFeedback) {
+            if (valid.length > 0 && cap <= 0) showDropFeedback(`Has alcanzado el límite de ${maxTotal} archivos adjuntos.`);
+            else if (valid.length > cap) showDropFeedback(`Solo se adjuntaron ${cap} de ${valid.length} por el límite de ${maxTotal}.`);
+            else if (sniffRejected > 0 && valid.length === 0) showDropFeedback('Solo se permiten imágenes y GIFs (PNG, JPG, WEBP o GIF).');
+            else if (sniffRejected > 0) showDropFeedback('Algunos archivos no son imágenes/GIFs válidos y se omitieron.');
+            else showDropFeedback(null);
+          }
+        });
+      }
+      if (opts?.reportFeedback && dtFiles.length > 0) {
+        if (rejectedCount > 0 && dtFiles.length > liveRemaining) {
           showDropFeedback('Algunos archivos se omitieron por formato no compatible o por el límite máximo.');
         } else if (rejectedCount > 0) {
           showDropFeedback('Algunos archivos no son imágenes/GIFs válidos y se omitieron.');
-        } else if (dtFiles.length > remainingSlots) {
-          showDropFeedback(`Solo se adjuntaron ${remainingSlots} de ${dtFiles.length} por el límite de ${maxTotal}.`);
+        } else if (dtFiles.length > liveRemaining) {
+          showDropFeedback(`Solo se adjuntaron ${liveRemaining} de ${dtFiles.length} por el límite de ${maxTotal}.`);
         } else {
           showDropFeedback(null);
         }
       }
-      return;
+      return true;
     }
     if (url) {
       preventDefault();
       opts?.stopPropagation?.();
-      if (remainingSlots <= 0) {
+      if (liveRemaining <= 0) {
         if (opts?.reportFeedback) showDropFeedback(`Has alcanzado el límite de ${maxTotal} archivos adjuntos.`);
-        return;
+        return true;
       }
-      if (maxGifs > 1 && gifs.length >= maxGifs) {
+      if (maxGifs > 1 && countsRef.current.gifs >= maxGifs) {
         if (opts?.reportFeedback) showDropFeedback(`Has alcanzado el límite de ${maxGifs} GIFs.`);
-        return;
+        return true;
       }
       attachGifUrl(url);
       if (opts?.reportFeedback) showDropFeedback(null);
-      return;
+      return true;
     }
     if (rejectedCount > 0) {
       preventDefault();
       opts?.stopPropagation?.();
       if (opts?.reportFeedback) showDropFeedback('Solo se permiten imágenes y GIFs (PNG, JPG, WEBP o GIF).');
+      return true;
     }
+    return false;
   };
 
   const transferHandlerRef = useRef(handleDataTransfer);
   transferHandlerRef.current = handleDataTransfer;
+  const pasteClipboardRef = useRef(pasteFromClipboard);
+  pasteClipboardRef.current = pasteFromClipboard;
 
   useEffect(() => {
     if (!textareaEl) return;
     syncTextareaHeight(textareaEl);
     const onInput = () => syncTextareaHeight(textareaEl);
     const onNativeBeforeInput = (e: Event) => {
-      const dt = (e as InputEvent).dataTransfer;
-      if (dt) transferHandlerRef.current(dt, () => e.preventDefault());
+      if (Date.now() - lastHandledPasteAtRef.current < 80) return;
+      const inputEv = e as InputEvent;
+      if (inputEv.dataTransfer) {
+        const handled = transferHandlerRef.current(inputEv.dataTransfer, () => e.preventDefault(), { reportFeedback: true });
+        if (handled) lastHandledPasteAtRef.current = Date.now();
+        return;
+      }
+      if (inputEv.inputType === 'insertFromPaste' && !inputEv.data) {
+        lastHandledPasteAtRef.current = Date.now();
+        void pasteClipboardRef.current({ silentWhenEmpty: true });
+      }
     };
     textareaEl.addEventListener('input', onInput);
     textareaEl.addEventListener('beforeinput', onNativeBeforeInput);
@@ -198,7 +274,15 @@ export function useComposerMedia(options: Options = {}) {
   }, [textareaEl]);
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    handleDataTransfer(e.clipboardData, () => e.preventDefault());
+    const handled = handleDataTransfer(e.clipboardData, () => e.preventDefault(), { reportFeedback: true });
+    if (handled) {
+      lastHandledPasteAtRef.current = Date.now();
+      return;
+    }
+    if (isDataTransferCompletelyEmpty(e.clipboardData)) {
+      lastHandledPasteAtRef.current = Date.now();
+      void pasteFromClipboard({ silentWhenEmpty: true });
+    }
   };
 
   const dragProps: Pick<React.HTMLAttributes<HTMLElement>, 'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop'> = {
@@ -279,6 +363,7 @@ export function useComposerMedia(options: Options = {}) {
     removeFile: (i: number) => setFileEntries((p) => p.filter((_, idx) => idx !== i)),
     removeGif: (i: number) => setGifEntries((p) => p.filter((_, idx) => idx !== i)),
     handlePaste,
+    pasteFromClipboard,
     insertEmoji,
     clearMedia: () => {
       setFileEntries([]);

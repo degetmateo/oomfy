@@ -21,6 +21,7 @@ interface Props {
   cropTitle: string;
   compact?: boolean;
   hideSubmit?: boolean;
+  isEditingCrop?: boolean;
   onGifModalChange?: (open: boolean) => void;
   extraActions?: React.ReactNode;
   extraRightActions?: React.ReactNode;
@@ -37,6 +38,7 @@ export const PublicationComposerToolbar: React.FC<Props> = ({
   cropTitle,
   compact = false,
   hideSubmit = false,
+  isEditingCrop = false,
   onGifModalChange,
   extraActions,
   extraRightActions,
@@ -73,7 +75,7 @@ export const PublicationComposerToolbar: React.FC<Props> = ({
           <span className="text-[11px] text-dark-muted">{isAdmin ? `${content.length}/∞` : `${content.length}/${LIMITS.POST_CONTENT_MAX}`}</span>
           {!hideSubmit && extraRightActions}
           {!hideSubmit && (
-            <button type="submit" disabled={isSubmitting || !hasContent || showGifModal || media.cropQueue.isCropping} className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors">
+            <button type="submit" disabled={isSubmitting || !hasContent || showGifModal || media.cropQueue.isCropping || isEditingCrop} className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-black font-bold text-xs uppercase tracking-wider pixel-button transition-colors">
               {isSubmitting ? submittingLabel : submitLabel}
             </button>
           )}

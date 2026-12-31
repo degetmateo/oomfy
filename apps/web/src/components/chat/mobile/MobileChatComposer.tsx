@@ -4,6 +4,7 @@ import { LIMITS } from '@oomfy/shared';
 import { useAuthStore } from '../../../stores/authStore.js';
 import { ComposerAutocompleteMenu } from '../../common/ComposerAutocompleteMenu.js';
 import { ComposerAttachmentPreviews } from '../../common/ComposerAttachmentPreviews.js';
+import { ComposerDropFeedback, ComposerDropOverlay } from '../../common/ComposerDropOverlay.js';
 import { ImageCropperModal } from '../../common/ImageCropperModal.js';
 import { ChatReplyBanner } from '../ChatReplyBanner.js';
 import { ChatMobileAttachMenu } from '../ChatMobileAttachMenu.js';
@@ -79,8 +80,10 @@ export const MobileChatComposer: React.FC<Props> = ({
   };
 
   return (
-    <div className={`mobile-chat-composer border-t border-dark-border bg-dark-bg flex flex-col flex-shrink-0 font-mono relative ${isKeyboardOpen ? 'pb-0' : 'pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]'}`}>
+    <div {...media.dragProps} className={`mobile-chat-composer border-t border-dark-border bg-dark-bg flex flex-col flex-shrink-0 font-mono relative ${isKeyboardOpen ? 'pb-0' : 'pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]'}`}>
+      <ComposerDropOverlay isDragging={media.isDraggingMedia} remainingSlots={media.remainingSlots} maxTotal={media.maxTotal} compact />
       <ChatReplyBanner replyingTo={replyingTo} onCancel={onCancelReply} />
+      <ComposerDropFeedback message={media.dropFeedback} compact />
       <ComposerAttachmentPreviews variant="compact" files={media.files} gifs={media.gifs} onRemoveFile={media.removeFile} onRemoveGif={media.removeGif} onEditFile={chatCrop.openCropper} />
       {isMobileMenuOpen && (
         <ChatMobileAttachMenu
@@ -90,6 +93,7 @@ export const MobileChatComposer: React.FC<Props> = ({
           onSelectEmoji={(emoji) => media.insertEmoji(emoji, content, setContent)}
           onSelectGif={(url) => { media.attachGifUrl(url); setIsMobileMenuOpen(false); }}
           onPickImages={() => fileInputRef.current?.click()} onRemoveFile={media.removeFile}
+          onPasteFromClipboard={async () => { const ok = await media.pasteFromClipboard(); if (ok) setIsMobileMenuOpen(false); }}
           onEditFile={(idx) => { setIsMobileMenuOpen(false); chatCrop.openCropper(idx); }}
         />
       )}

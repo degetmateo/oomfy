@@ -4,10 +4,12 @@ import { LIMITS, Publication } from '@oomfy/shared';
 import { useAuthStore } from '../../stores/authStore.js';
 import { ComposerAttachmentPreviews } from '../common/ComposerAttachmentPreviews.js';
 import { ComposerDropFeedback, ComposerDropOverlay } from '../common/ComposerDropOverlay.js';
+import { ImageCropperModal } from '../common/ImageCropperModal.js';
 import { PublicationComposerToolbar } from './PublicationComposerToolbar.js';
 import { PublicationReplyBanner } from './PublicationReplyBanner.js';
 import { ReplyMentionsSelector } from './ReplyMentionsSelector.js';
 import { useComposerMedia } from '../../hooks/useComposerMedia.js';
+import { useChatImageCrop } from '../../hooks/useChatImageCrop.js';
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey.js';
 import { computeNextReplyMentions } from '../../utils/replyMentionHelpers.js';
 import type { OptimisticMeta } from '../../controllers/optimisticPublicationHelpers.js';
@@ -28,6 +30,7 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
   const submittingRef = useRef(false);
   const maxLen = user?.role === 'admin' ? undefined : LIMITS.POST_CONTENT_MAX;
   const media = useComposerMedia({ allowCrop: true, cropTitle: 'Recortar imagen de respuesta', maxGifs: 4, maxTotal: 4, maxLength: maxLen });
+  const imageCrop = useChatImageCrop(media.files, media.replaceFile);
 
   useEffect(() => {
     if (!isSubmitting) submittingRef.current = false;
@@ -78,7 +81,7 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!hasContent || isSubmitting || submittingRef.current || media.cropQueue.isCropping || isGifOpen) return;
+    if (!hasContent || isSubmitting || submittingRef.current || media.cropQueue.isCropping || imageCrop.isOpen || isGifOpen) return;
     submittingRef.current = true;
     const trimmed = content.trim();
     const formData = new FormData();
@@ -116,6 +119,7 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
     idem.rotate();
     setContent('');
     setExcludedUsernames([]);
+    imageCrop.closeCropper();
     media.clearMedia();
     submittingRef.current = false;
   };
@@ -165,14 +169,16 @@ export const ReplyComposer: React.FC<Props> = ({ targetId, parentPublication, on
         gifWarnings={media.gifWarnings}
         onRemoveFile={media.removeFile}
         onRemoveGif={media.removeGif}
+        onEditFile={(idx) => { if (!media.cropQueue.isCropping) imageCrop.openCropper(idx); }}
         onChangeFileWarning={media.setFileWarning}
         onChangeGifWarning={media.setGifWarning}
       />
       <PublicationComposerToolbar
         content={content} onChangeContent={setContent} media={media} isSubmitting={isSubmitting}
         hasContent={hasContent} submitLabel="Responder" submittingLabel="Respondiendo..."
-        cropTitle="Recortar imagen de respuesta" compact onGifModalChange={setIsGifOpen}
+        cropTitle="Recortar imagen de respuesta" compact isEditingCrop={imageCrop.isOpen} onGifModalChange={setIsGifOpen}
       />
+      <ImageCropperModal file={imageCrop.editingFile} isOpen={imageCrop.isOpen} aspectRatio="free" title="Recortar imagen de respuesta" allowAspectChange onCrop={imageCrop.confirmCrop} onClose={imageCrop.closeCropper} />
     </form>
   );
 };

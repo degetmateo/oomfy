@@ -63,6 +63,13 @@ export function useThreadDrafts() {
     }));
   }, [patchItem]);
 
+  const replaceFile = useCallback((id: string, index: number, nextFile: File) => {
+    patchItem(id, (d) => ({
+      ...d,
+      files: d.files.map((f, i) => (i === index ? nextFile : f)),
+    }));
+  }, [patchItem]);
+
   const setFileWarning = useCallback((id: string, index: number, warning: MediaWarning | null) => {
     patchItem(id, (d) => ({ ...d, fileWarnings: d.fileWarnings.map((w, i) => (i === index ? warning : w)) }));
   }, [patchItem]);
@@ -101,6 +108,6 @@ export function useThreadDrafts() {
     items, activeId: activeDraft.id, activeIndex, activeDraft, isThreadMode: items.length > 1,
     idempotencyKey, rotateIdempotencyKey: () => setIdempotencyKey(generateThreadIdempotencyKey()),
     setActiveId, addDraftAfter, removeDraft, updateContent,
-    addFiles, removeFile, setFileWarning, addGif, removeGif, setGifWarning, reset,
+    addFiles, removeFile, replaceFile, setFileWarning, addGif, removeGif, setGifWarning, reset,
   };
 }

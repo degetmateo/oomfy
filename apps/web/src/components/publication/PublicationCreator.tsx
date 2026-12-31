@@ -4,10 +4,12 @@ import { BarChart2, Plus } from 'lucide-react';
 import { LIMITS, Publication } from '@oomfy/shared';
 import { useAuthStore } from '../../stores/authStore.js';
 import { ComposerDropOverlay } from '../common/ComposerDropOverlay.js';
+import { ImageCropperModal } from '../common/ImageCropperModal.js';
 import { ThreadDraftItemRow } from './ThreadDraftItemRow.js';
 import { ThreadComposerFooter } from './ThreadComposerFooter.js';
 import { useThreadDrafts } from '../../hooks/useThreadDrafts.js';
 import { useActiveDraftMedia } from '../../hooks/useActiveDraftMedia.js';
+import { useThreadImageCrop } from '../../hooks/useThreadImageCrop.js';
 import { usePollComposer } from '../../hooks/usePollComposer.js';
 import { buildThreadFormData, draftHasContent } from '../../utils/threadFormHelper.js';
 import { submitSingleDraftPublication, submitThreadPublication } from '../../controllers/optimisticThreadHelpers.js';
@@ -30,6 +32,7 @@ export const PublicationCreator: React.FC<Props> = ({ onCreated, autoFocus = fal
 
   const drafts = useThreadDrafts();
   const media = useActiveDraftMedia(drafts.activeDraft, drafts, maxLen);
+  const editCrop = useThreadImageCrop(drafts.items, drafts.replaceFile, media.cropQueue.isCropping);
   const poll = usePollComposer();
   if (!isAuthenticated) return null;
 
@@ -49,11 +52,11 @@ export const PublicationCreator: React.FC<Props> = ({ onCreated, autoFocus = fal
     if (targetId) media.focusDraft(targetId);
   };
 
-  const resetAll = () => { drafts.reset(); poll.reset(); setShowThreadErrors(false); onRemoveQuoted?.(); onCreated?.(); };
+  const resetAll = () => { editCrop.closeCropper(); drafts.reset(); poll.reset(); setShowThreadErrors(false); onRemoveQuoted?.(); onCreated?.(); };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingRef.current || media.cropQueue.isCropping || isGifOpen) return;
+    if (submittingRef.current || media.cropQueue.isCropping || editCrop.isOpen || isGifOpen) return;
     if (poll.isEnabled && !poll.isValid) { poll.markTouched(); return; }
     if (!drafts.isThreadMode) {
       if (!hasSingleContent) return;
@@ -97,9 +100,9 @@ export const PublicationCreator: React.FC<Props> = ({ onCreated, autoFocus = fal
       quotedPublication={index === 0 ? quotedPublication : null} onRemoveQuoted={onRemoveQuoted} poll={index === 0 ? poll : undefined}
       media={media} isSubmitting={isSubmittingThread} hasSingleContent={hasSingleContent} onSelect={() => drafts.setActiveId(item.id)}
       onChangeContent={(val) => { drafts.updateContent(item.id, val); if (showThreadErrors) setShowThreadErrors(false); }}
-      onRemoveItem={() => handleRemoveItem(item.id)} onRemoveFile={(fi) => drafts.removeFile(item.id, fi)} onRemoveGif={(gi) => drafts.removeGif(item.id, gi)}
+      onRemoveItem={() => handleRemoveItem(item.id)} onRemoveFile={(fi) => drafts.removeFile(item.id, fi)} onEditFile={(fi) => editCrop.openCropper(item.id, fi)} onRemoveGif={(gi) => drafts.removeGif(item.id, gi)}
       onChangeFileWarning={(fi, w) => drafts.setFileWarning(item.id, fi, w)} onChangeGifWarning={(gi, w) => drafts.setGifWarning(item.id, gi, w)}
-      onGifModalChange={setIsGifOpen} extraActions={pollBtn} extraRightActions={addBtn} />
+      onGifModalChange={setIsGifOpen} isEditingCrop={editCrop.isOpen} extraActions={pollBtn} extraRightActions={addBtn} />
   ));
 
   return (
@@ -108,9 +111,10 @@ export const PublicationCreator: React.FC<Props> = ({ onCreated, autoFocus = fal
       {drafts.isThreadMode ? <ol aria-label="Publicaciones del hilo">{rows}</ol> : rows}
       {drafts.isThreadMode && (
         <ThreadComposerFooter count={drafts.items.length} isSubmitting={isSubmittingThread}
-          hasEmptyWarning={showThreadErrors && emptyIndices.length > 0} hasBlockedModal={isGifOpen || media.cropQueue.isCropping}
+          hasEmptyWarning={showThreadErrors && emptyIndices.length > 0} hasBlockedModal={isGifOpen || media.cropQueue.isCropping || editCrop.isOpen}
           onAddNext={() => handleAddNext(drafts.activeIndex)} />
       )}
+      <ImageCropperModal file={editCrop.editingFile} isOpen={editCrop.isOpen} aspectRatio="free" title="Recortar imagen" allowAspectChange onCrop={editCrop.confirmCrop} onClose={editCrop.closeCropper} />
     </form>
   );
 };

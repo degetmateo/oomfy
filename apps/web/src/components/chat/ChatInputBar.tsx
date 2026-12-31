@@ -88,6 +88,7 @@ export const ChatInputBar: React.FC<Props> = ({ replyingTo, onCancelReply, onSen
           onSelectEmoji={(emoji) => media.insertEmoji(emoji, content, setContent)}
           onSelectGif={(url) => { media.attachGifUrl(url); setIsMobileMenuOpen(false); }}
           onPickImages={() => fileInputRef.current?.click()} onRemoveFile={media.removeFile}
+          onPasteFromClipboard={async () => { const ok = await media.pasteFromClipboard(); if (ok) setIsMobileMenuOpen(false); }}
           onEditFile={(idx) => { setIsMobileMenuOpen(false); chatCrop.openCropper(idx); }}
         />
       )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Crop, ImagePlus, X } from 'lucide-react';
+import { ClipboardPaste, Crop, ImagePlus, X } from 'lucide-react';
 import { isEditableImageFile } from '../../hooks/useChatImageCrop.js';
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
   remainingSlots: number;
   onPickImages: () => void;
   onRemoveFile: (index: number) => void;
+  onPasteFromClipboard?: () => void;
   onEditFile?: (index: number) => void;
 }
 
@@ -19,6 +20,7 @@ export const ChatAttachImageTab: React.FC<Props> = ({
   remainingSlots,
   onPickImages,
   onRemoveFile,
+  onPasteFromClipboard,
   onEditFile,
 }) => {
   const [previews, setPreviews] = useState<string[]>([]);
@@ -38,6 +40,11 @@ export const ChatAttachImageTab: React.FC<Props> = ({
   }, [files]);
 
   const usedSlots = files.length + gifsCount;
+  const canReadClipboard = Boolean(
+    onPasteFromClipboard &&
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard?.read === 'function'
+  );
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -46,15 +53,28 @@ export const ChatAttachImageTab: React.FC<Props> = ({
         <span>{usedSlots}/{maxTotal} adjuntos</span>
       </div>
 
-      <button
-        type="button"
-        disabled={remainingSlots <= 0}
-        onClick={onPickImages}
-        className="w-full min-h-[48px] px-3 py-2 border border-dashed border-brand-500/60 bg-dark-bg hover:bg-brand-500/10 disabled:opacity-40 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
-      >
-        <ImagePlus className="w-4 h-4 text-brand-400" aria-hidden="true" />
-        <span>{remainingSlots > 0 ? 'Elegir imágenes' : 'Límite de adjuntos alcanzado'}</span>
-      </button>
+      <div className={canReadClipboard ? 'grid grid-cols-2 gap-2' : 'flex flex-col'}>
+        <button
+          type="button"
+          disabled={remainingSlots <= 0}
+          onClick={onPickImages}
+          className="w-full min-h-[48px] px-3 py-2 border border-dashed border-brand-500/60 bg-dark-bg hover:bg-brand-500/10 disabled:opacity-40 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+        >
+          <ImagePlus className="w-4 h-4 text-brand-400 flex-shrink-0" aria-hidden="true" />
+          <span>{remainingSlots > 0 ? 'Elegir imágenes' : 'Límite alcanzado'}</span>
+        </button>
+        {canReadClipboard && (
+          <button
+            type="button"
+            disabled={remainingSlots <= 0}
+            onClick={onPasteFromClipboard}
+            className="w-full min-h-[48px] px-3 py-2 border border-dark-border bg-dark-bg hover:border-brand-500/60 hover:bg-brand-500/10 disabled:opacity-40 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+          >
+            <ClipboardPaste className="w-4 h-4 text-brand-400 flex-shrink-0" aria-hidden="true" />
+            <span>Pegar del portapapeles</span>
+          </button>
+        )}
+      </div>
 
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">
